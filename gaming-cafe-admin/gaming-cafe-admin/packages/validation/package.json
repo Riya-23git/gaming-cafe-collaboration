@@ -1,0 +1,24 @@
+{
+  "name": "@gcs/validation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": ["**/messages.*"],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gcs/types": "workspace:*",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@gcs/config": "workspace:*",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12",
+    "@types/node": "^22.18.0"
+  }
+}

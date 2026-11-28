@@ -1,0 +1,59 @@
+{
+  "name": "gaming-cafe-saas",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Multi-tenant Gaming Cafe SaaS platform (customer web, cafe admin, super admin, API)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter \"./backend/*\" --filter \"./frontend/*\" dev",
+    "dev:backend": "pnpm --filter @gcs/api dev",
+    "dev:frontend": "pnpm -r --parallel --filter \"./frontend/*\" dev",
+    "build": "pnpm -r --filter \"./packages/*\" build && pnpm build:backend && pnpm build:frontend",
+    "build:backend": "pnpm --filter @gcs/api build",
+    "build:frontend": "pnpm --filter @gcs/customer-web build && VITE_BASE_PATH=/admin/ pnpm --filter @gcs/admin-web build && pnpm --filter @gcs/super-admin-web build",
+    "start:backend": "pnpm --filter @gcs/api start",
+    "start:worker": "pnpm --filter @gcs/api start:worker",
+    "start:frontend": "pnpm --filter @gcs/customer-web start",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint . --max-warnings=0",
+    "test": "pnpm -r --filter \"./packages/*\" test && pnpm --filter @gcs/customer-web test && pnpm --filter @gcs/api test",
+    "test:integration": "pnpm --filter @gcs/api test:integration",
+    "db:generate": "pnpm --filter @gcs/api db:generate",
+    "db:migrate": "pnpm --filter @gcs/api db:migrate",
+    "db:deploy": "pnpm --filter @gcs/api db:deploy",
+    "db:seed": "pnpm --filter @gcs/api db:seed",
+    "format": "prettier --write .",
+    "test:e2e": "pnpm --filter @gcs/e2e test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "autocannon": "^8.0.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.72.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "prisma",
+      "esbuild",
+      "sharp"
+    ],
+    "overrides": {
+      "uuid": "^11.1.1",
+      "@typescript-eslint/typescript-estree>minimatch": "^11.0.1"
+    },
+    "ignoredBuiltDependencies": [
+      "msgpackr-extract"
+    ]
+  }
+}

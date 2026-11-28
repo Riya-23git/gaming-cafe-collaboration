@@ -1,0 +1,215 @@
+# Production-shaped stack. Local development normally runs only `mariadb` and `redis` from here
+# (docker compose up -d mariadb redis) with apps via `pnpm dev`. See docs/deployment.md.
+name: gaming-cafe-saas
+
+x-node-env: &node-env
+  NODE_ENV: production
+  DATABASE_URL: mysql://${MARIADB_USER:-gcs}:${MARIADB_PASSWORD:?set MARIADB_PASSWORD}@mariadb:3306/${MARIADB_DATABASE:-gcs}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+  PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY}
+  HASH_PEPPER: ${HASH_PEPPER:?set HASH_PEPPER}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-Gaming Cafe Platform <no-reply@example.com>}
+  RUN_WORKERS_IN_PROCESS: "false"
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  LOCAL_STORAGE_DIR: /data/storage
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  STORAGE_PUBLIC_BASE_URL: ${STORAGE_PUBLIC_BASE_URL:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+  RELEASE: ${RELEASE:-}
+  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  OTP_MAX_PER_IP_HOUR: ${OTP_MAX_PER_IP_HOUR:-20}
+  # SaaS billing (the platform's own Razorpay account) and custom domains (Phase 7)
+  PLATFORM_RAZORPAY_KEY_ID: ${PLATFORM_RAZORPAY_KEY_ID:-}
+  PLATFORM_RAZORPAY_KEY_SECRET: ${PLATFORM_RAZORPAY_KEY_SECRET:-}
+  PLATFORM_RAZORPAY_WEBHOOK_SECRET: ${PLATFORM_RAZORPAY_WEBHOOK_SECRET:-}
+  BILLING_GRACE_DAYS: ${BILLING_GRACE_DAYS:-7}
+  CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-}
+  CUSTOM_DOMAIN_IPS: ${CUSTOM_DOMAIN_IPS:-}
+  TLS_ASK_TOKEN: ${TLS_ASK_TOKEN:-}
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?set MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-gcs}
+      MARIADB_USER: ${MARIADB_USER:-gcs}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?set MARIADB_PASSWORD}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --transaction-isolation=READ-COMMITTED
+      - --innodb-buffer-pool-size=${MARIADB_BUFFER_POOL:-512M}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${MARIADB_HOST_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  migrate:
+    build: { context: ., dockerfile: infrastructure/docker/node-base.Dockerfile, target: migrate }
+    environment: *node-env
+    depends_on:
+      mariadb: { condition: service_healthy }
+    restart: "no"
+    profiles: ["app"]
+
+  api:
+    build: { context: ., dockerfile: infrastructure/docker/node-base.Dockerfile, target: api }
+    restart: unless-stopped
+    environment:
+      <<: *node-env
+      PORT: "4000"
+      TRUST_PROXY_HOPS: "1"
+    volumes:
+      - uploads:/data/storage
+    depends_on:
+      mariadb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    profiles: ["app"]
+
+  worker:
+    build: { context: ., dockerfile: infrastructure/docker/node-base.Dockerfile, target: api }
+    restart: unless-stopped
+    command: ["node", "--enable-source-maps", "dist/worker.js"]
+    environment: *node-env
+    healthcheck: { disable: true }
+    depends_on:
+      mariadb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    profiles: ["app"]
+
+  customer-web:
+    build: { context: ., dockerfile: infrastructure/docker/node-base.Dockerfile, target: customer-web }
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      API_INTERNAL_URL: http://api:4000
+    depends_on:
+      api: { condition: service_healthy }
+    profiles: ["app"]
+
+  spa-build:
+    image: gaming-cafe-saas/spa-build:latest
+    build: { context: ., dockerfile: infrastructure/docker/node-base.Dockerfile, target: spa-build }
+    profiles: ["build"]
+
+  nginx:
+    build: { context: ., dockerfile: infrastructure/docker/nginx.Dockerfile }
+    restart: unless-stopped
+    environment:
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN}
+      NGINX_ENVSUBST_FILTER: PLATFORM_DOMAIN
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/certs:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot
+    depends_on: [api, customer-web]
+    profiles: ["app"]
+
+  # TLS edge for cafes' own domains. Needs its own public IP (CUSTOM_DOMAIN_EDGE_IP), because nginx owns
+  # :80/:443 on the main IP. Point CUSTOM_DOMAIN_TARGET (e.g. domains.yourplatform.com) at that IP.
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+      TLS_ASK_TOKEN: ${TLS_ASK_TOKEN:-}
+    ports:
+      - "${CUSTOM_DOMAIN_EDGE_IP:-127.0.0.2}:80:80"
+      - "${CUSTOM_DOMAIN_EDGE_IP:-127.0.0.2}:443:443"
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api, nginx]
+    profiles: ["custom-domains"]
+
+  # Metrics and alerting (docker compose --profile monitoring). Not published on the host: reach the UIs through an
+  # SSH tunnel (ssh -L 9090:localhost:9090 …) after adding `ports: ["127.0.0.1:9090:9090"]` if you want them.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    depends_on: [api]
+    profiles: ["monitoring"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./infrastructure/monitoring/secrets/smtp_password:/etc/alertmanager/smtp_password:ro
+    profiles: ["monitoring"]
+
+  backup:
+    image: mariadb:11.4
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/scripts/backup-loop.sh"]
+    environment:
+      MARIADB_HOST: mariadb
+      MARIADB_USER: root
+      MARIADB_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-gcs}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-21600}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      STORAGE_DIR: /data/storage
+    volumes:
+      - ./infrastructure/scripts:/scripts:ro
+      - ./infrastructure/backups:/backups
+      - uploads:/data/storage:ro
+    # Unhealthy when the last successful backup is older than two intervals (docs/runbook.md#backups).
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(cat /backups/.last-success 2>/dev/null || echo 0) )) -lt $$(( 2 * ${BACKUP_INTERVAL_SECONDS:-21600} ))"]
+      interval: 5m
+      timeout: 10s
+      start_period: 30m
+    depends_on:
+      mariadb: { condition: service_healthy }
+    profiles: ["app"]
+
+volumes:
+  uploads:
+  mariadb-data:
+  redis-data:
+  caddy-data:
+  prometheus-data:
+  certbot-www:

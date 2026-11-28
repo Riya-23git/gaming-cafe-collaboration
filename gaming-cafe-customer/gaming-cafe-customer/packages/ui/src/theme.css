@@ -1,0 +1,58 @@
+/*
+ * Design tokens (Tailwind v4). Import after `@import "tailwindcss";` in each app.
+ * Brand accents are CSS variables so each tenant can override them at runtime
+ * (set --brand-primary / --brand-secondary / --brand-accent on <html>).
+ */
+@theme {
+  --font-heading: "Space Grotesk", "Noto Sans Tamil", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", "Noto Sans Tamil", ui-sans-serif, system-ui, sans-serif;
+  --font-stat: "Rajdhani", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: #080b12;
+  --color-bg-2: #0d1320;
+  --color-card: #111827;
+  --color-elevated: #172033;
+  --color-ink: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-line: #253047;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+
+  --radius-card: 1.25rem;
+  --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--brand-primary) 40%, transparent), 0 10px 40px -10px color-mix(in oklab, var(--brand-primary) 55%, transparent);
+
+  --animate-orb-drift: orb-drift 18s ease-in-out infinite alternate;
+  @keyframes orb-drift {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(6%, -4%, 0) scale(1.08); }
+  }
+}
+
+@theme inline {
+  --color-brand: var(--brand-primary);
+  --color-brand-2: var(--brand-secondary);
+  --color-brand-3: var(--brand-accent);
+  /* Solid action fill + text, adjusted per tenant to meet WCAG AA (see actionColors in brand.ts). */
+  --color-brand-action: var(--brand-action);
+  --color-on-brand: var(--brand-on-action);
+}
+
+:root {
+  --brand-primary: #8b5cf6;
+  --brand-secondary: #06b6d4;
+  --brand-accent: #a3e635;
+  --brand-action: #8457ea;
+  --brand-on-action: #ffffff;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.02em; }
+  :focus-visible { outline: 2px solid var(--brand-secondary); outline-offset: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

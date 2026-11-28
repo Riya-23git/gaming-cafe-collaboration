@@ -1,0 +1,8 @@
+{
+  "extends": "@gcs/config/tsconfig.node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": ["src", "test", "prisma", "scripts", "prisma.config.ts", "vitest.config.ts"]
+}

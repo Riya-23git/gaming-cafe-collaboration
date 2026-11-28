@@ -1,0 +1,5 @@
+{
+  "extends": "@gcs/config/tsconfig.react.json",
+  "compilerOptions": { "types": ["vite/client", "node"] },
+  "include": ["pages", "server", "src", "vite.config.ts"]
+}

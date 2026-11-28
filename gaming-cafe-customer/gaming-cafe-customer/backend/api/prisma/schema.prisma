@@ -1,0 +1,2341 @@
+// =============================================================================
+// Gaming Cafe SaaS — database schema (MariaDB 11, InnoDB, utf8mb4)
+//
+// Conventions
+// - Tables and columns are snake_case (@@map / @map). Prisma names are camelCase.
+// - Every tenant-owned table carries tenant_id and a UNIQUE (tenant_id, id).
+// - Every relation between two tenant-owned tables is a COMPOSITE foreign key
+//   (tenant_id, x_id) -> (tenant_id, id). The database itself therefore rejects
+//   any row that points at another tenant's data, even if application code has a bug.
+// - Money is DECIMAL(12,2) (INR). Never float. Loyalty points are integers.
+// - All DateTime values are stored in UTC (DATETIME(3)); tenant timezone is applied
+//   only at the presentation / business-rule edge.
+// - Financial and stock records are append-only ledgers (balance_after snapshots).
+// - Booking slots use a fixed 15-minute atomic grid with a UNIQUE
+//   (tenant_id, station_id, slot_start) constraint: the database forbids double booking.
+// =============================================================================
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ----------------------------------------------------------------------------
+// Enums
+// ----------------------------------------------------------------------------
+
+enum TenantStatus {
+  PENDING
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  GRACE
+  CANCELLED
+  EXPIRED
+}
+
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
+enum DomainType {
+  SUBDOMAIN
+  CUSTOM
+}
+
+enum DomainStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  FAILED
+  DISABLED
+}
+
+enum SslStatus {
+  NONE
+  PENDING
+  ACTIVE
+  EXPIRING
+  FAILED
+}
+
+enum IntegrationProvider {
+  RAZORPAY
+  WHATSAPP_CLOUD
+  SMTP
+  RESEND
+  GOOGLE_MAPS
+  GA4
+  CLARITY
+}
+
+enum IntegrationStatus {
+  NOT_CONFIGURED
+  ACTIVE
+  INVALID
+  DISABLED
+}
+
+enum SettlementModel {
+  TENANT_DIRECT
+}
+
+enum ConsoleType {
+  PS4
+  PS5
+  PS5_PRO
+  PC
+  VR
+  RACING_SIM
+}
+
+enum StationStatus {
+  ACTIVE
+  MAINTENANCE
+  OFFLINE
+}
+
+enum DayType {
+  ANY
+  WEEKDAY
+  WEEKEND
+  HOLIDAY
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  LOCKED
+}
+
+enum SessionKind {
+  CUSTOMER
+  STAFF
+}
+
+enum OtpPurpose {
+  LOGIN
+  RECOVERY
+  STAFF_LOGIN
+  EMAIL_VERIFY
+}
+
+enum OtpChannel {
+  WHATSAPP
+  SMS
+  EMAIL
+}
+
+enum GameGenre {
+  ACTION
+  ADVENTURE
+  RACING
+  SPORTS
+  FIGHTING
+  MULTIPLAYER
+  SIMULATION
+  SHOOTING
+  OTHER
+}
+
+enum BookingStatus {
+  HELD
+  PENDING_PAYMENT
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  NO_SHOW
+}
+
+enum BookingSource {
+  ONLINE
+  POS
+  ADMIN
+}
+
+enum ActorType {
+  CUSTOMER
+  STAFF
+  PLATFORM_ADMIN
+  SYSTEM
+  WEBHOOK
+}
+
+enum SessionStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum SessionEventType {
+  START
+  PAUSE
+  RESUME
+  EXTEND
+  WARNING_SENT
+  OVERTIME
+  END
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum OrderSource {
+  ONLINE
+  POS
+  IN_SESSION
+}
+
+enum InventoryMovementType {
+  PURCHASE
+  SALE
+  ADJUSTMENT
+  WASTAGE
+  RETURN
+}
+
+enum PaymentPurpose {
+  BOOKING
+  ORDER
+  MEMBERSHIP
+  WALLET_TOPUP
+  TOURNAMENT
+  POS
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  WALLET
+  ONLINE
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  MANUAL
+  WALLET
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum LoyaltyTxnType {
+  EARN
+  REDEEM
+  EXPIRE
+  ADJUST
+  REVERSAL
+}
+
+enum WalletTxnType {
+  TOPUP
+  DEBIT
+  REFUND
+  CASHBACK
+  ADJUST
+}
+
+enum MembershipStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum CouponType {
+  PERCENT
+  FLAT
+}
+
+enum CouponScope {
+  BOOKING
+  FOOD
+  ANY
+}
+
+enum TournamentFormat {
+  SOLO
+  TEAM
+}
+
+enum TournamentStatus {
+  DRAFT
+  PUBLISHED
+  REGISTRATION_CLOSED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentRegistrationStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
+enum EventPackageType {
+  BIRTHDAY
+  CORPORATE
+  GROUP
+  PRIVATE
+  EDUCATION
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  CLOSED
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  CONVERTED
+  EXPIRED
+  CANCELLED
+}
+
+enum StaffRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+  HALF_DAY
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  EMAIL
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+}
+
+enum TemplateCategory {
+  AUTHENTICATION
+  UTILITY
+  MARKETING
+}
+
+enum InvoiceStatus {
+  ISSUED
+  CANCELLED
+}
+
+enum CashTxnType {
+  OPENING
+  SALE
+  REFUND
+  PAYOUT
+  DEPOSIT
+  ADJUSTMENT
+  CLOSING
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum GalleryCategory {
+  INTERIOR
+  STATIONS
+  TOURNAMENTS
+  EVENTS
+  CUSTOMERS
+}
+
+// ============================================================================
+// PLATFORM TABLES (not tenant-scoped; only reachable via the platform DB path)
+// ============================================================================
+
+model Tenant {
+  id                        String          @id @default(cuid()) @db.VarChar(30)
+  slug                      String          @unique @db.VarChar(63)
+  name                      String          @db.VarChar(150)
+  legalName                 String?         @map("legal_name") @db.VarChar(200)
+  gstin                     String?         @db.VarChar(15)
+  status                    TenantStatus    @default(PENDING)
+  planId                    String?         @map("plan_id") @db.VarChar(30)
+  timezone                  String          @default("Asia/Kolkata") @db.VarChar(64)
+  currency                  String          @default("INR") @db.Char(3)
+  defaultLocale             String          @default("en") @map("default_locale") @db.VarChar(10)
+  supportedLocales          Json            @map("supported_locales")
+  ownerEmail                String?         @map("owner_email") @db.VarChar(190)
+  ownerPhone                String?         @map("owner_phone") @db.VarChar(20)
+  // Booking rules (configurable per tenant)
+  slotIncrementMinutes      Int             @default(30) @map("slot_increment_minutes") @db.SmallInt
+  holdMinutes               Int             @default(10) @map("hold_minutes") @db.SmallInt
+  minBookingMinutes         Int             @default(60) @map("min_booking_minutes") @db.SmallInt
+  maxBookingMinutes         Int             @default(480) @map("max_booking_minutes") @db.SmallInt
+  maxAdvanceDays            Int             @default(30) @map("max_advance_days") @db.SmallInt
+  advancePaymentPercent     Int             @default(100) @map("advance_payment_percent") @db.TinyInt
+  cancellationCutoffMinutes Int             @default(120) @map("cancellation_cutoff_minutes") @db.SmallInt
+  cancellationRefundPercent Int             @default(100) @map("cancellation_refund_percent") @db.TinyInt
+  graceMinutes              Int             @default(15) @map("grace_minutes") @db.SmallInt
+  allowExtensions           Boolean         @default(true) @map("allow_extensions")
+  maxExtensionMinutes       Int             @default(120) @map("max_extension_minutes") @db.SmallInt
+  loyaltyPointsPer100       Int             @default(5) @map("loyalty_points_per100") @db.SmallInt
+  loyaltyPointValue         Decimal         @default(1.00) @map("loyalty_point_value") @db.Decimal(8, 2)
+  // Operations (Phase 6). Prices are GST-inclusive; tax is extracted on invoices.
+  gamingGstRatePercent      Decimal         @default(18.00) @map("gaming_gst_rate_percent") @db.Decimal(5, 2)
+  gamingSacCode             String          @default("999649") @map("gaming_sac_code") @db.VarChar(10)
+  foodSacCode               String          @default("996331") @map("food_sac_code") @db.VarChar(10)
+  allowSessionPause         Boolean         @default(false) @map("allow_session_pause")
+  maxPauseMinutes           Int             @default(30) @map("max_pause_minutes") @db.SmallInt
+  overtimeGraceMinutes      Int             @default(5) @map("overtime_grace_minutes") @db.SmallInt
+  autoNoShow                Boolean         @default(false) @map("auto_no_show")
+  staffDiscountLimitPercent Int             @default(10) @map("staff_discount_limit_percent") @db.TinyInt
+  // Growth (Phase 7)
+  referralReferrerPoints    Int             @default(100) @map("referral_referrer_points")
+  referralRefereePoints     Int             @default(50) @map("referral_referee_points")
+  birthdayOfferPercent      Int             @default(0) @map("birthday_offer_percent") @db.TinyInt
+  birthdayOfferValidDays    Int             @default(7) @map("birthday_offer_valid_days") @db.SmallInt
+  settlementModel           SettlementModel @default(TENANT_DIRECT) @map("settlement_model")
+  trialEndsAt               DateTime?       @map("trial_ends_at")
+  approvedAt                DateTime?       @map("approved_at")
+  suspendedAt               DateTime?       @map("suspended_at")
+  suspensionReason          String?         @map("suspension_reason") @db.VarChar(500)
+  createdAt                 DateTime        @default(now()) @map("created_at")
+  updatedAt                 DateTime        @updatedAt @map("updated_at")
+
+  plan                    Plan?                    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  campaigns               Campaign[]
+  subscriptionPayments    SubscriptionPayment[]
+  tenantSubscriptions     TenantSubscription[]
+  tenantDomains           TenantDomain[]
+  tenantIntegrations      TenantIntegration[]
+  numberSequences         NumberSequence[]
+  branches                Branch[]
+  stations                Station[]
+  stationMaintenances     StationMaintenance[]
+  pricingRules            PricingRule[]
+  holidays                Holiday[]
+  users                   User[]
+  userSessions            UserSession[]
+  refreshTokens           RefreshToken[]
+  otpRequests             OtpRequest[]
+  games                   Game[]
+  stationGames            StationGame[]
+  bookings                Booking[]
+  bookingSlots            BookingSlot[]
+  bookingStatusHistories  BookingStatusHistory[]
+  gameSessions            GameSession[]
+  sessionEvents           SessionEvent[]
+  menuCategories          MenuCategory[]
+  menuItems               MenuItem[]
+  orders                  Order[]
+  orderItems              OrderItem[]
+  inventoryLogs           InventoryLog[]
+  payments                Payment[]
+  paymentAttempts         PaymentAttempt[]
+  webhookEvents           WebhookEvent[]
+  refunds                 Refund[]
+  loyaltyTransactions     LoyaltyTransaction[]
+  walletTransactions      WalletTransaction[]
+  membershipPlans         MembershipPlan[]
+  userMemberships         UserMembership[]
+  coupons                 Coupon[]
+  couponRedemptions       CouponRedemption[]
+  tournaments             Tournament[]
+  tournamentTeams         TournamentTeam[]
+  tournamentRegistrations TournamentRegistration[]
+  eventPackages           EventPackage[]
+  eventEnquiries          EventEnquiry[]
+  reviews                 Review[]
+  waitlists               Waitlist[]
+  staffs                  Staff[]
+  staffBranches           StaffBranch[]
+  staffShifts             StaffShift[]
+  staffAttendances        StaffAttendance[]
+  notifications           Notification[]
+  notificationTemplates   NotificationTemplate[]
+  notificationLogs        NotificationLog[]
+  taxInvoices             TaxInvoice[]
+  expenses                Expense[]
+  cashTransactions        CashTransaction[]
+  siteContents            SiteContent[]
+  blogPosts               BlogPost[]
+  galleryItems            GalleryItem[]
+  fileUploads             FileUpload[]
+  auditLogs               AuditLog[]
+  idempotencyKeys         IdempotencyKey[]
+
+  @@index([status])
+  @@map("tenants")
+}
+
+model Plan {
+  id                    String               @id @default(cuid()) @db.VarChar(30)
+  code                  String               @unique @db.VarChar(40)
+  name                  String               @db.VarChar(100)
+  description           String?              @db.VarChar(500)
+  monthlyPrice          Decimal              @map("monthly_price") @db.Decimal(12, 2)
+  annualPrice           Decimal              @map("annual_price") @db.Decimal(12, 2)
+  trialDays             Int                  @default(14) @map("trial_days") @db.SmallInt
+  maxBranches           Int                  @map("max_branches")
+  maxStations           Int                  @map("max_stations")
+  maxStaff              Int                  @map("max_staff")
+  maxCustomers          Int                  @map("max_customers")
+  storageLimitMb        Int                  @map("storage_limit_mb")
+  features              Json
+  razorpayPlanIdMonthly String?              @map("razorpay_plan_id_monthly") @db.VarChar(60)
+  razorpayPlanIdAnnual  String?              @map("razorpay_plan_id_annual") @db.VarChar(60)
+  isActive              Boolean              @default(true) @map("is_active")
+  sortOrder             Int                  @default(0) @map("sort_order")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+  tenants               Tenant[]
+  tenantSubscriptions   TenantSubscription[]
+
+  @@map("plans")
+}
+
+model TenantSubscription {
+  id                     String             @id @default(cuid()) @db.VarChar(30)
+  tenantId               String             @map("tenant_id") @db.VarChar(30)
+  planId                 String             @map("plan_id") @db.VarChar(30)
+  status                 SubscriptionStatus
+  billingCycle           BillingCycle       @default(MONTHLY) @map("billing_cycle")
+  razorpaySubscriptionId String?            @unique @map("razorpay_subscription_id") @db.VarChar(60)
+  currentPeriodStart     DateTime?          @map("current_period_start")
+  currentPeriodEnd       DateTime?          @map("current_period_end")
+  trialEndsAt            DateTime?          @map("trial_ends_at")
+  graceEndsAt            DateTime?          @map("grace_ends_at")
+  cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
+  cancelledAt            DateTime?          @map("cancelled_at")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan                 Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  subscriptionPayments SubscriptionPayment[]
+
+  @@index([tenantId, status])
+  @@map("tenant_subscriptions")
+  @@index([status, graceEndsAt])
+  @@index([status, currentPeriodEnd])
+}
+
+model PlatformRole {
+  id             String          @id @default(cuid()) @db.VarChar(30)
+  code           String          @unique @db.VarChar(40)
+  name           String          @db.VarChar(100)
+  permissions    Json
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  platformAdmins PlatformAdmin[]
+
+  @@map("platform_roles")
+}
+
+model PlatformAdmin {
+  id                   String    @id @default(cuid()) @db.VarChar(30)
+  email                String    @unique @db.VarChar(190)
+  name                 String    @db.VarChar(120)
+  roleId               String    @map("role_id") @db.VarChar(30)
+  totpSecretEnc        String?   @map("totp_secret_enc") @db.VarChar(255)
+  totpEnabledAt        DateTime? @map("totp_enabled_at")
+  totpPendingSecretEnc String?   @map("totp_pending_secret_enc") @db.VarChar(255)
+  totpLastStep         Int?      @map("totp_last_step")
+  isActive             Boolean   @default(true) @map("is_active")
+  lastLoginAt          DateTime? @map("last_login_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  role              PlatformRole       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  platformAuditLogs PlatformAuditLog[]
+  platformSessions  PlatformSession[]
+
+  @@map("platform_admins")
+}
+
+model PlatformAuditLog {
+  id             BigInt   @id @default(autoincrement())
+  adminId        String?  @map("admin_id") @db.VarChar(30)
+  action         String   @db.VarChar(100)
+  targetTenantId String?  @map("target_tenant_id") @db.VarChar(30)
+  targetType     String?  @map("target_type") @db.VarChar(60)
+  targetId       String?  @map("target_id") @db.VarChar(60)
+  impersonation  Boolean  @default(false)
+  ip             String?  @db.VarChar(45)
+  userAgent      String?  @map("user_agent") @db.VarChar(255)
+  requestId      String?  @map("request_id") @db.VarChar(64)
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  admin PlatformAdmin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([targetTenantId, createdAt])
+  @@index([adminId, createdAt])
+  @@map("platform_audit_logs")
+}
+
+model TenantDomain {
+  id                String       @id @default(cuid()) @db.VarChar(30)
+  tenantId          String       @map("tenant_id") @db.VarChar(30)
+  hostname          String       @unique @db.VarChar(253)
+  type              DomainType
+  isPrimary         Boolean      @default(false) @map("is_primary")
+  status            DomainStatus @default(PENDING_VERIFICATION)
+  verificationToken String       @map("verification_token") @db.VarChar(64)
+  verifiedAt        DateTime?    @map("verified_at")
+  sslStatus         SslStatus    @default(NONE) @map("ssl_status")
+  sslExpiresAt      DateTime?    @map("ssl_expires_at")
+  lastCheckedAt     DateTime?    @map("last_checked_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_domains")
+}
+
+model PlatformSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+model PlatformSession {
+  id            String    @id @default(cuid()) @db.VarChar(30)
+  adminId       String    @map("admin_id") @db.VarChar(30)
+  ip            String?   @db.VarChar(45)
+  userAgent     String?   @map("user_agent") @db.VarChar(255)
+  mfaVerifiedAt DateTime  @map("mfa_verified_at")
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at")
+  expiresAt     DateTime  @map("expires_at")
+  revokedAt     DateTime? @map("revoked_at")
+  revokeReason  String?   @map("revoke_reason") @db.VarChar(120)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  admin         PlatformAdmin          @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  refreshTokens PlatformRefreshToken[]
+
+  @@index([adminId])
+  @@map("platform_sessions")
+}
+
+model PlatformRefreshToken {
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  sessionId String    @map("session_id") @db.VarChar(30)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at")
+  revokedAt DateTime? @map("revoked_at")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  session PlatformSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("platform_refresh_tokens")
+}
+
+/// Email OTP for platform administrators (they have no tenant and no WhatsApp login).
+model PlatformOtpRequest {
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  email       String    @db.VarChar(190)
+  codeHash    String    @map("code_hash") @db.Char(64)
+  attempts    Int       @default(0) @db.TinyInt
+  maxAttempts Int       @default(5) @map("max_attempts") @db.TinyInt
+  sendCount   Int       @default(1) @map("send_count") @db.TinyInt
+  lastSentAt  DateTime  @default(now()) @map("last_sent_at")
+  expiresAt   DateTime  @map("expires_at")
+  consumedAt  DateTime? @map("consumed_at")
+  ip          String?   @db.VarChar(45)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@map("platform_otp_requests")
+}
+
+// ============================================================================
+// TENANT TABLES — every row carries tenant_id; all cross-table FKs are composite
+// ============================================================================
+
+model TenantIntegration {
+  id             String              @id @default(cuid()) @db.VarChar(30)
+  tenantId       String              @map("tenant_id") @db.VarChar(30)
+  provider       IntegrationProvider
+  status         IntegrationStatus   @default(NOT_CONFIGURED)
+  // Non-secret identifiers (e.g. Razorpay key_id, WhatsApp phone_number_id)
+  publicConfig   Json                @map("public_config")
+  // AES-256-GCM ciphertext (v1:iv:tag:data, base64) of the secret JSON blob
+  secretsEnc     String?             @map("secrets_enc") @db.Text
+  lastVerifiedAt DateTime?           @map("last_verified_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, provider])
+  @@map("tenant_integrations")
+}
+
+model NumberSequence {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  key       String   @db.VarChar(60)
+  prefix    String   @db.VarChar(20)
+  current   Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("number_sequences")
+}
+
+model Branch {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  tenantId      String   @map("tenant_id") @db.VarChar(30)
+  name          String   @db.VarChar(120)
+  slug          String   @db.VarChar(80)
+  addressLine1  String   @map("address_line1") @db.VarChar(200)
+  addressLine2  String?  @map("address_line2") @db.VarChar(200)
+  city          String   @db.VarChar(80)
+  state         String   @db.VarChar(80)
+  postalCode    String   @map("postal_code") @db.VarChar(12)
+  country       String   @default("IN") @db.Char(2)
+  latitude      Decimal? @db.Decimal(9, 6)
+  longitude     Decimal? @db.Decimal(9, 6)
+  phone         String?  @db.VarChar(20)
+  whatsapp      String?  @db.VarChar(20)
+  email         String?  @db.VarChar(190)
+  googleMapsUrl String?  @map("google_maps_url") @db.VarChar(500)
+  gstin         String?  @db.VarChar(15)
+  /// UPI ID (VPA) shown as an exact-amount UPI QR at the counter, e.g. cafe@okaxis
+  upiVpa        String?  @map("upi_vpa") @db.VarChar(100)
+  // { "mon": [{"open":"10:00","close":"23:00"}], ... } in tenant local time
+  openingHours  Json     @map("opening_hours")
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  stations         Station[]
+  pricingRules     PricingRule[]
+  holidays         Holiday[]
+  bookings         Booking[]
+  gameSessions     GameSession[]
+  orders           Order[]
+  tournaments      Tournament[]
+  eventEnquiries   EventEnquiry[]
+  waitlists        Waitlist[]
+  staffBranches    StaffBranch[]
+  staffShifts      StaffShift[]
+  staffAttendances StaffAttendance[]
+  taxInvoices      TaxInvoice[]
+  expenses         Expense[]
+  cashTransactions CashTransaction[]
+  galleryItems     GalleryItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@map("branches")
+}
+
+model Station {
+  id                String        @id @default(cuid()) @db.VarChar(30)
+  tenantId          String        @map("tenant_id") @db.VarChar(30)
+  branchId          String        @map("branch_id") @db.VarChar(30)
+  name              String        @db.VarChar(80)
+  code              String        @db.VarChar(20)
+  consoleType       ConsoleType   @map("console_type")
+  consoleGeneration String?       @map("console_generation") @db.VarChar(40)
+  screenSizeInches  Decimal?      @map("screen_size_inches") @db.Decimal(4, 1)
+  screenType        String?       @map("screen_type") @db.VarChar(60)
+  maxPlayers        Int           @default(1) @map("max_players") @db.TinyInt
+  controllerCount   Int           @default(1) @map("controller_count") @db.TinyInt
+  features          Json
+  specifications    Json
+  images            Json
+  basePricePerHour  Decimal       @map("base_price_per_hour") @db.Decimal(12, 2)
+  status            StationStatus @default(ACTIVE)
+  isActive          Boolean       @default(true) @map("is_active")
+  floorX            Int?          @map("floor_x")
+  floorY            Int?          @map("floor_y")
+  sortOrder         Int           @default(0) @map("sort_order")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch              Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  stationMaintenances StationMaintenance[]
+  pricingRules        PricingRule[]
+  stationGames        StationGame[]
+  bookings            Booking[]
+  bookingSlots        BookingSlot[]
+  gameSessions        GameSession[]
+  waitlists           Waitlist[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, branchId, code])
+  @@index([tenantId, branchId, consoleType])
+  @@map("stations")
+}
+
+model StationMaintenance {
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  tenantId    String    @map("tenant_id") @db.VarChar(30)
+  stationId   String    @map("station_id") @db.VarChar(30)
+  reason      String    @db.VarChar(500)
+  startsAt    DateTime  @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  resolvedAt  DateTime? @map("resolved_at")
+  notes       String?   @db.Text
+  createdById String?   @map("created_by_id") @db.VarChar(30)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  station Station @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, stationId, startsAt])
+  @@map("station_maintenance")
+}
+
+model PricingRule {
+  id                 String       @id @default(cuid()) @db.VarChar(30)
+  tenantId           String       @map("tenant_id") @db.VarChar(30)
+  branchId           String?      @map("branch_id") @db.VarChar(30)
+  stationId          String?      @map("station_id") @db.VarChar(30)
+  consoleType        ConsoleType? @map("console_type")
+  name               String       @db.VarChar(120)
+  dayType            DayType      @default(ANY) @map("day_type")
+  // minutes after local midnight, [startMinute, endMinute)
+  startMinute        Int          @default(0) @map("start_minute") @db.SmallInt
+  endMinute          Int          @default(1440) @map("end_minute") @db.SmallInt
+  minPlayers         Int?         @map("min_players") @db.TinyInt
+  maxPlayers         Int?         @map("max_players") @db.TinyInt
+  pricePerHour       Decimal      @map("price_per_hour") @db.Decimal(12, 2)
+  extraPlayerPerHour Decimal?     @map("extra_player_per_hour") @db.Decimal(12, 2)
+  priority           Int          @default(0)
+  validFrom          DateTime?    @map("valid_from")
+  validTo            DateTime?    @map("valid_to")
+  isActive           Boolean      @default(true) @map("is_active")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch  Branch?  @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  station Station? @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, isActive, consoleType])
+  @@map("pricing_rules")
+}
+
+model Holiday {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  branchId  String?  @map("branch_id") @db.VarChar(30)
+  date      DateTime @db.Date
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, branchId, date])
+  @@index([tenantId, date])
+  @@map("holidays")
+}
+
+model User {
+  id                 String     @id @default(cuid()) @db.VarChar(30)
+  tenantId           String     @map("tenant_id") @db.VarChar(30)
+  phone              String     @db.VarChar(20)
+  phoneVerifiedAt    DateTime?  @map("phone_verified_at")
+  name               String?    @db.VarChar(120)
+  email              String?    @db.VarChar(190)
+  emailVerifiedAt    DateTime?  @map("email_verified_at")
+  dateOfBirth        DateTime?  @map("date_of_birth") @db.Date
+  avatarUrl          String?    @map("avatar_url") @db.VarChar(500)
+  locale             String     @default("en") @db.VarChar(10)
+  status             UserStatus @default(ACTIVE)
+  lockedUntil        DateTime?  @map("locked_until")
+  blockedReason      String?    @map("blocked_reason") @db.VarChar(500)
+  whatsappOptIn      Boolean    @default(false) @map("whatsapp_opt_in")
+  whatsappOptInAt    DateTime?  @map("whatsapp_opt_in_at")
+  marketingConsent   Boolean    @default(false) @map("marketing_consent")
+  marketingConsentAt DateTime?  @map("marketing_consent_at")
+  referralCode       String     @map("referral_code") @db.VarChar(16)
+  referredById       String?    @map("referred_by_id") @db.VarChar(30)
+  // Cached balances; the ledgers (wallet_transactions / loyalty_transactions) are the source of truth
+  walletBalance      Decimal    @default(0.00) @map("wallet_balance") @db.Decimal(12, 2)
+  loyaltyPoints      Int        @default(0) @map("loyalty_points")
+  crmNotes           String?    @map("crm_notes") @db.Text
+  birthdayOfferYear  Int?       @map("birthday_offer_year") @db.SmallInt
+  referralRewardedAt DateTime?  @map("referral_rewarded_at")
+  lastLoginAt        DateTime?  @map("last_login_at")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  referredBy              User?                    @relation("UserReferrals", fields: [tenantId, referredById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  referrals               User[]                   @relation("UserReferrals")
+  userSessions            UserSession[]
+  bookings                Booking[]
+  gameSessions            GameSession[]
+  orders                  Order[]
+  payments                Payment[]
+  loyaltyTransactions     LoyaltyTransaction[]
+  walletTransactions      WalletTransaction[]
+  userMemberships         UserMembership[]
+  couponRedemptions       CouponRedemption[]
+  tournamentTeams         TournamentTeam[]
+  tournamentRegistrations TournamentRegistration[]
+  reviews                 Review[]
+  waitlists               Waitlist[]
+  staff                   Staff?
+  notifications           Notification[]
+  taxInvoices             TaxInvoice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, phone])
+  @@unique([tenantId, referralCode])
+  @@index([tenantId, createdAt])
+  @@map("users")
+}
+
+model UserSession {
+  id                    String      @id @default(cuid()) @db.VarChar(30)
+  tenantId              String      @map("tenant_id") @db.VarChar(30)
+  userId                String      @map("user_id") @db.VarChar(30)
+  kind                  SessionKind @default(CUSTOMER)
+  staffId               String?     @map("staff_id") @db.VarChar(30)
+  mfaVerifiedAt         DateTime?   @map("mfa_verified_at")
+  ip                    String?     @db.VarChar(45)
+  userAgent             String?     @map("user_agent") @db.VarChar(255)
+  lastSeenAt            DateTime    @default(now()) @map("last_seen_at")
+  expiresAt             DateTime    @map("expires_at")
+  revokedAt             DateTime?   @map("revoked_at")
+  revokeReason          String?     @map("revoke_reason") @db.VarChar(120)
+  /// Set when a platform admin opened this staff session to support the cafe (audited, time-limited)
+  impersonatedByAdminId String?     @map("impersonated_by_admin_id") @db.VarChar(30)
+  impersonationReason   String?     @map("impersonation_reason") @db.VarChar(255)
+  createdAt             DateTime    @default(now()) @map("created_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  staff         Staff?         @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  refreshTokens RefreshToken[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+  @@index([tenantId, staffId])
+  @@map("user_sessions")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  tenantId  String    @map("tenant_id") @db.VarChar(30)
+  sessionId String    @map("session_id") @db.VarChar(30)
+  // SHA-256 of the opaque token; the raw token is only ever in the HTTP-only cookie
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  parentId  String?   @map("parent_id") @db.VarChar(30)
+  usedAt    DateTime? @map("used_at")
+  revokedAt DateTime? @map("revoked_at")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session UserSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, sessionId])
+  @@map("refresh_tokens")
+}
+
+model OtpRequest {
+  id             String     @id @default(cuid()) @db.VarChar(30)
+  tenantId       String     @map("tenant_id") @db.VarChar(30)
+  phone          String     @db.VarChar(20)
+  purpose        OtpPurpose
+  channel        OtpChannel @default(WHATSAPP)
+  /// Where the code was sent when it is not the phone (e.g. email being verified / recovery email)
+  destination    String?    @map("destination") @db.VarChar(190)
+  // HMAC-SHA256(pepper, otp + id). The OTP itself is never stored or logged.
+  codeHash       String     @map("code_hash") @db.Char(64)
+  attempts       Int        @default(0) @db.TinyInt
+  maxAttempts    Int        @default(5) @map("max_attempts") @db.TinyInt
+  sendCount      Int        @default(1) @map("send_count") @db.TinyInt
+  lastSentAt     DateTime   @default(now()) @map("last_sent_at")
+  expiresAt      DateTime   @map("expires_at")
+  consumedAt     DateTime?  @map("consumed_at")
+  ip             String?    @db.VarChar(45)
+  deliveryStatus String?    @map("delivery_status") @db.VarChar(30)
+  createdAt      DateTime   @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, phone, createdAt])
+  @@map("otp_requests")
+}
+
+model Game {
+  id                String    @id @default(cuid()) @db.VarChar(30)
+  tenantId          String    @map("tenant_id") @db.VarChar(30)
+  title             String    @db.VarChar(150)
+  slug              String    @db.VarChar(160)
+  genre             GameGenre
+  supportedConsoles Json      @map("supported_consoles")
+  coverImageUrl     String?   @map("cover_image_url") @db.VarChar(500)
+  description       String?   @db.Text
+  minPlayers        Int       @default(1) @map("min_players") @db.TinyInt
+  maxPlayers        Int       @default(1) @map("max_players") @db.TinyInt
+  ageRating         String?   @map("age_rating") @db.VarChar(10)
+  isMultiplayer     Boolean   @default(false) @map("is_multiplayer")
+  isFeatured        Boolean   @default(false) @map("is_featured")
+  isActive          Boolean   @default(true) @map("is_active")
+  sortOrder         Int       @default(0) @map("sort_order")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  stationGames StationGame[]
+  tournaments  Tournament[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId, genre])
+  @@index([tenantId, isFeatured])
+  @@map("games")
+}
+
+model StationGame {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  stationId String   @map("station_id") @db.VarChar(30)
+  gameId    String   @map("game_id") @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  station Station @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  game    Game    @relation(fields: [tenantId, gameId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, stationId, gameId])
+  @@index([tenantId, gameId])
+  @@map("station_games")
+}
+
+model Booking {
+  id                    String        @id @default(cuid()) @db.VarChar(30)
+  tenantId              String        @map("tenant_id") @db.VarChar(30)
+  bookingNumber         String        @map("booking_number") @db.VarChar(30)
+  userId                String?       @map("user_id") @db.VarChar(30)
+  branchId              String        @map("branch_id") @db.VarChar(30)
+  stationId             String        @map("station_id") @db.VarChar(30)
+  couponId              String?       @map("coupon_id") @db.VarChar(30)
+  status                BookingStatus @default(HELD)
+  source                BookingSource @default(ONLINE)
+  startAt               DateTime      @map("start_at")
+  endAt                 DateTime      @map("end_at")
+  durationMinutes       Int           @map("duration_minutes") @db.SmallInt
+  players               Int           @default(1) @db.TinyInt
+  subtotal              Decimal       @db.Decimal(12, 2)
+  discountTotal         Decimal       @default(0.00) @map("discount_total") @db.Decimal(12, 2)
+  couponDiscount        Decimal       @default(0.00) @map("coupon_discount") @db.Decimal(12, 2)
+  loyaltyPointsRedeemed Int           @default(0) @map("loyalty_points_redeemed")
+  loyaltyDiscount       Decimal       @default(0.00) @map("loyalty_discount") @db.Decimal(12, 2)
+  membershipDiscount    Decimal       @default(0.00) @map("membership_discount") @db.Decimal(12, 2)
+  /// Membership whose included hours paid for part of this booking, and how many minutes they covered
+  userMembershipId      String?       @map("user_membership_id") @db.VarChar(30)
+  membershipMinutesUsed Int           @default(0) @map("membership_minutes_used") @db.SmallInt
+  taxTotal              Decimal       @default(0.00) @map("tax_total") @db.Decimal(12, 2)
+  total                 Decimal       @db.Decimal(12, 2)
+  advanceRequired       Decimal       @map("advance_required") @db.Decimal(12, 2)
+  amountPaid            Decimal       @default(0.00) @map("amount_paid") @db.Decimal(12, 2)
+  amountRefunded        Decimal       @default(0.00) @map("amount_refunded") @db.Decimal(12, 2)
+  currency              String        @default("INR") @db.Char(3)
+  pricingSnapshot       Json          @map("pricing_snapshot")
+  holdExpiresAt         DateTime?     @map("hold_expires_at")
+  confirmedAt           DateTime?     @map("confirmed_at")
+  checkedInAt           DateTime?     @map("checked_in_at")
+  completedAt           DateTime?     @map("completed_at")
+  cancelledAt           DateTime?     @map("cancelled_at")
+  cancelReason          String?       @map("cancel_reason") @db.VarChar(500)
+  noShowAt              DateTime?     @map("no_show_at")
+  // Opaque random token encoded in the check-in QR (never the booking id)
+  qrToken               String        @unique @map("qr_token") @db.VarChar(64)
+  customerName          String?       @map("customer_name") @db.VarChar(120)
+  customerPhone         String?       @map("customer_phone") @db.VarChar(20)
+  notes                 String?       @db.Text
+  version               Int           @default(0)
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  tenant                 Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user                   User?                  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch                 Branch                 @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  station                Station                @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  coupon                 Coupon?                @relation(fields: [tenantId, couponId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  userMembership         UserMembership?        @relation(fields: [tenantId, userMembershipId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  bookingSlots           BookingSlot[]
+  bookingStatusHistories BookingStatusHistory[]
+  gameSession            GameSession?
+  orders                 Order[]
+  payments               Payment[]
+  refunds                Refund[]
+  loyaltyTransactions    LoyaltyTransaction[]
+  walletTransactions     WalletTransaction[]
+  couponRedemptions      CouponRedemption[]
+  review                 Review?
+  taxInvoices            TaxInvoice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, bookingNumber])
+  @@index([tenantId, stationId, startAt])
+  @@index([tenantId, branchId, startAt])
+  @@index([tenantId, userId, startAt])
+  @@index([tenantId, status, holdExpiresAt])
+  @@map("bookings")
+}
+
+/// One row per 15-minute atomic slot occupied by a live booking (HELD..IN_PROGRESS).
+/// UNIQUE(tenant_id, station_id, slot_start) makes double booking impossible at the DB level.
+model BookingSlot {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  stationId String   @map("station_id") @db.VarChar(30)
+  bookingId String   @map("booking_id") @db.VarChar(30)
+  slotStart DateTime @map("slot_start")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  station Station @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, stationId, slotStart])
+  @@index([tenantId, bookingId])
+  @@map("booking_slots")
+}
+
+model BookingStatusHistory {
+  id         String         @id @default(cuid()) @db.VarChar(30)
+  tenantId   String         @map("tenant_id") @db.VarChar(30)
+  bookingId  String         @map("booking_id") @db.VarChar(30)
+  fromStatus BookingStatus? @map("from_status")
+  toStatus   BookingStatus  @map("to_status")
+  actorType  ActorType      @map("actor_type")
+  actorId    String?        @map("actor_id") @db.VarChar(30)
+  reason     String?        @db.VarChar(500)
+  metadata   Json?
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, bookingId, createdAt])
+  @@map("booking_status_history")
+}
+
+model GameSession {
+  id                 String        @id @default(cuid()) @db.VarChar(30)
+  tenantId           String        @map("tenant_id") @db.VarChar(30)
+  bookingId          String        @map("booking_id") @db.VarChar(30)
+  branchId           String        @map("branch_id") @db.VarChar(30)
+  stationId          String        @map("station_id") @db.VarChar(30)
+  userId             String?       @map("user_id") @db.VarChar(30)
+  status             SessionStatus @default(ACTIVE)
+  startedAt          DateTime      @map("started_at")
+  scheduledEndAt     DateTime      @map("scheduled_end_at")
+  endedAt            DateTime?     @map("ended_at")
+  pausedAt           DateTime?     @map("paused_at")
+  totalPausedSeconds Int           @default(0) @map("total_paused_seconds")
+  overtimeMinutes    Int           @default(0) @map("overtime_minutes")
+  overtimeAmount     Decimal       @default(0.00) @map("overtime_amount") @db.Decimal(12, 2)
+  warningSentAt      DateTime?     @map("warning_sent_at")
+  // = station_id while ACTIVE/PAUSED, NULL once ENDED: UNIQUE(tenant_id, running_station_id) allows one running session per station
+  runningStationId   String?       @map("running_station_id") @db.VarChar(30)
+  startedById        String?       @map("started_by_id") @db.VarChar(30)
+  endedById          String?       @map("ended_by_id") @db.VarChar(30)
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking       Booking        @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch        Branch         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  station       Station        @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  user          User?          @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  sessionEvents SessionEvent[]
+  orders        Order[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, bookingId])
+  @@unique([tenantId, runningStationId])
+  @@index([tenantId, stationId, status])
+  @@index([tenantId, status, scheduledEndAt])
+  @@map("sessions")
+  @@index([tenantId, status, endedAt])
+}
+
+model SessionEvent {
+  id           String           @id @default(cuid()) @db.VarChar(30)
+  tenantId     String           @map("tenant_id") @db.VarChar(30)
+  sessionId    String           @map("session_id") @db.VarChar(30)
+  type         SessionEventType
+  minutesDelta Int              @default(0) @map("minutes_delta")
+  amountDelta  Decimal          @default(0.00) @map("amount_delta") @db.Decimal(12, 2)
+  actorType    ActorType        @map("actor_type")
+  actorId      String?          @map("actor_id") @db.VarChar(30)
+  metadata     Json?
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session GameSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, sessionId, createdAt])
+  @@map("session_events")
+}
+
+model MenuCategory {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  name      String   @db.VarChar(80)
+  slug      String   @db.VarChar(80)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  menuItems MenuItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id                String   @id @default(cuid()) @db.VarChar(30)
+  tenantId          String   @map("tenant_id") @db.VarChar(30)
+  categoryId        String   @map("category_id") @db.VarChar(30)
+  name              String   @db.VarChar(120)
+  description       String?  @db.VarChar(500)
+  imageUrl          String?  @map("image_url") @db.VarChar(500)
+  price             Decimal  @db.Decimal(12, 2)
+  costPrice         Decimal? @map("cost_price") @db.Decimal(12, 2)
+  taxRatePercent    Decimal  @default(5.00) @map("tax_rate_percent") @db.Decimal(5, 2)
+  isVeg             Boolean  @default(true) @map("is_veg")
+  isAvailable       Boolean  @default(true) @map("is_available")
+  trackInventory    Boolean  @default(false) @map("track_inventory")
+  stockQuantity     Int      @default(0) @map("stock_quantity")
+  lowStockThreshold Int      @default(0) @map("low_stock_threshold")
+  sortOrder         Int      @default(0) @map("sort_order")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category      MenuCategory   @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderItems    OrderItem[]
+  inventoryLogs InventoryLog[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, categoryId])
+  @@map("menu_items")
+}
+
+model Order {
+  id           String      @id @default(cuid()) @db.VarChar(30)
+  tenantId     String      @map("tenant_id") @db.VarChar(30)
+  orderNumber  String      @map("order_number") @db.VarChar(30)
+  userId       String?     @map("user_id") @db.VarChar(30)
+  branchId     String      @map("branch_id") @db.VarChar(30)
+  bookingId    String?     @map("booking_id") @db.VarChar(30)
+  sessionId    String?     @map("session_id") @db.VarChar(30)
+  status       OrderStatus @default(PENDING)
+  source       OrderSource
+  subtotal     Decimal     @db.Decimal(12, 2)
+  taxTotal     Decimal     @default(0.00) @map("tax_total") @db.Decimal(12, 2)
+  discount     Decimal     @default(0.00) @db.Decimal(12, 2)
+  total        Decimal     @db.Decimal(12, 2)
+  amountPaid   Decimal     @default(0.00) @map("amount_paid") @db.Decimal(12, 2)
+  notes        String?     @db.VarChar(500)
+  createdById  String?     @map("created_by_id") @db.VarChar(30)
+  confirmedAt  DateTime?   @map("confirmed_at")
+  preparingAt  DateTime?   @map("preparing_at")
+  readyAt      DateTime?   @map("ready_at")
+  servedAt     DateTime?   @map("served_at")
+  cancelledAt  DateTime?   @map("cancelled_at")
+  cancelReason String?     @map("cancel_reason") @db.VarChar(255)
+  version      Int         @default(0)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user                User?                @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch              Branch               @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking             Booking?             @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  session             GameSession?         @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderItems          OrderItem[]
+  inventoryLogs       InventoryLog[]
+  payments            Payment[]
+  loyaltyTransactions LoyaltyTransaction[]
+  couponRedemptions   CouponRedemption[]
+  taxInvoices         TaxInvoice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, branchId, status])
+  @@index([tenantId, bookingId])
+  @@map("orders")
+  @@index([tenantId, createdAt])
+}
+
+model OrderItem {
+  id             String   @id @default(cuid()) @db.VarChar(30)
+  tenantId       String   @map("tenant_id") @db.VarChar(30)
+  orderId        String   @map("order_id") @db.VarChar(30)
+  menuItemId     String   @map("menu_item_id") @db.VarChar(30)
+  nameSnapshot   String   @map("name_snapshot") @db.VarChar(120)
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(12, 2)
+  quantity       Int      @db.SmallInt
+  taxRatePercent Decimal  @map("tax_rate_percent") @db.Decimal(5, 2)
+  lineTotal      Decimal  @map("line_total") @db.Decimal(12, 2)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  menuItem MenuItem @relation(fields: [tenantId, menuItemId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@map("order_items")
+}
+
+model InventoryLog {
+  id            String                @id @default(cuid()) @db.VarChar(30)
+  tenantId      String                @map("tenant_id") @db.VarChar(30)
+  menuItemId    String                @map("menu_item_id") @db.VarChar(30)
+  orderId       String?               @map("order_id") @db.VarChar(30)
+  type          InventoryMovementType
+  quantityDelta Int                   @map("quantity_delta")
+  balanceAfter  Int                   @map("balance_after")
+  unitCost      Decimal?              @map("unit_cost") @db.Decimal(12, 2)
+  reason        String?               @db.VarChar(255)
+  actorId       String?               @map("actor_id") @db.VarChar(30)
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [tenantId, menuItemId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  order    Order?   @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, menuItemId, createdAt])
+  @@map("inventory_logs")
+}
+
+model Payment {
+  id                String          @id @default(cuid()) @db.VarChar(30)
+  tenantId          String          @map("tenant_id") @db.VarChar(30)
+  purpose           PaymentPurpose
+  method            PaymentMethod
+  provider          PaymentProvider
+  status            PaymentStatus   @default(CREATED)
+  bookingId         String?         @map("booking_id") @db.VarChar(30)
+  orderId           String?         @map("order_id") @db.VarChar(30)
+  userId            String?         @map("user_id") @db.VarChar(30)
+  shiftId           String?         @map("shift_id") @db.VarChar(30)
+  amount            Decimal         @db.Decimal(12, 2)
+  amountRefunded    Decimal         @default(0.00) @map("amount_refunded") @db.Decimal(12, 2)
+  currency          String          @default("INR") @db.Char(3)
+  providerOrderId   String?         @unique @map("provider_order_id") @db.VarChar(60)
+  providerPaymentId String?         @unique @map("provider_payment_id") @db.VarChar(60)
+  capturedAt        DateTime?       @map("captured_at")
+  failedAt          DateTime?       @map("failed_at")
+  failureReason     String?         @map("failure_reason") @db.VarChar(500)
+  receivedById      String?         @map("received_by_id") @db.VarChar(30)
+  metadata          Json?
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking                 Booking?                 @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  order                   Order?                   @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  user                    User?                    @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  shift                   StaffShift?              @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  paymentAttempts         PaymentAttempt[]
+  refunds                 Refund[]
+  walletTransactions      WalletTransaction[]
+  userMemberships         UserMembership[]
+  tournamentRegistrations TournamentRegistration[]
+  taxInvoices             TaxInvoice[]
+  cashTransactions        CashTransaction[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, status, createdAt])
+  @@map("payments")
+  @@index([tenantId, capturedAt])
+}
+
+model PaymentAttempt {
+  id                String        @id @default(cuid()) @db.VarChar(30)
+  tenantId          String        @map("tenant_id") @db.VarChar(30)
+  paymentId         String        @map("payment_id") @db.VarChar(30)
+  attemptNo         Int           @map("attempt_no") @db.SmallInt
+  status            PaymentStatus
+  providerOrderId   String?       @map("provider_order_id") @db.VarChar(60)
+  providerPaymentId String?       @map("provider_payment_id") @db.VarChar(60)
+  errorCode         String?       @map("error_code") @db.VarChar(80)
+  errorDescription  String?       @map("error_description") @db.VarChar(500)
+  raw               Json?
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, paymentId, attemptNo])
+  @@map("payment_attempts")
+}
+
+model WebhookEvent {
+  id             String          @id @default(cuid()) @db.VarChar(30)
+  tenantId       String          @map("tenant_id") @db.VarChar(30)
+  provider       PaymentProvider
+  eventId        String          @map("event_id") @db.VarChar(100)
+  eventType      String          @map("event_type") @db.VarChar(80)
+  signatureValid Boolean         @map("signature_valid")
+  payload        Json
+  status         WebhookStatus   @default(RECEIVED)
+  attempts       Int             @default(0) @db.SmallInt
+  error          String?         @db.VarChar(1000)
+  receivedAt     DateTime        @default(now()) @map("received_at")
+  processedAt    DateTime?       @map("processed_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  // A provider event is processed at most once per tenant (duplicate webhook protection)
+  @@unique([tenantId, provider, eventId])
+  @@index([tenantId, status, receivedAt])
+  @@map("webhook_events")
+}
+
+model Refund {
+  id               String       @id @default(cuid()) @db.VarChar(30)
+  tenantId         String       @map("tenant_id") @db.VarChar(30)
+  paymentId        String       @map("payment_id") @db.VarChar(30)
+  bookingId        String?      @map("booking_id") @db.VarChar(30)
+  amount           Decimal      @db.Decimal(12, 2)
+  reason           String       @db.VarChar(500)
+  status           RefundStatus @default(PENDING)
+  providerRefundId String?      @unique @map("provider_refund_id") @db.VarChar(60)
+  idempotencyKey   String       @map("idempotency_key") @db.VarChar(64)
+  initiatedById    String?      @map("initiated_by_id") @db.VarChar(30)
+  failureReason    String?      @map("failure_reason") @db.VarChar(500)
+  processedAt      DateTime?    @map("processed_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payment Payment  @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking? @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, paymentId])
+  @@map("refunds")
+  @@index([tenantId, status, processedAt])
+}
+
+model LoyaltyTransaction {
+  id           String         @id @default(cuid()) @db.VarChar(30)
+  tenantId     String         @map("tenant_id") @db.VarChar(30)
+  userId       String         @map("user_id") @db.VarChar(30)
+  type         LoyaltyTxnType
+  points       Int
+  balanceAfter Int            @map("balance_after")
+  bookingId    String?        @map("booking_id") @db.VarChar(30)
+  orderId      String?        @map("order_id") @db.VarChar(30)
+  reason       String?        @db.VarChar(255)
+  expiresAt    DateTime?      @map("expires_at")
+  actorId      String?        @map("actor_id") @db.VarChar(30)
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking? @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  order   Order?   @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId, createdAt])
+  @@map("loyalty_transactions")
+}
+
+model WalletTransaction {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  tenantId       String        @map("tenant_id") @db.VarChar(30)
+  userId         String        @map("user_id") @db.VarChar(30)
+  type           WalletTxnType
+  amount         Decimal       @db.Decimal(12, 2)
+  balanceAfter   Decimal       @map("balance_after") @db.Decimal(12, 2)
+  paymentId      String?       @map("payment_id") @db.VarChar(30)
+  bookingId      String?       @map("booking_id") @db.VarChar(30)
+  reason         String?       @db.VarChar(255)
+  idempotencyKey String        @map("idempotency_key") @db.VarChar(64)
+  actorId        String?       @map("actor_id") @db.VarChar(30)
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payment Payment? @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking? @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, userId, createdAt])
+  @@map("wallet_transactions")
+}
+
+model MembershipPlan {
+  id              String   @id @default(cuid()) @db.VarChar(30)
+  tenantId        String   @map("tenant_id") @db.VarChar(30)
+  name            String   @db.VarChar(120)
+  description     String?  @db.VarChar(1000)
+  price           Decimal  @db.Decimal(12, 2)
+  durationDays    Int      @map("duration_days") @db.SmallInt
+  discountPercent Decimal  @default(0.00) @map("discount_percent") @db.Decimal(5, 2)
+  includedHours   Decimal  @default(0.00) @map("included_hours") @db.Decimal(8, 2)
+  benefits        Json
+  terms           String?  @db.Text
+  isActive        Boolean  @default(true) @map("is_active")
+  sortOrder       Int      @default(0) @map("sort_order")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userMemberships UserMembership[]
+
+  @@unique([tenantId, id])
+  @@map("membership_plans")
+}
+
+model UserMembership {
+  id               String           @id @default(cuid()) @db.VarChar(30)
+  tenantId         String           @map("tenant_id") @db.VarChar(30)
+  userId           String           @map("user_id") @db.VarChar(30)
+  membershipPlanId String           @map("membership_plan_id") @db.VarChar(30)
+  paymentId        String?          @map("payment_id") @db.VarChar(30)
+  status           MembershipStatus @default(ACTIVE)
+  startsAt         DateTime         @map("starts_at")
+  endsAt           DateTime         @map("ends_at")
+  hoursRemaining   Decimal          @default(0.00) @map("hours_remaining") @db.Decimal(8, 2)
+  priceSnapshot    Decimal          @map("price_snapshot") @db.Decimal(12, 2)
+  cancelledAt      DateTime?        @map("cancelled_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  membershipPlan MembershipPlan @relation(fields: [tenantId, membershipPlanId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payment        Payment?       @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  bookings Booking[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId, status])
+  @@map("user_memberships")
+  @@index([tenantId, status, endsAt])
+}
+
+model Coupon {
+  id               String      @id @default(cuid()) @db.VarChar(30)
+  tenantId         String      @map("tenant_id") @db.VarChar(30)
+  code             String      @db.VarChar(40)
+  description      String?     @db.VarChar(500)
+  type             CouponType
+  value            Decimal     @db.Decimal(12, 2)
+  maxDiscount      Decimal?    @map("max_discount") @db.Decimal(12, 2)
+  minOrderAmount   Decimal?    @map("min_order_amount") @db.Decimal(12, 2)
+  scope            CouponScope @default(BOOKING)
+  firstBookingOnly Boolean     @default(false) @map("first_booking_only")
+  validFrom        DateTime?   @map("valid_from")
+  validTo          DateTime?   @map("valid_to")
+  usageLimit       Int?        @map("usage_limit")
+  perUserLimit     Int?        @default(1) @map("per_user_limit")
+  usedCount        Int         @default(0) @map("used_count")
+  isActive         Boolean     @default(true) @map("is_active")
+  /// Personal coupon (e.g. birthday offer): only this customer can use it
+  userId           String?     @map("user_id") @db.VarChar(30)
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bookings          Booking[]
+  couponRedemptions CouponRedemption[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  couponId  String   @map("coupon_id") @db.VarChar(30)
+  userId    String   @map("user_id") @db.VarChar(30)
+  bookingId String?  @map("booking_id") @db.VarChar(30)
+  orderId   String?  @map("order_id") @db.VarChar(30)
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  coupon  Coupon   @relation(fields: [tenantId, couponId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  user    User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking? @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  order   Order?   @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, couponId, bookingId])
+  @@index([tenantId, couponId, userId])
+  @@map("coupon_redemptions")
+}
+
+model Tournament {
+  id                   String           @id @default(cuid()) @db.VarChar(30)
+  tenantId             String           @map("tenant_id") @db.VarChar(30)
+  branchId             String?          @map("branch_id") @db.VarChar(30)
+  gameId               String?          @map("game_id") @db.VarChar(30)
+  title                String           @db.VarChar(150)
+  slug                 String           @db.VarChar(160)
+  bannerUrl            String?          @map("banner_url") @db.VarChar(500)
+  description          String?          @db.Text
+  rules                String?          @db.Text
+  format               TournamentFormat @default(SOLO)
+  teamSize             Int              @default(1) @map("team_size") @db.TinyInt
+  entryFee             Decimal          @default(0.00) @map("entry_fee") @db.Decimal(12, 2)
+  prizeInfo            Json             @map("prize_info")
+  maxSlots             Int              @map("max_slots") @db.SmallInt
+  registeredCount      Int              @default(0) @map("registered_count") @db.SmallInt
+  registrationOpensAt  DateTime?        @map("registration_opens_at")
+  registrationClosesAt DateTime         @map("registration_closes_at")
+  startsAt             DateTime         @map("starts_at")
+  endsAt               DateTime?        @map("ends_at")
+  status               TournamentStatus @default(DRAFT)
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch                  Branch?                  @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  game                    Game?                    @relation(fields: [tenantId, gameId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  tournamentTeams         TournamentTeam[]
+  tournamentRegistrations TournamentRegistration[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId, status, startsAt])
+  @@map("tournaments")
+}
+
+model TournamentTeam {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  tenantId      String   @map("tenant_id") @db.VarChar(30)
+  tournamentId  String   @map("tournament_id") @db.VarChar(30)
+  name          String   @db.VarChar(80)
+  captainUserId String   @map("captain_user_id") @db.VarChar(30)
+  members       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tournament              Tournament               @relation(fields: [tenantId, tournamentId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  captain                 User                     @relation(fields: [tenantId, captainUserId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  tournamentRegistrations TournamentRegistration[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, tournamentId, name])
+  @@map("tournament_teams")
+}
+
+model TournamentRegistration {
+  id           String                       @id @default(cuid()) @db.VarChar(30)
+  tenantId     String                       @map("tenant_id") @db.VarChar(30)
+  tournamentId String                       @map("tournament_id") @db.VarChar(30)
+  userId       String                       @map("user_id") @db.VarChar(30)
+  teamId       String?                      @map("team_id") @db.VarChar(30)
+  paymentId    String?                      @map("payment_id") @db.VarChar(30)
+  status       TournamentRegistrationStatus @default(PENDING_PAYMENT)
+  gamerTag     String?                      @map("gamer_tag") @db.VarChar(60)
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tournament Tournament      @relation(fields: [tenantId, tournamentId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  user       User            @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  team       TournamentTeam? @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payment    Payment?        @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, tournamentId, userId])
+  @@map("tournament_registrations")
+}
+
+model EventPackage {
+  id              String           @id @default(cuid()) @db.VarChar(30)
+  tenantId        String           @map("tenant_id") @db.VarChar(30)
+  type            EventPackageType
+  title           String           @db.VarChar(150)
+  slug            String           @db.VarChar(160)
+  description     String?          @db.Text
+  priceFrom       Decimal          @map("price_from") @db.Decimal(12, 2)
+  inclusions      Json
+  gallery         Json
+  minGuests       Int?             @map("min_guests") @db.SmallInt
+  maxGuests       Int?             @map("max_guests") @db.SmallInt
+  durationMinutes Int?             @map("duration_minutes") @db.SmallInt
+  isActive        Boolean          @default(true) @map("is_active")
+  sortOrder       Int              @default(0) @map("sort_order")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  eventEnquiries EventEnquiry[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@map("event_packages")
+}
+
+model EventEnquiry {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  tenantId       String        @map("tenant_id") @db.VarChar(30)
+  eventPackageId String?       @map("event_package_id") @db.VarChar(30)
+  branchId       String?       @map("branch_id") @db.VarChar(30)
+  name           String        @db.VarChar(120)
+  phone          String        @db.VarChar(20)
+  email          String?       @db.VarChar(190)
+  preferredDate  DateTime?     @map("preferred_date") @db.Date
+  guests         Int?          @db.SmallInt
+  message        String?       @db.Text
+  status         EnquiryStatus @default(NEW)
+  assignedToId   String?       @map("assigned_to_id") @db.VarChar(30)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  eventPackage EventPackage? @relation(fields: [tenantId, eventPackageId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch       Branch?       @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignedTo   Staff?        @relation(fields: [tenantId, assignedToId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt])
+  @@map("event_enquiries")
+}
+
+model Review {
+  id            String       @id @default(cuid()) @db.VarChar(30)
+  tenantId      String       @map("tenant_id") @db.VarChar(30)
+  userId        String       @map("user_id") @db.VarChar(30)
+  bookingId     String       @map("booking_id") @db.VarChar(30)
+  rating        Int          @db.TinyInt
+  comment       String?      @db.Text
+  status        ReviewStatus @default(PENDING)
+  publishedAt   DateTime?    @map("published_at")
+  moderatedById String?      @map("moderated_by_id") @db.VarChar(30)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  // One review per completed booking — reviews can only come from real bookings
+  @@unique([tenantId, bookingId])
+  @@index([tenantId, status, publishedAt])
+  @@map("reviews")
+}
+
+model Waitlist {
+  id              String         @id @default(cuid()) @db.VarChar(30)
+  tenantId        String         @map("tenant_id") @db.VarChar(30)
+  userId          String?        @map("user_id") @db.VarChar(30)
+  branchId        String         @map("branch_id") @db.VarChar(30)
+  stationId       String?        @map("station_id") @db.VarChar(30)
+  consoleType     ConsoleType?   @map("console_type")
+  desiredStartAt  DateTime       @map("desired_start_at")
+  durationMinutes Int            @map("duration_minutes") @db.SmallInt
+  players         Int            @default(1) @db.TinyInt
+  phone           String         @db.VarChar(20)
+  status          WaitlistStatus @default(WAITING)
+  notifiedAt      DateTime?      @map("notified_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User?    @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch  Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  station Station? @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, branchId, status, desiredStartAt])
+  @@map("waitlist")
+}
+
+model Staff {
+  id                   String    @id @default(cuid()) @db.VarChar(30)
+  tenantId             String    @map("tenant_id") @db.VarChar(30)
+  userId               String    @map("user_id") @db.VarChar(30)
+  role                 StaffRole
+  employeeCode         String?   @map("employee_code") @db.VarChar(30)
+  allBranches          Boolean   @default(false) @map("all_branches")
+  // Fine-grained permission overrides on top of the role defaults
+  permissions          Json
+  recoveryEmail        String?   @map("recovery_email") @db.VarChar(190)
+  totpSecretEnc        String?   @map("totp_secret_enc") @db.VarChar(255)
+  totpEnabledAt        DateTime? @map("totp_enabled_at")
+  totpPendingSecretEnc String?   @map("totp_pending_secret_enc") @db.VarChar(255)
+  totpLastStep         Int?      @map("totp_last_step")
+  isActive             Boolean   @default(true) @map("is_active")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user             User              @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  eventEnquiries   EventEnquiry[]
+  staffBranches    StaffBranch[]
+  staffShifts      StaffShift[]
+  staffAttendances StaffAttendance[]
+  notifications    Notification[]
+  blogPosts        BlogPost[]
+  userSessions     UserSession[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId])
+  @@map("staff")
+}
+
+model StaffBranch {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  tenantId  String   @map("tenant_id") @db.VarChar(30)
+  staffId   String   @map("staff_id") @db.VarChar(30)
+  branchId  String   @map("branch_id") @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, staffId, branchId])
+  @@map("staff_branches")
+}
+
+model StaffShift {
+  id                  String      @id @default(cuid()) @db.VarChar(30)
+  tenantId            String      @map("tenant_id") @db.VarChar(30)
+  staffId             String      @map("staff_id") @db.VarChar(30)
+  branchId            String      @map("branch_id") @db.VarChar(30)
+  status              ShiftStatus @default(OPEN)
+  openedAt            DateTime    @map("opened_at")
+  closedAt            DateTime?   @map("closed_at")
+  openingCash         Decimal     @map("opening_cash") @db.Decimal(12, 2)
+  expectedClosingCash Decimal?    @map("expected_closing_cash") @db.Decimal(12, 2)
+  actualClosingCash   Decimal?    @map("actual_closing_cash") @db.Decimal(12, 2)
+  variance            Decimal?    @db.Decimal(12, 2)
+  notes               String?     @db.VarChar(1000)
+  // = staff_id while OPEN, NULL once CLOSED: UNIQUE(tenant_id, open_staff_id) allows one open shift per person
+  openStaffId         String?     @map("open_staff_id") @db.VarChar(30)
+  closedById          String?     @map("closed_by_id") @db.VarChar(30)
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff            Staff             @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch           Branch            @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payments         Payment[]
+  cashTransactions CashTransaction[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, openStaffId])
+  @@index([tenantId, branchId, status])
+  @@index([tenantId, staffId, openedAt])
+  @@map("staff_shifts")
+  @@index([tenantId, status, closedAt])
+}
+
+model StaffAttendance {
+  id         String           @id @default(cuid()) @db.VarChar(30)
+  tenantId   String           @map("tenant_id") @db.VarChar(30)
+  staffId    String           @map("staff_id") @db.VarChar(30)
+  branchId   String           @map("branch_id") @db.VarChar(30)
+  date       DateTime         @db.Date
+  status     AttendanceStatus @default(PRESENT)
+  clockInAt  DateTime?        @map("clock_in_at")
+  clockOutAt DateTime?        @map("clock_out_at")
+  notes      String?          @db.VarChar(500)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, staffId, date])
+  @@map("staff_attendance")
+}
+
+model Notification {
+  id          String              @id @default(cuid()) @db.VarChar(30)
+  tenantId    String              @map("tenant_id") @db.VarChar(30)
+  userId      String?             @map("user_id") @db.VarChar(30)
+  staffId     String?             @map("staff_id") @db.VarChar(30)
+  channel     NotificationChannel
+  templateKey String?             @map("template_key") @db.VarChar(80)
+  title       String              @db.VarChar(200)
+  body        String              @db.Text
+  data        Json?
+  status      NotificationStatus  @default(QUEUED)
+  readAt      DateTime?           @map("read_at")
+  campaignId  String?             @map("campaign_id") @db.VarChar(30)
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user             User?             @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  staff            Staff?            @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  notificationLogs NotificationLog[]
+  campaign         Campaign?         @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, campaignId])
+  @@map("notifications")
+}
+
+model NotificationTemplate {
+  id                   String              @id @default(cuid()) @db.VarChar(30)
+  tenantId             String              @map("tenant_id") @db.VarChar(30)
+  key                  String              @db.VarChar(80)
+  channel              NotificationChannel
+  locale               String              @db.VarChar(10)
+  category             TemplateCategory
+  providerTemplateName String?             @map("provider_template_name") @db.VarChar(120)
+  body                 String              @db.Text
+  variables            Json
+  isActive             Boolean             @default(true) @map("is_active")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key, channel, locale])
+  @@map("notification_templates")
+}
+
+model NotificationLog {
+  id                String              @id @default(cuid()) @db.VarChar(30)
+  tenantId          String              @map("tenant_id") @db.VarChar(30)
+  notificationId    String?             @map("notification_id") @db.VarChar(30)
+  channel           NotificationChannel
+  recipient         String              @db.VarChar(190)
+  templateKey       String?             @map("template_key") @db.VarChar(80)
+  providerMessageId String?             @unique @map("provider_message_id") @db.VarChar(120)
+  status            NotificationStatus
+  attempt           Int                 @default(1) @db.SmallInt
+  error             String?             @db.VarChar(1000)
+  // Redacted payload. OTP values and secrets are never written here.
+  payload           Json?
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notification Notification? @relation(fields: [tenantId, notificationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt])
+  @@map("notification_logs")
+}
+
+model TaxInvoice {
+  id            String        @id @default(cuid()) @db.VarChar(30)
+  tenantId      String        @map("tenant_id") @db.VarChar(30)
+  invoiceNumber String        @map("invoice_number") @db.VarChar(30)
+  branchId      String        @map("branch_id") @db.VarChar(30)
+  bookingId     String?       @map("booking_id") @db.VarChar(30)
+  orderId       String?       @map("order_id") @db.VarChar(30)
+  paymentId     String?       @map("payment_id") @db.VarChar(30)
+  userId        String?       @map("user_id") @db.VarChar(30)
+  sellerGstin   String?       @map("seller_gstin") @db.VarChar(15)
+  buyerGstin    String?       @map("buyer_gstin") @db.VarChar(15)
+  buyerName     String?       @map("buyer_name") @db.VarChar(200)
+  placeOfSupply String        @map("place_of_supply") @db.VarChar(60)
+  subtotal      Decimal       @db.Decimal(12, 2)
+  cgst          Decimal       @default(0.00) @db.Decimal(12, 2)
+  sgst          Decimal       @default(0.00) @db.Decimal(12, 2)
+  igst          Decimal       @default(0.00) @db.Decimal(12, 2)
+  total         Decimal       @db.Decimal(12, 2)
+  lines         Json
+  status        InvoiceStatus @default(ISSUED)
+  pdfStorageKey String?       @map("pdf_storage_key") @db.VarChar(500)
+  // Random token for the customer's invoice link (WhatsApp); never the id
+  accessToken   String        @unique @map("access_token") @db.VarChar(64)
+  buyerPhone    String?       @map("buyer_phone") @db.VarChar(20)
+  cancelledAt   DateTime?     @map("cancelled_at")
+  cancelReason  String?       @map("cancel_reason") @db.VarChar(255)
+  issuedById    String?       @map("issued_by_id") @db.VarChar(30)
+  issuedAt      DateTime      @default(now()) @map("issued_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch  Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking Booking? @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  order   Order?   @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payment Payment? @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  user    User?    @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, issuedAt])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, orderId])
+  @@map("tax_invoices")
+}
+
+model Expense {
+  id            String        @id @default(cuid()) @db.VarChar(30)
+  tenantId      String        @map("tenant_id") @db.VarChar(30)
+  branchId      String        @map("branch_id") @db.VarChar(30)
+  category      String        @db.VarChar(80)
+  amount        Decimal       @db.Decimal(12, 2)
+  taxAmount     Decimal       @default(0.00) @map("tax_amount") @db.Decimal(12, 2)
+  vendor        String?       @db.VarChar(150)
+  description   String?       @db.VarChar(1000)
+  incurredOn    DateTime      @map("incurred_on") @db.Date
+  paymentMethod PaymentMethod @map("payment_method")
+  receiptKey    String?       @map("receipt_key") @db.VarChar(500)
+  createdById   String?       @map("created_by_id") @db.VarChar(30)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, branchId, incurredOn])
+  @@map("expenses")
+}
+
+model CashTransaction {
+  id          String      @id @default(cuid()) @db.VarChar(30)
+  tenantId    String      @map("tenant_id") @db.VarChar(30)
+  branchId    String      @map("branch_id") @db.VarChar(30)
+  shiftId     String?     @map("shift_id") @db.VarChar(30)
+  paymentId   String?     @map("payment_id") @db.VarChar(30)
+  type        CashTxnType
+  amount      Decimal     @db.Decimal(12, 2)
+  reason      String?     @db.VarChar(255)
+  createdById String?     @map("created_by_id") @db.VarChar(30)
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch  Branch      @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  shift   StaffShift? @relation(fields: [tenantId, shiftId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payment Payment?    @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, shiftId])
+  @@index([tenantId, branchId, createdAt])
+  @@map("cash_transactions")
+}
+
+/// Versioned CMS blocks: hero, branding, navigation, seo, contact, faq, policies.*, stats, experience …
+model SiteContent {
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  tenantId    String    @map("tenant_id") @db.VarChar(30)
+  key         String    @db.VarChar(80)
+  locale      String    @default("en") @db.VarChar(10)
+  draft       Json
+  published   Json?
+  version     Int       @default(0)
+  publishedAt DateTime? @map("published_at")
+  updatedById String?   @map("updated_by_id") @db.VarChar(30)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key, locale])
+  @@map("site_content")
+}
+
+model BlogPost {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  tenantId       String        @map("tenant_id") @db.VarChar(30)
+  slug           String        @db.VarChar(160)
+  locale         String        @default("en") @db.VarChar(10)
+  title          String        @db.VarChar(200)
+  excerpt        String?       @db.VarChar(500)
+  content        String        @db.LongText
+  coverImageUrl  String?       @map("cover_image_url") @db.VarChar(500)
+  category       String?       @db.VarChar(80)
+  tags           Json
+  authorName     String        @map("author_name") @db.VarChar(120)
+  authorStaffId  String?       @map("author_staff_id") @db.VarChar(30)
+  status         ContentStatus @default(DRAFT)
+  publishedAt    DateTime?     @map("published_at")
+  seoTitle       String?       @map("seo_title") @db.VarChar(200)
+  seoDescription String?       @map("seo_description") @db.VarChar(320)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  authorStaff Staff? @relation(fields: [tenantId, authorStaffId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug, locale])
+  @@index([tenantId, status, publishedAt])
+  @@map("blog_posts")
+}
+
+model GalleryItem {
+  id           String          @id @default(cuid()) @db.VarChar(30)
+  tenantId     String          @map("tenant_id") @db.VarChar(30)
+  branchId     String?         @map("branch_id") @db.VarChar(30)
+  fileUploadId String?         @map("file_upload_id") @db.VarChar(30)
+  category     GalleryCategory
+  title        String?         @db.VarChar(150)
+  altText      String          @map("alt_text") @db.VarChar(200)
+  imageUrl     String          @map("image_url") @db.VarChar(500)
+  sortOrder    Int             @default(0) @map("sort_order")
+  isPublished  Boolean         @default(true) @map("is_published")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch?     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  fileUpload FileUpload? @relation(fields: [tenantId, fileUploadId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, category, sortOrder])
+  @@map("gallery")
+}
+
+model FileUpload {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  tenantId     String   @map("tenant_id") @db.VarChar(30)
+  // Always prefixed tenants/{tenantId}/… (see tenancy/storage-paths.ts)
+  storageKey   String   @unique @map("storage_key") @db.VarChar(500)
+  originalName String   @map("original_name") @db.VarChar(255)
+  mimeType     String   @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int      @map("size_bytes")
+  width        Int?
+  height       Int?
+  variants     Json
+  purpose      String   @db.VarChar(60)
+  uploadedById String?  @map("uploaded_by_id") @db.VarChar(30)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  galleryItems GalleryItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, purpose])
+  @@map("file_uploads")
+}
+
+model AuditLog {
+  id             String    @id @default(cuid()) @db.VarChar(30)
+  tenantId       String    @map("tenant_id") @db.VarChar(30)
+  actorType      ActorType @map("actor_type")
+  actorId        String?   @map("actor_id") @db.VarChar(30)
+  impersonatorId String?   @map("impersonator_id") @db.VarChar(30)
+  action         String    @db.VarChar(100)
+  entityType     String    @map("entity_type") @db.VarChar(60)
+  entityId       String?   @map("entity_id") @db.VarChar(60)
+  before         Json?
+  after          Json?
+  ip             String?   @db.VarChar(45)
+  userAgent      String?   @map("user_agent") @db.VarChar(255)
+  requestId      String?   @map("request_id") @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityType, entityId])
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}
+
+model IdempotencyKey {
+  id             String    @id @default(cuid()) @db.VarChar(30)
+  tenantId       String    @map("tenant_id") @db.VarChar(30)
+  scope          String    @db.VarChar(80)
+  key            String    @db.VarChar(100)
+  requestHash    String    @map("request_hash") @db.Char(64)
+  responseStatus Int?      @map("response_status") @db.SmallInt
+  responseBody   Json?     @map("response_body")
+  lockedUntil    DateTime? @map("locked_until")
+  expiresAt      DateTime  @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+enum CampaignSegment {
+  ALL_CONSENTED
+  INACTIVE
+  ACTIVE_RECENTLY
+  MEMBERS
+  BIRTHDAY_MONTH
+}
+
+/// Marketing campaign (WhatsApp, MARKETING-category template). Sent only to customers with marketing consent.
+model Campaign {
+  id             String          @id @default(cuid()) @db.VarChar(30)
+  tenantId       String          @map("tenant_id") @db.VarChar(30)
+  name           String          @db.VarChar(120)
+  templateKey    String          @map("template_key") @db.VarChar(80)
+  params         Json
+  segment        CampaignSegment
+  segmentDays    Int?            @map("segment_days") @db.SmallInt
+  status         CampaignStatus  @default(DRAFT)
+  scheduledAt    DateTime?       @map("scheduled_at")
+  startedAt      DateTime?       @map("started_at")
+  completedAt    DateTime?       @map("completed_at")
+  recipientCount Int             @default(0) @map("recipient_count")
+  createdById    String?         @map("created_by_id") @db.VarChar(30)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, scheduledAt])
+  @@map("campaigns")
+}
+
+enum SubscriptionPaymentStatus {
+  PAID
+  FAILED
+  REFUNDED
+}
+
+/// Platform billing: one row per Razorpay subscription charge (or failure) for a cafe's SaaS plan.
+model SubscriptionPayment {
+  id                String                    @id @default(cuid()) @db.VarChar(30)
+  tenantId          String                    @map("tenant_id") @db.VarChar(30)
+  subscriptionId    String                    @map("subscription_id") @db.VarChar(30)
+  razorpayPaymentId String?                   @unique @map("razorpay_payment_id") @db.VarChar(60)
+  razorpayInvoiceId String?                   @map("razorpay_invoice_id") @db.VarChar(60)
+  amount            Decimal                   @db.Decimal(12, 2)
+  status            SubscriptionPaymentStatus
+  periodStart       DateTime?                 @map("period_start")
+  periodEnd         DateTime?                 @map("period_end")
+  failureReason     String?                   @map("failure_reason") @db.VarChar(500)
+  paidAt            DateTime?                 @map("paid_at")
+  createdAt         DateTime                  @default(now()) @map("created_at")
+
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
+  @@map("subscription_payments")
+}
