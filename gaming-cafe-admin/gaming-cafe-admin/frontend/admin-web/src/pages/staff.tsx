@@ -11,7 +11,7 @@ import { useAuth, useProfile } from '../context/auth.js';
 import { DataTable, errText, PageHeader, SaveBar } from '../components/kit.js';
 import { useBranches } from './stations.js';
 
-interface StaffRow { id: string; name: string | null; phone: string; role: 'OWNER' | 'MANAGER' | 'STAFF'; employeeCode: string | null; recoveryEmail: string | null; allBranches: boolean; branchIds: string[]; permissions: { grant?: string[]; revoke?: string[] }; isActive: boolean; totpEnabled: boolean; lastLoginAt: string | null; activeSessions: number }
+interface StaffRow { id: string; name: string | null; phone: string; role: 'OWNER' | 'MANAGER' | 'STAFF'; employeeCode: string | null; recoveryEmail: string | null; allBranches: boolean; branchIds: string[]; permissions: { grant?: string[]; revoke?: string[] }; isActive: boolean; totpEnabled: boolean; username: string | null; hasPassword: boolean; lastLoginAt: string | null; activeSessions: number }
 type V = z.input<typeof staffCreateSchema>;
 
 function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () => void }) {
@@ -24,7 +24,17 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
       ? { name: initial.name ?? '', role: initial.role, employeeCode: initial.employeeCode, recoveryEmail: initial.recoveryEmail, allBranches: initial.allBranches, branchIds: initial.branchIds, permissions: { grant: initial.permissions.grant ?? [], revoke: initial.permissions.revoke ?? [] } }
       : { name: '', phone: '', role: 'STAFF', allBranches: true, branchIds: [], permissions: { grant: [], revoke: [] } },
   });
-  const save = useMutation({ mutationFn: (v: V) => (initial ? api.put(`/api/v1/admin/staff/${initial.id}`, v) : api.post('/api/v1/admin/staff', v)), onSuccess: onDone });
+  const [cred, setCred] = useState({ username: '', password: '' });
+  // New member: create, then set their sign-in in the same step (the API keeps credentials on a separate route).
+  const save = useMutation({
+    mutationFn: async (v: V) => {
+      if (initial) return api.put(`/api/v1/admin/staff/${initial.id}`, v);
+      const created = await api.post<StaffRow>('/api/v1/admin/staff', v);
+      if (cred.username.trim() || cred.password) await api.put(`/api/v1/admin/staff/${created.id}/credentials`, { ...(cred.username.trim() ? { username: cred.username.trim() } : {}), ...(cred.password ? { password: cred.password } : {}) });
+      return created;
+    },
+    onSuccess: onDone,
+  });
   const role = watch('role') ?? 'STAFF';
   const grant = watch('permissions.grant') ?? [];
   const revoke = watch('permissions.revoke') ?? [];
@@ -39,7 +49,9 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" error={e.name?.message}>{(ids) => <Input {...ids} {...register('name')} />}</Field>
-        {!initial && <Field label="WhatsApp number" hint="They sign in with a code sent here" error={e.phone?.message}>{(ids) => <Input {...ids} type="tel" {...register('phone')} />}</Field>}
+        {!initial && <Field label="Mobile number" hint="Contact number (not used for sign-in)" error={e.phone?.message}>{(ids) => <Input {...ids} type="tel" {...register('phone')} />}</Field>}
+        {!initial && <Field label="Username" hint="For the admin sign-in">{(ids) => <Input {...ids} autoComplete="off" autoCapitalize="none" spellCheck={false} value={cred.username} onChange={(ev) => setCred((c) => ({ ...c, username: ev.target.value }))} />}</Field>}
+        {!initial && <Field label="Password" hint="At least 8 characters">{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={cred.password} onChange={(ev) => setCred((c) => ({ ...c, password: ev.target.value }))} />}</Field>}
         <Field label="Role">{(ids) => <Select {...ids} {...register('role')}>{me.role === 'OWNER' && <option value="OWNER">Owner</option>}<option value="MANAGER">Manager</option><option value="STAFF">Staff</option></Select>}</Field>
         <Field label="Employee code">{(ids) => <Input {...ids} {...register('employeeCode')} />}</Field>
         <Field label="Recovery email" error={e.recoveryEmail?.message}>{(ids) => <Input {...ids} type="email" {...register('recoveryEmail', { setValueAs: (v: string) => (v === '' ? null : v) })} />}</Field>
@@ -65,6 +77,50 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
   );
 }
 
+/** Admin sign-in for an existing member: change the username and/or set a new password (signs them out elsewhere). */
+function SignInForm({ staff, onDone }: { staff: StaffRow; onDone: () => void }) {
+  const me = useProfile();
+  const [username, setUsername] = useState(staff.username ?? '');
+  const [password, setPassword] = useState('');
+  const [saved, setSaved] = useState(false);
+  const save = useMutation({
+    mutationFn: () =>
+      api.put<StaffRow>(`/api/v1/admin/staff/${staff.id}/credentials`, {
+        ...(username.trim() && username.trim().toLowerCase() !== staff.username ? { username: username.trim() } : {}),
+        ...(password ? { password } : {}),
+      }),
+    onSuccess: () => {
+      setPassword('');
+      setSaved(true);
+      onDone();
+    },
+  });
+  if (staff.role === 'OWNER' && me.role !== 'OWNER') return null;
+  const changed = (username.trim() !== '' && username.trim().toLowerCase() !== staff.username) || password !== '';
+  return (
+    <form
+      className="mt-6 space-y-4 border-t border-line pt-5"
+      onSubmit={(ev) => { ev.preventDefault(); setSaved(false); if (changed) save.mutate(); }}
+      noValidate
+    >
+      <div>
+        <h3 className="text-sm font-semibold">Admin sign-in</h3>
+        <p className="text-xs text-muted">
+          {staff.hasPassword ? 'Username and password are set.' : 'No password yet: this member cannot sign in until you set one.'}
+          {' '}A new password signs them out on other devices.
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Username">{(ids) => <Input {...ids} autoComplete="off" autoCapitalize="none" spellCheck={false} value={username} onChange={(ev) => setUsername(ev.target.value)} />}</Field>
+        <Field label={staff.hasPassword ? 'New password' : 'Password'} hint="At least 8 characters">{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={password} onChange={(ev) => setPassword(ev.target.value)} />}</Field>
+      </div>
+      {errText(save.error) && <Alert>{errText(save.error)}</Alert>}
+      {saved && !save.error && <Alert tone="success">Sign-in details saved.</Alert>}
+      <Button type="submit" variant="ghost" disabled={!changed || save.isPending}>{save.isPending ? 'Saving…' : 'Save sign-in'}</Button>
+    </form>
+  );
+}
+
 export function StaffPage() {
   const { can } = useAuth();
   const me = useProfile();
@@ -78,7 +134,7 @@ export function StaffPage() {
   if (!can('staff:manage')) return <p className="text-muted">Only the owner can manage staff.</p>;
   return (
     <section aria-label="Staff">
-      <PageHeader title="Staff" description="Everyone signs in with their own WhatsApp number. Removing access signs them out everywhere immediately." actions={<Button onClick={() => setEditing('new')}>Add staff</Button>} />
+      <PageHeader title="Staff" description="Everyone signs in with their own username and password. Open a member to set or reset them. Removing access signs them out everywhere immediately." actions={<Button onClick={() => setEditing('new')}>Add staff</Button>} />
       <Checkbox className="mb-4" label="Show deactivated" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
       {errText(toggleActive.error ?? revoke.error) && <Alert className="mb-4">{errText(toggleActive.error ?? revoke.error)}</Alert>}
       <DataTable<StaffRow>
@@ -88,6 +144,8 @@ export function StaffPage() {
         columns={[
           { header: 'Name', cell: (s) => <><p className="font-medium">{s.name ?? '—'} {s.id === me.staffId && <span className="text-xs text-muted">(you)</span>}</p><p className="text-xs text-muted">{s.phone}</p></> },
           { header: 'Role', cell: (s) => <Badge tone={s.role === 'OWNER' ? 'brand' : 'muted'}>{s.role.toLowerCase()}</Badge> },
+          { header: 'Username', cell: (s) => (s.username ? <span className="font-mono text-sm">{s.username}</span> : <span className="text-muted">—</span>) },
+          { header: 'Password', cell: (s) => (s.hasPassword ? <Badge tone="success">set</Badge> : <Badge tone="warning">not set</Badge>) },
           { header: '2FA', cell: (s) => (s.totpEnabled ? <Badge tone="success">on</Badge> : '—') },
           { header: 'Last sign-in', cell: (s) => (s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString('en-IN') : 'Never') },
           { header: 'Status', cell: (s) => <Badge tone={s.isActive ? 'success' : 'muted'}>{s.isActive ? 'active' : 'deactivated'}</Badge> },
@@ -104,7 +162,12 @@ export function StaffPage() {
         ]}
       />
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add staff member' : 'Edit staff member'}>
-        {editing !== null && <div className="max-h-[75vh] overflow-y-auto pr-1"><StaffForm initial={editing === 'new' ? null : editing} onDone={() => { setEditing(null); refresh(); }} /></div>}
+        {editing !== null && (
+          <div className="max-h-[75vh] overflow-y-auto pr-1">
+            <StaffForm initial={editing === 'new' ? null : editing} onDone={() => { setEditing(null); refresh(); }} />
+            {editing !== 'new' && <SignInForm key={editing.id} staff={editing} onDone={refresh} />}
+          </div>
+        )}
       </Modal>
     </section>
   );

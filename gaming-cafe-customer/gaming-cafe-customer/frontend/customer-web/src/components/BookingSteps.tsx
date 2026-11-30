@@ -110,7 +110,7 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
         </div>
       </fieldset>
 
-      <fieldset className="bk-step">
+      <fieldset className="bk-step bk-step-when">
         <legend className="bk-step-title"><span>2</span>{t('book_when')}</legend>
         <div className="bk-dates-wrap">
         <button type="button" className="bk-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>

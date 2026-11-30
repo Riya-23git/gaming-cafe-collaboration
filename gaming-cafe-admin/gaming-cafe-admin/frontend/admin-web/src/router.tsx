@@ -12,6 +12,7 @@ import { RouteError } from './components/route-error.js';
 import { StatusPage } from './pages/status.js';
 import { LiveAlerts } from './components/live-alerts.js';
 import { closeLive } from './services/live.js';
+import { CafeLogo } from './components/cafe-logo.js';
 
 // Each screen is its own chunk, loaded on first visit (counter tablets do not download the whole admin).
 const PAGE_MODULES = [
@@ -232,6 +233,7 @@ function SignedIn() {
       <aside className="border-b border-line bg-bg-2 p-4 md:sticky md:top-0 md:h-dvh md:w-64 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex items-start justify-between gap-2">
           <div>
+            <CafeLogo name={profile.tenant.name} className="mb-2 h-12 w-auto max-w-[11rem] object-contain" />
             <p className="font-heading text-lg font-bold">{profile.tenant.name}</p>
             <p className="mt-0.5 text-xs text-muted">{profile.name ?? profile.phone} · {profile.role.toLowerCase()}</p>
           </div>

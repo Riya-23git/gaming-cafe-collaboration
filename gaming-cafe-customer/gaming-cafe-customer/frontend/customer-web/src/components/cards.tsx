@@ -2,6 +2,7 @@ import { consoleLabel, fmtDateTime, inr } from '../lib/format.js';
 import { useT } from '../lib/i18n.js';
 import type { EventPackage, Game, Station, Tournament } from '../lib/types.js';
 import { Img } from './Img.js';
+import { themeKey, themePosterUrl } from '../lib/theme-video.js';
 
 const GENRE: Record<string, string> = { ACTION: 'Action', ADVENTURE: 'Adventure', RACING: 'Racing', SPORTS: 'Sports', FIGHTING: 'Fighting', MULTIPLAYER: 'Multiplayer', SIMULATION: 'Simulation', SHOOTING: 'Shooter', OTHER: 'Other' };
 export const genreLabel = (g: string) => GENRE[g] ?? g;
@@ -36,11 +37,15 @@ export function StationCard({ s, live, className = '', priority }: { s: Station;
 }
 
 export function GameCard({ g }: { g: Game }) {
+  // Uploaded cover first; otherwise the bundled picture for the game (public/videos/live-<key>.jpg, the same one the
+  // booking page and "Right Now" cards use), so known games never show a blank card even before a cover is uploaded.
+  const key = themeKey(g.title);
+  const cover = g.coverImageUrl || (key ? themePosterUrl(key) : null);
   return (
     <article className="group overflow-hidden rounded-2xl border border-line bg-card">
       <div className="relative aspect-[3/4] overflow-hidden bg-elevated">
-        {g.coverImageUrl ? (
-          <Img src={g.coverImageUrl} alt={`${g.title} cover`} sizes="(min-width:1024px) 16vw, 45vw" width={480} height={640} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        {cover ? (
+          <Img src={cover} alt={`${g.title} cover`} sizes="(min-width:1024px) 16vw, 45vw" width={480} height={640} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
         ) : (
           <div aria-hidden className="grid h-full place-items-end p-4" style={{ background: 'linear-gradient(160deg, color-mix(in oklab, var(--brand-primary) 30%, var(--color-card)), var(--color-card) 70%)' }}>
             <span className="font-heading text-xl font-bold leading-tight">{g.title}</span>

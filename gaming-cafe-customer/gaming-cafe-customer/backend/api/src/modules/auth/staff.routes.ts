@@ -17,13 +17,13 @@ import { consumeImpersonationTicket } from '../platform/impersonation.js';
 import { tenantDb } from '../../tenancy/tenant-db.js';
 import { audit } from '../audit/audit.js';
 import { currentStaff, effectivePermissions, requireStaff } from './middleware.js';
-import { otpDeliveryStatus, requestOtp, verifyOtp } from './otp.service.js';
+import { otpDeliveryStatus, verifyOtp } from './otp.service.js';
+import { dummyHash, hashPassword, needsRehash, newPasswordSchema, PASSWORD_MAX, usernameSchema, verifyPassword } from '../../lib/password.js';
 import { createTenantSession, revokeTenantSession, rotateTenantRefresh, type IssuedSession } from './session.service.js';
 
 /**
  * Staff / manager / owner authentication for the Cafe Admin panel.
- * WhatsApp OTP → (TOTP if enabled) → session. Unknown numbers get the same response as staff
- * numbers (no enumeration) but no code is sent.
+ * Username + password → (TOTP if enabled) → session. WhatsApp OTP sign-in for staff is switched off.
  */
 export const staffAuthRouter: Router = Router();
 staffAuthRouter.use(requireTenantHost);
@@ -67,12 +67,50 @@ async function sendSession(res: Response, session: IssuedSession, staffId: strin
   sendOk(res, { mfa: 'none' as const, accessToken: session.accessToken, accessTokenExpiresAt: session.accessTokenExpiresAt.toISOString(), profile: await loadStaffProfile(staffId, session.sessionId) });
 }
 
+/**
+ * Username + password sign-in (replaces WhatsApp OTP for the admin panel). Same outcome as an OTP sign-in: a session,
+ * or an MFA challenge when the staff member has an authenticator app enabled. A wrong username and a wrong password get
+ * the same message and take the same time, so accounts cannot be discovered. Limited per IP and per username.
+ */
+const passwordLoginSchema = z.object({ username: usernameSchema, password: z.string().min(1, 'Enter your password').max(PASSWORD_MAX) });
+const passwordIpLimiter = rateLimit({ name: 'staff-pw-ip', limit: 20, windowSeconds: 600, onRedisError: 'closed' });
+const passwordUserLimiter = rateLimit({
+  name: 'staff-pw-user',
+  limit: 10,
+  windowSeconds: 900,
+  onRedisError: 'closed',
+  key: (req) => `u:${String((req.body as { username?: unknown } | undefined)?.username ?? '').trim().toLowerCase().slice(0, 60)}`,
+});
+
+staffAuthRouter.post('/password/login', passwordIpLimiter, passwordUserLimiter, async (req, res) => {
+  const parsed = passwordLoginSchema.safeParse(req.body);
+  if (!parsed.success) throw new AppError('UNAUTHENTICATED', 'Incorrect username or password');
+  const { username, password } = parsed.data;
+  const db = tenantDb();
+  const staff = await db.staff.findFirst({ where: { username }, include: { user: true } });
+  const ok = await verifyPassword(password, staff?.passwordHash ?? (await dummyHash()));
+  if (!staff || !staff.passwordHash || !ok || !staff.isActive || staff.user.status === 'BLOCKED') {
+    if (staff) await audit({ action: 'staff.login_failed', entityType: 'staff', entityId: staff.id });
+    throw new AppError('UNAUTHENTICATED', 'Incorrect username or password');
+  }
+  const { user } = staff;
+  if (needsRehash(staff.passwordHash)) await db.staff.update({ where: { id: staff.id }, data: { passwordHash: await hashPassword(password) } });
+  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+  if (staff.totpEnabledAt) {
+    sendOk(res, { mfa: 'totp' as const, mfaToken: await signMfaToken({ sub: user.id, scope: 'staff', tid: requireTenantId(), stf: staff.id, enroll: false }) });
+    return;
+  }
+  const session = await createTenantSession({ userId: user.id, kind: 'STAFF', staff: { id: staff.id, role: staff.role } });
+  requireContext().principal = { kind: 'staff', userId: user.id, staffId: staff.id, tenantId: requireTenantId(), role: staff.role, sessionId: session.sessionId, permissions: [] };
+  await audit({ action: 'staff.login', entityType: 'staff', entityId: staff.id, after: { method: 'password' } });
+  await sendSession(res, session, staff.id);
+});
+
+// WhatsApp OTP sign-in for staff is switched off: the admin panel uses username + password (above).
+// The verify route stays so a code requested just before this change can still finish; no new codes are sent.
 staffAuthRouter.post('/otp/request', async (req, res) => {
-  const body = otpRequestSchema.parse(req.body);
-  if (body.channel !== 'WHATSAPP') throw new AppError('BAD_REQUEST', 'Staff sign-in uses WhatsApp. Ask the owner if you cannot receive codes.');
-  const found = await activeStaffByPhone(body.phone);
-  const result = await requestOtp({ phone: body.phone, purpose: 'STAFF_LOGIN', channel: 'WHATSAPP', ip: req.ip, locale: requireTenant().defaultLocale, deliver: Boolean(found) });
-  sendOk(res, result, undefined, 202);
+  otpRequestSchema.parse(req.body);
+  throw new AppError('BAD_REQUEST', 'Sign in with your username and password. Ask the owner if you do not have them.');
 });
 
 staffAuthRouter.get('/otp/:id/status', async (req, res) => {
@@ -156,7 +194,21 @@ staffAuthRouter.post('/logout', async (req, res) => {
 // ---------- authenticated staff self-service ----------
 const self: Router = Router();
 staffAuthRouter.use(self);
-self.use(['/me', '/sessions', '/totp'], requireStaff);
+self.use(['/me', '/sessions', '/totp', '/password/change'], requireStaff);
+
+/** Change your own password (needs the current one). Other sessions are signed out. */
+self.post('/password/change', rateLimit({ name: 'staff-pw-change', limit: 10, windowSeconds: 600, onRedisError: 'closed' }), async (req, res) => {
+  const body = z.object({ currentPassword: z.string().max(PASSWORD_MAX), newPassword: newPasswordSchema }).parse(req.body);
+  const p = currentStaff();
+  const db = tenantDb();
+  const staff = await db.staff.findUniqueOrThrow({ where: { id: p.staffId } });
+  if (!staff.passwordHash || !(await verifyPassword(body.currentPassword, staff.passwordHash))) throw new AppError('VALIDATION_FAILED', 'Current password is incorrect', [{ path: 'currentPassword', message: 'Incorrect password' }]);
+  await db.staff.update({ where: { id: staff.id }, data: { passwordHash: await hashPassword(body.newPassword), passwordChangedAt: new Date() } });
+  const others = await db.userSession.findMany({ where: { staffId: staff.id, revokedAt: null, NOT: { id: p.sessionId } }, select: { id: true } });
+  for (const o of others) await revokeTenantSession(o.id, 'password_changed');
+  await audit({ action: 'staff.password_changed', entityType: 'staff', entityId: staff.id });
+  sendOk(res, { changed: true, otherSessionsRevoked: others.length });
+});
 
 self.get('/me', async (_req, res) => {
   sendOk(res, await loadStaffProfile(currentStaff().staffId));

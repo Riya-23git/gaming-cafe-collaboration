@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { PERMISSIONS } from '@gcs/shared';
 import { listQuery, staffCreateSchema, staffUpdateSchema } from '@gcs/validation';
+import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
+import { hashPassword, newPasswordSchema, usernameSchema } from '../../lib/password.js';
 import { sendOk } from '../../http/response.js';
 import { requireTenantId } from '../../tenancy/context.js';
 import { assertOwned } from '../../tenancy/ownership.js';
@@ -42,6 +44,8 @@ async function serialize(staffId: string) {
     permissions: s.permissions,
     isActive: s.isActive,
     totpEnabled: Boolean(s.totpEnabledAt),
+    username: s.username,
+    hasPassword: Boolean(s.passwordHash),
     lastLoginAt: s.user.lastLoginAt?.toISOString() ?? null,
     activeSessions,
     createdAt: s.createdAt.toISOString(),
@@ -130,6 +134,42 @@ staffRouter.put('/staff/:id', requirePermission('staff:manage'), async (req, res
   const after = await serialize(id);
   await audit({ action: 'staff.updated', entityType: 'staff', entityId: id, before, after });
   sendOk(res, after);
+});
+
+/**
+ * Set a staff member's admin-panel sign-in: username and/or a new password. Owner-level (staff:manage); only an owner
+ * can set an owner's credentials. A new password signs the member out everywhere else. The hash never leaves the API.
+ */
+const credentialsSchema = z
+  .object({ username: usernameSchema.optional(), password: newPasswordSchema.optional() })
+  .refine((v) => v.username !== undefined || v.password !== undefined, { message: 'Enter a username or a new password' });
+
+staffRouter.put('/staff/:id/credentials', requirePermission('staff:manage'), async (req, res) => {
+  const id = idParam(req);
+  const body = credentialsSchema.parse(req.body);
+  const me = currentStaff();
+  const db = tenantDb();
+  const target = await db.staff.findFirst({ where: { id } });
+  if (!target) throw new AppError('NOT_FOUND', 'Staff not found');
+  if (target.role === 'OWNER' && me.role !== 'OWNER') throw new AppError('FORBIDDEN', 'Only an owner can change an owner’s sign-in');
+  if (body.username && body.username !== target.username && (await db.staff.findFirst({ where: { username: body.username, NOT: { id } }, select: { id: true } }))) {
+    throw new AppError('CONFLICT', 'This username is already taken', [{ path: 'username', message: 'Already taken' }]);
+  }
+  if (body.password && !(body.username ?? target.username)) throw new AppError('VALIDATION_FAILED', 'Set a username first', [{ path: 'username', message: 'Required' }]);
+  await db.staff.update({
+    where: { id },
+    data: {
+      ...(body.username ? { username: body.username } : {}),
+      ...(body.password ? { passwordHash: await hashPassword(body.password), passwordChangedAt: new Date() } : {}),
+    },
+  });
+  if (body.password) {
+    // Signed-in sessions of that member end, except the owner's own current one when they change their own password.
+    const sessions = await db.userSession.findMany({ where: { staffId: id, revokedAt: null, ...(id === me.staffId ? { NOT: { id: me.sessionId } } : {}) }, select: { id: true } });
+    for (const s of sessions) await revokeTenantSession(s.id, 'password_reset');
+  }
+  await audit({ action: 'staff.credentials_set', entityType: 'staff', entityId: id, after: { username: body.username ?? target.username, passwordChanged: Boolean(body.password) } });
+  sendOk(res, await serialize(id));
 });
 
 staffRouter.post('/staff/:id/revoke-sessions', requirePermission('staff:manage'), async (req, res) => {

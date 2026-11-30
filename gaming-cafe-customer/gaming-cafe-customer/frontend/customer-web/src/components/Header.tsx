@@ -17,8 +17,8 @@ export function navItems(site: PublicSiteBootstrap): NavItem[] {
     s.memberships;
   const all: NavItem[] = [
     { href: '/', key: 'nav_home', show: true, primary: true },
-    // Games opens the home page's games bento (#games), not the /games list page.
-    { href: '/#games', key: 'nav_games', show: s.games, primary: true },
+    // Games opens /games: only the games section (same bento + Right Now as the home page) and the footer.
+    { href: '/games', key: 'nav_games', show: s.games, primary: true },
     { href: '/pricing', key: 'nav_pricing', show: true, primary: true },
     { href: '/menu', key: 'nav_menu', show: s.menu, primary: true },
     { href: '/tournaments', key: 'nav_tournaments', show: s.tournaments, primary: true },
@@ -32,7 +32,7 @@ export function navItems(site: PublicSiteBootstrap): NavItem[] {
 }
 
 /** Home page section ids that light up a nav item while on screen (nav href -> section id). */
-const SECTION_OF: Record<string, string> = { '/#games': 'games', '/pricing': 'pricing', '/menu': 'menu', '/contact': 'visit' };
+const SECTION_OF: Record<string, string> = { '/games': 'games', '/pricing': 'pricing', '/menu': 'menu', '/contact': 'visit' };
 const HOME_SECTIONS = Object.values(SECTION_OF);
 
 function setCookie(name: string, value: string) {
@@ -110,7 +110,6 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
   const isActive = (href: string) => {
     const sec = SECTION_OF[href];
     if (sec && urlPathname === '/' && onSection) return onSection === sec;
-    if (href === '/#games') return false;
     if (href === '/') return urlPathname === '/' && !onSection;
     return urlPathname === href || urlPathname.startsWith(`${href}/`);
   };

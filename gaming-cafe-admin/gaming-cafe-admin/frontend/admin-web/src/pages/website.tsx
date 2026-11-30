@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from '@gcs
 import { api } from '../services/api.js';
 import { useAuth, useProfile } from '../context/auth.js';
 import { ImageUpload, type Purpose } from '../components/image-upload.js';
+import { CAFE_BRANDING_KEY } from '../components/cafe-logo.js';
 import { errText, fieldError, Loading, PageHeader } from '../components/kit.js';
 
 /** Declarative layouts for each content block; validation comes from the shared Zod schemas. */
@@ -144,6 +145,7 @@ function Editor({ contentKey, locale }: { contentKey: ContentKey; locale: string
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['content'] });
     void qc.invalidateQueries({ queryKey: ['content-list'] });
+    void qc.invalidateQueries({ queryKey: CAFE_BRANDING_KEY }); // sidebar/login logo follows a newly published logo
   };
   const saveDraft = useMutation({ mutationFn: (v: Form) => api.put<Block>(`/api/v1/admin/content/${contentKey}?locale=${locale}`, v), onSuccess: refresh });
   const publish = useMutation({
