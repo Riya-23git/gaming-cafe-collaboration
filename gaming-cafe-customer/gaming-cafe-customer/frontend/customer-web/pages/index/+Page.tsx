@@ -8,7 +8,7 @@ import { EventCard, TournamentCard } from '../../src/components/cards.js';
 import { ExperienceStory } from '../../src/components/ExperienceStory.js';
 import { HeroStreaks } from '../../src/components/HeroStreaks.js';
 import { Img } from '../../src/components/Img.js';
-import { LiveBoard } from '../../src/components/LiveBoard.js';
+import { GamesSection } from '../../src/components/GamesSection.js';
 import { Meta } from '../../src/components/Meta.js';
 import { PricingNeon } from '../../src/components/PricingNeon.js';
 import { QuickBook } from '../../src/components/QuickBook.js';
@@ -68,41 +68,7 @@ export default function Page() {
 
       <IntroSection d={d} primary={primary} secondary={secondary} />
 
-      {d.games.length > 0 && (
-        <Section id="games" title={t('nav_games')} more={{ href: '/games', label: t('view_all') }} gradTitle>
-          {/* Bento: first game large on the left, the next four in a 2x2 grid; each tile is tagged with the game name and
-              jumps to that game's card in Right Now below (Book now there opens booking).
-              Image: the game's cover, else the photo of the station with the same name. */}
-          <ul className="games-bento">
-            {d.games.slice(0, 5).map((g, i) => {
-              const same = (name: string) => name.trim().toLowerCase() === g.title.trim().toLowerCase();
-              const img = g.coverImageUrl ?? d.stations.find((s) => same(s.name))?.images?.[0] ?? null;
-              const live = d.live.stations.find((s) => same(s.name));
-              return (
-                <li key={g.id} className={i === 0 ? 'games-bento-big' : ''}>
-                  <a href={live ? `#rn-${live.id}` : '#right-now'} className="games-bento-tile" aria-label={`${g.title}: see if it is free right now`}>
-                    {img ? <Img src={img} alt={`${g.title}`} sizes={i === 0 ? '(min-width:768px) 50vw, 100vw' : '(min-width:768px) 25vw, 50vw'} className="h-full w-full object-cover" /> : <span aria-hidden className="games-bento-fallback" />}
-                    <span className="games-bento-tag">{g.title}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-          {/* Right Now (live board) sits inside the games section, right under the bento. */}
-          {d.live.stations.length > 0 && (
-            <div id="right-now" className="live-strip live-in-games relative z-10 mt-14">
-              <LiveBoard initial={d.live} timeZone={tz} />
-            </div>
-          )}
-        </Section>
-      )}
-
-      {/* No games listed: the live board still shows on its own. */}
-      {d.games.length === 0 && d.live.stations.length > 0 && (
-        <div id="right-now" className="live-strip relative z-10 mx-auto max-w-7xl px-5 pb-12 pt-4 md:px-8">
-          <LiveBoard initial={d.live} timeZone={tz} />
-        </div>
-      )}
+      <GamesSection games={d.games} stations={d.stations} live={d.live} timeZone={tz} more />
 
       {d.stations.length > 0 && (
         <div id="booking" className="relative z-10 mx-auto max-w-7xl px-5 pt-12 md:px-8 md:pt-16">
@@ -216,6 +182,9 @@ function splitHeadline(text: string): { a: string; b: string } {
   return { a: words.slice(0, cut).join(' '), b: words.slice(cut).join(' ') };
 }
 
+/** Seconds into the hero video where playback starts, and where each loop restarts. */
+const HERO_VIDEO_START = 0.5;
+
 function HeroMedia({ media }: { media: NonNullable<HeroContent['media']> }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -224,7 +193,22 @@ function HeroMedia({ media }: { media: NonNullable<HeroContent['media']> }) {
   return (
     <div aria-hidden={!media.alt} className="absolute inset-0 -z-10">
       {media.type === 'video' ? (
-        <video ref={video} className="h-full w-full object-cover opacity-45" src={media.url!} poster={media.posterUrl ?? undefined} autoPlay muted loop playsInline preload="metadata" aria-label={media.alt || undefined} />
+        <video
+          ref={video}
+          className="h-full w-full object-cover opacity-45"
+          src={`${media.url!}#t=${HERO_VIDEO_START}`}
+          poster={media.posterUrl ?? undefined}
+          autoPlay
+          muted
+          playsInline
+          preload="metadata"
+          aria-label={media.alt || undefined}
+          onEnded={(e) => {
+            // Loop from HERO_VIDEO_START instead of 0 (a plain `loop` attribute would restart at the very first frame).
+            e.currentTarget.currentTime = HERO_VIDEO_START;
+            void e.currentTarget.play().catch(() => undefined);
+          }}
+        />
       ) : (
         <Img src={media.url!} alt={media.alt} priority sizes="100vw" className="h-full w-full object-cover opacity-45" />
       )}

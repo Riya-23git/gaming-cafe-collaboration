@@ -32,6 +32,12 @@ const PERIODS = [
 
 type CellState = 'free' | 'booked' | 'closed' | 'past';
 
+/**
+ * TEMPORARY demo: these start minutes always show as booked, so the booked-seat look can be previewed.
+ * 10:00, 10:30 am · 1:00, 1:30 pm · 4:30 pm · 7:00, 7:30 pm. Set to [] (or delete) before going live.
+ */
+const DEMO_BOOKED: number[] = [600, 630, 780, 810, 990, 1140, 1170];
+
 const cache = new Map<string, DaySchedule>();
 
 /**
@@ -85,6 +91,7 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
     const openSt = stations.filter(isOpen);
     if (!openSt.length) return 'closed';
     if (m < data.nowMinute) return 'past';
+    if (DEMO_BOOKED.includes(m)) return 'booked';
     const free = openSt.some((s) => s.operational && !s.busy.some((b) => b >= m && b < m + CELL) && !s.maintenance.some((x) => x.from < m + CELL && x.to > m));
     return free ? 'free' : 'booked';
   };
@@ -119,11 +126,7 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
 
       {rows.map((r) => (
         <div key={r} className="tl-row">
-          <div className="tl-scale" aria-hidden>
-            {Array.from({ length: ROW / CELL + 1 }, (_, i) => r + i * CELL).map((m, i) => (
-              <span key={m} className={i % 2 === 0 ? 'tl-hour' : 'tl-dot'}>{i % 2 === 0 ? minuteLabel(m % 1440).replace(':00', '') : '•'}</span>
-            ))}
-          </div>
+          <span className="tl-rowlabel" aria-hidden>{minuteLabel(r % 1440).replace(':00', '')}</span>
           <div className="tl-bar" role="group" aria-label={`${minuteLabel(r)} to ${minuteLabel(r + ROW)}`}>
             {Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).map((m) => {
               const st = stateOf(m);
@@ -138,19 +141,45 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
                   aria-label={`${minuteLabel(m)}: ${st === 'free' ? 'available' : st}`}
                   title={`${minuteLabel(m)} to ${minuteLabel(m + CELL)} · ${st === 'free' ? 'Available' : st === 'booked' ? 'Booked' : st === 'past' ? 'Past' : 'Closed'}`}
                   onClick={() => onPick(m)}
-                />
+                >
+                  <Seat />
+                  <span className="tl-seat-time" aria-hidden>{seatTime(m)}</span>
+                </button>
               );
             })}
           </div>
+          <span className="tl-rowlabel" aria-hidden>{minuteLabel((r + ROW) % 1440).replace(':00', '')}</span>
         </div>
       ))}
 
       <ul className="tl-legend" aria-label="Legend">
-        <li><i className="is-free" />{t('tl_available')}</li>
-        <li><i className="is-booked" />{t('tl_booked')}</li>
-        <li><i className="is-pick" />{t('tl_yours')}</li>
-        <li><i className="is-closed" />{t('tl_closed')}</li>
+        <li><i className="tl-cell is-free"><Seat /></i>{t('tl_available')}</li>
+        <li><i className="tl-cell is-booked"><Seat /></i>{t('tl_booked')}</li>
+        <li><i className="tl-cell is-free is-pick"><Seat /></i>{t('tl_yours')}</li>
+        <li><i className="tl-cell is-closed"><Seat /></i>{t('tl_closed')}</li>
       </ul>
+
+      <div className="tl-petals" aria-hidden>
+        {Array.from({ length: 9 }, (_, i) => <span key={i} />)}
+      </div>
     </div>
+  );
+}
+
+/** "12:30" style label shown on the seat's backrest. */
+function seatTime(m: number) {
+  const h = Math.floor((m % 1440) / 60) % 12 || 12;
+  return `${h}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** Cinema seat drawn with currentColor: two armrests, a backrest and a cushion. */
+function Seat() {
+  return (
+    <svg className="tl-seat" viewBox="0 0 40 40" aria-hidden focusable="false">
+      <rect className="tl-seat-arm" x="1.5" y="15" width="7" height="22" rx="3.5" />
+      <rect className="tl-seat-arm" x="31.5" y="15" width="7" height="22" rx="3.5" />
+      <rect className="tl-seat-back" x="7.5" y="2.5" width="25" height="27" rx="6.5" />
+      <rect className="tl-seat-base" x="7.5" y="27" width="25" height="9.5" rx="3" />
+    </svg>
   );
 }

@@ -5,6 +5,7 @@ import { indianMobile } from '@gcs/validation';
 import { AmbientBackground, Alert, Button, Field, GlassPanel, Input, OtpInput } from '@gcs/ui';
 import { api, ApiClientError } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
+import { CafeLogo } from '../components/cafe-logo.js';
 
 type VerifyResult = ({ mfa: 'none' } & SessionTokens & { profile: StaffProfile }) | MfaChallenge;
 type Step = { kind: 'phone' } | { kind: 'code'; phone: string; otp: OtpRequestResult } | { kind: 'mfa'; mfaToken: string };
@@ -101,6 +102,7 @@ export function LoginPage() {
     <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4 text-ink">
       <AmbientBackground />
       <GlassPanel className="relative w-full max-w-md p-8">
+        <CafeLogo name="Cafe logo" className="mb-5 h-16 w-auto max-w-[14rem] object-contain" />
         <p className="font-stat text-xs uppercase tracking-[0.3em] text-brand-2">Cafe Admin</p>
         <h1 className="mt-2 text-2xl font-bold">{step.kind === 'mfa' ? 'Two-factor verification' : 'Sign in'}</h1>
 

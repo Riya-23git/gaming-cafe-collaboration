@@ -2,13 +2,17 @@
  * Production SSR server for the customer website. nginx proxies tenant hosts here (and /api to the
  * API). Static assets are immutable and served with long cache headers.
  */
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import sirv from 'sirv';
 import { renderPage } from 'vike/server';
 import { seoProxy } from './seo-proxy.js';
+import { apiProxy } from './api-proxy.js';
 
 const port = Number(process.env.PORT ?? 3000);
-const root = new URL('../dist/client', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows .pathname gives "/D:/…", which matches no folder, so every
+// image, video and stylesheet would 404. fileURLToPath is correct on Linux and Windows alike.
+const root = fileURLToPath(new URL('../dist/client', import.meta.url));
 
 /**
  * Content-Security-Policy for every response. The SSR output has no inline executable scripts (Vike's page data and
@@ -41,6 +45,7 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   next();
 });
+app.use(apiProxy); // /api/* → API (logo, photos, booking data) when no nginx sits in front
 app.use(seoProxy);
 // The service worker must never be cached long-term, or clients would keep an outdated one.
 app.get('/sw.js', (_req, res) => {

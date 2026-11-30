@@ -1,5 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { env } from '../config/env.js';
 
@@ -21,7 +23,7 @@ export function assertSafeKey(key: string): void {
 }
 
 class LocalStorage implements StorageDriver {
-  private root = resolve(env().LOCAL_STORAGE_DIR);
+  private root = resolve(apiRoot(), env().LOCAL_STORAGE_DIR);
   path(key: string): string {
     assertSafeKey(key);
     const p = resolve(this.root, key);
@@ -81,4 +83,20 @@ export function storage(): StorageDriver {
 export function localStorage(): LocalStorage | null {
   const s = storage();
   return s instanceof LocalStorage ? s : null;
+}
+
+/**
+ * The API package folder (the nearest one holding package.json, found from this module: src/lib in dev, dist when
+ * built). A relative LOCAL_STORAGE_DIR such as "./storage" resolves against it, so uploads and the logo are found
+ * however the API is started (pnpm from the repo root, a process manager, `node dist/server.js` from elsewhere).
+ * Absolute paths (e.g. /data/storage in Docker, or a folder shared by two APIs) are used as given.
+ */
+function apiRoot(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    if (existsSync(join(dir, 'package.json'))) return dir;
+    const up = dirname(dir);
+    if (up === dir) return process.cwd();
+    dir = up;
+  }
 }
