@@ -1,4 +1,4 @@
--- Gaming Cafe SaaS - data only (DML). Generated 2026-11-26 21:29.
+-- Gaming Cafe SaaS - data only (DML). Generated 2026-11-30 19:21.
 -- Load AFTER the schema exists: pnpm db:deploy, then: mysql -u <user> -p <db> < gaming-cafe-data.sql
 -- Not included: refresh_tokens, user_sessions, otp_requests, platform_otp_requests (login secrets) and _prisma_migrations.
 /*M!999999\- enable the sandbox mode */ 
@@ -22,6 +22,7 @@
 -- Dumping data for table `audit_logs`
 --
 
+LOCK TABLES `audit_logs` WRITE;
 /*!40000 ALTER TABLE `audit_logs` DISABLE KEYS */;
 INSERT INTO `audit_logs` (`id`, `tenant_id`, `actor_type`, `actor_id`, `impersonator_id`, `action`, `entity_type`, `entity_id`, `before`, `after`, `ip`, `user_agent`, `request_id`, `created_at`) VALUES ('cmwnq0bw40004v8fipcpnji6m','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1','65c5f03d-8425-482f-8b9b-ee9d5edae8c5','2026-11-19 15:44:12.340'),
 ('cmwnrea1p0009v8fifcci3dm7','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','88cbc5ae-719a-41ba-8648-1d88aba8499c','2026-11-19 16:23:02.749'),
@@ -259,27 +260,107 @@ INSERT INTO `audit_logs` (`id`, `tenant_id`, `actor_type`, `actor_id`, `imperson
 ('cmwxhhrvy004sckfibnun3cq5','cmwnovioy0006e0fioohfaj0h','CUSTOMER','cmwxhhfqr004eckfi5vpyzniw',NULL,'booking.cancelled','booking','cmwxhhn9b004kckfiumrp3294','{\"status\":\"HELD\"}','{\"reason\":\"Released at checkout\",\"refund\":\"0.00\",\"by\":\"CUSTOMER\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','80370596-dccd-4ea7-a10d-9d272c3949bc','2026-11-26 11:43:31.438'),
 ('cmwxhq1eb0054ckfilewa7cmh','cmwnovioy0006e0fioohfaj0h','CUSTOMER','cmwxfkru6000hckfiway3ccoh',NULL,'booking.created','booking','cmwxhq19d004wckfi5b1p0wyt',NULL,'{\"source\":\"ONLINE\",\"total\":\"330.00\",\"status\":\"HELD\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','bac4d1ca-d696-41a7-86c4-417951acfab3','2026-11-26 11:49:57.011'),
 ('cmwxlwilk005ickfizue4e545','cmwnovioy0006e0fioohfaj0h','CUSTOMER','cmwxf5lc50005ckfiptvazq0m',NULL,'customer.login','user','cmwxf5lc50005ckfiptvazq0m',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','1de03e04-b43f-4282-b3aa-f99fd70d438e','2026-11-26 13:46:57.704'),
-('cmwxlxp52005uckfichc3xji3','cmwnovioy0006e0fioohfaj0h','CUSTOMER','cmwxf5lc50005ckfiptvazq0m',NULL,'booking.created','booking','cmwxlxp01005lckfipptnfvgo',NULL,'{\"source\":\"ONLINE\",\"total\":\"450.00\",\"status\":\"HELD\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','7be2c31d-20e4-4c58-980b-2fc691b0fc70','2026-11-26 13:47:52.838');
+('cmwxlxp52005uckfichc3xji3','cmwnovioy0006e0fioohfaj0h','CUSTOMER','cmwxf5lc50005ckfiptvazq0m',NULL,'booking.created','booking','cmwxlxp01005lckfipptnfvgo',NULL,'{\"source\":\"ONLINE\",\"total\":\"450.00\",\"status\":\"HELD\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','7be2c31d-20e4-4c58-980b-2fc691b0fc70','2026-11-26 13:47:52.838'),
+('cmwzfd46u0003nofio0538c9i','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','a7e6884c-3ed2-4be8-b7e0-f637d6442aad','2026-11-27 20:19:27.225'),
+('cmwzfpe1w000anofih8io2ls7','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','2988a7d3-a775-46e7-bb39-8f59b4ab8d90','2026-11-27 20:28:59.876'),
+('cmwzg6v83000lnofiuwjgund1','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','5042fc3a-36c3-4a56-b370-a97a4dda9e8f','2026-11-27 20:42:35.283'),
+('cmwzgj15h000qnofiobizbpa0','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','curl/8.23.0','78d10b18-f67b-46e3-941b-441fedb2ecc8','2026-11-27 20:52:02.837'),
+('cmwzgj2sn000tnofii2i4oert','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.created','staff','cmwzgj2r0000snofitbzslh8p',NULL,'{\"id\":\"cmwzgj2r0000snofitbzslh8p\",\"userId\":\"cmwzgj2qg000rnofi7rthet08\",\"name\":\"Cafe Manager\",\"phone\":\"+919000000002\",\"role\":\"MANAGER\",\"employeeCode\":null,\"recoveryEmail\":null,\"allBranches\":true,\"branchIds\":[],\"permissions\":{\"grant\":[],\"revoke\":[]},\"isActive\":true,\"totpEnabled\":\"[REDACTED]\",\"lastLoginAt\":null,\"activeSessions\":0,\"createdAt\":\"2026-11-27T20:52:04.908Z\"}','::ffff:127.0.0.1','curl/8.23.0','289dd94e-b239-499d-8bc1-df12db11e9c7','2026-11-27 20:52:04.967'),
+('cmwzgjg4i000xnofiibq5upce','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.login','staff','cmwzgj2r0000snofitbzslh8p',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','5b4d630a-7636-4198-bd50-ab5a7b134a3f','2026-11-27 20:52:22.242'),
+('cmwzglr6j0011nofi50x1ssft','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.login','staff','cmwzgj2r0000snofitbzslh8p',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','548756b2-7b5d-4cfb-ad39-48cdfaff28a7','2026-11-27 20:54:09.883'),
+('cmwzgnxv80016noficsqjp496','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','56848053-aa75-435e-b0dc-42e55745bf0f','2026-11-27 20:55:51.860'),
+('cmwzgqt7u001anofid1e7my2l','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.login','staff','cmwzgj2r0000snofitbzslh8p',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','466bd532-718f-42b1-916a-2e397c0032f8','2026-11-27 20:58:05.802'),
+('cmwzgr5cp001enofifbvep8g9','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','9cb6a331-6868-4e8b-a78e-2be304b367c0','2026-11-27 20:58:21.529'),
+('cmwzh3j29001rnofi8gvxm1xl','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','b262d990-5c0f-44c2-8d97-6f95e19e344a','2026-11-27 21:07:59.170'),
+('cmwzhnekw0022nofiglildf2u','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','fad637e0-d02a-49cc-abbc-7d64a372a01f','2026-11-27 21:23:26.480'),
+('cmwzhsena002fnofikaumbezg','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','051a32e0-86b7-4d80-8d07-b039db5b09b7','2026-11-27 21:27:19.846'),
+('cmwzhz5ms002lnofica7etr3u','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','41a8e711-ac2b-4f68-b7b1-acac198b1c31','2026-11-27 21:32:34.756'),
+('cmwzi34zr002rnofiw9fslsf8','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','999f5f90-c370-465a-a8d1-184111dcc215','2026-11-27 21:35:40.551'),
+('cmwzi8iqu002vnofi445j8c60','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','83e2ace1-6f41-4d09-907a-c8df93aa0180','2026-11-27 21:39:51.655'),
+('cmwzicevl0030nofidq5di0zw','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','a16c2597-a7d5-4364-88dd-7911f377e4e3','2026-11-27 21:42:53.265'),
+('cmwzidkdz0034nofit0fpxpi0','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','05c8ace0-7518-4301-a811-bff0e3ab194e','2026-11-27 21:43:47.063'),
+('cmwzif8hd0038nofi573dfpm1','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','9e64be68-0db9-4bd1-ac2e-a9af6fdf1723','2026-11-27 21:45:04.945'),
+('cmwzii3iy003dnofitssughf8','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0','1c0a7799-a045-4384-9804-b9a09f664d38','2026-11-27 21:47:18.490'),
+('cmx03yte50004z4fiq1aam481','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.login','staff','cmwzgj2r0000snofitbzslh8p',NULL,NULL,'::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','baad7457-8e8b-4aad-8213-fc75a1867458','2026-11-28 07:48:10.445'),
+('cmx04mtso000gz4fie6k88wyq','cmwnovioy0006e0fioohfaj0h','CUSTOMER','cmwxf5lc50005ckfiptvazq0m',NULL,'booking.created','booking','cmx04mtoh0007z4fi8pljmkks',NULL,'{\"source\":\"ONLINE\",\"total\":\"480.00\",\"status\":\"HELD\"}','::ffff:127.0.0.1','Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1','f8d9fa09-da72-4fb9-94c5-02d4b86b3ff7','2026-11-28 08:06:50.712'),
+('cmx34lb8n00002ofizfwjoml6','cmwnovioy0006e0fioohfaj0h','SYSTEM',NULL,NULL,'staff.login_failed','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','curl/8.23.0','8bd1e9e2-5f69-4171-978c-14b36854b741','2026-11-30 10:28:58.535'),
+('cmx34lbyk00032ofichfpqndt','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','a5cb2d61-ec88-49d4-a8e2-f266f3a93691','2026-11-30 10:28:59.468'),
+('cmx34ll3100062ofi0ky6h5i3','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','fa27a5ef-1429-4839-9c81-35cd78fe60c4','2026-11-30 10:29:11.293'),
+('cmx34lm2y00072ofinbflbyjf','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.credentials_set','staff','cmwzgj2r0000snofitbzslh8p',NULL,'{\"username\":\"manager\",\"passwordChanged\":\"[REDACTED]\"}','::ffff:127.0.0.1','curl/8.23.0','aec22aa9-9730-472f-b918-9b028bdee396','2026-11-30 10:29:12.586'),
+('cmx34ln7k000a2ofilgmu30xa','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.login','staff','cmwzgj2r0000snofitbzslh8p',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','e535ecac-96dd-48b7-ac8c-684c0f909647','2026-11-30 10:29:14.048'),
+('cmx34lnvu000b2ofiltlkih1p','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.password_changed','staff','cmwzgj2r0000snofitbzslh8p',NULL,NULL,'::ffff:127.0.0.1','curl/8.23.0','33438fec-a474-41f6-8985-e20158ee8293','2026-11-30 10:29:14.922'),
+('cmx34locp000c2ofii1q07oj3','cmwnovioy0006e0fioohfaj0h','SYSTEM',NULL,NULL,'staff.login_failed','staff','cmwzgj2r0000snofitbzslh8p',NULL,NULL,'::ffff:127.0.0.1','curl/8.23.0','c34b5225-c161-4376-a85e-2cca2134d6d0','2026-11-30 10:29:15.529'),
+('cmx34lory000f2ofi3hxgyact','cmwnovioy0006e0fioohfaj0h','STAFF','cmwzgj2r0000snofitbzslh8p',NULL,'staff.login','staff','cmwzgj2r0000snofitbzslh8p',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','188e45ee-41d4-4b72-883b-e56da12f75cc','2026-11-30 10:29:16.078'),
+('cmx34mt1a000g2ofii48dp2we','cmwnovioy0006e0fioohfaj0h','SYSTEM',NULL,NULL,'staff.login_failed','staff','cmwnovipn000ae0fi4eo93ve2',NULL,NULL,'::ffff:127.0.0.1','curl/8.23.0','77df5e64-ddfb-4028-b92f-15403fef6629','2026-11-30 10:30:08.254'),
+('cmx34pap7000j2ofi49451n48','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.148.0 Chrome/150.0.7871.250 Electron/43.8.10 Safari/537.36','d88f026b-b35b-4206-90f6-5d6951628f3e','2026-11-30 10:32:04.459'),
+('cmx34pxku000m2ofiya7b294p','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','1960a546-67eb-43e5-931e-955b1fc2ff01','2026-11-30 10:32:34.110'),
+('cmx34wil6000p2ofinxxb7hx6','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','7c0b5028-0afc-455c-b913-f8b4914b2495','2026-11-30 10:37:41.274'),
+('cmx34xbnt000s2ofibeovvyrp','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','ce7df96e-358c-45c9-9f6e-250888c9af06','2026-11-30 10:38:18.953'),
+('cmx3acg49000218fie8oxc9sp','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','3ffa78e6-abe9-408b-8f50-f7b00ea7729f','2026-11-30 13:10:02.649'),
+('cmx3acgnr000418fidiycmtw3','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3acgnb000318fia9w29jak',NULL,'{\"purpose\":\"branding\",\"bytes\":172238}','::ffff:127.0.0.1','curl/8.23.0','95260bae-2469-4ff1-81af-a4022a5a9bb2','2026-11-30 13:10:03.351'),
+('cmx3acs3x000518fifzf4aya4','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'content.published','site_content','cmwnovipz000ce0fifkylmikj','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','::ffff:127.0.0.1','curl/8.23.0','286ecd2c-c0ff-4b34-aa0c-db930db0e46b','2026-11-30 13:10:18.189'),
+('cmx3ad6e2000818fi8nugfgnm','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','08d6519b-7163-4aca-9000-11506ae842a0','2026-11-30 13:10:36.698'),
+('cmx3adfad000b18fikifa9q2r','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','f1428f23-19c3-41f9-ae11-033dddfa6405','2026-11-30 13:10:48.229'),
+('cmx3adfrq000c18finpsgcdch','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'content.draft_saved','site_content','cmwnovipz000ce0fifkylmikj',NULL,'{\"key\":\"branding\",\"locale\":\"en\"}','::ffff:127.0.0.1','curl/8.23.0','2782e9ba-520d-4c62-a1cd-b70c42997577','2026-11-30 13:10:48.854'),
+('cmx3adg8u000d18fil744apsg','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'content.published','site_content','cmwnovipz000ce0fifkylmikj','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-1200.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','::ffff:127.0.0.1','curl/8.23.0','8a184806-d840-4f45-8148-ce4a7f840799','2026-11-30 13:10:49.470'),
+('cmx3aemjc000g18fi4w70jktj','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','curl/8.23.0','7ca4543f-3bf5-462e-8687-649318250fc3','2026-11-30 13:11:44.280'),
+('cmx3arfe9000j18fipanu81qz','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1',NULL,'5c695a44-27ed-4090-bb6a-6b63d220a2a9','2026-11-30 13:21:41.553'),
+('cmx3arfhn000l18fiirhft6zb','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3arfh3000k18fiauk1ad18',NULL,'{\"purpose\":\"branding\",\"bytes\":106160}','::ffff:127.0.0.1',NULL,'f55a02b5-85c3-49b9-af09-f99a43d04dc6','2026-11-30 13:21:41.675'),
+('cmx3arfit000m18fibd0c2g15','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'content.draft_saved','site_content','cmwnovipz000ce0fifkylmikj',NULL,'{\"key\":\"branding\",\"locale\":\"en\"}','::ffff:127.0.0.1',NULL,'76115f31-10fe-49ce-b750-15ff5b13d5ba','2026-11-30 13:21:41.717'),
+('cmx3arfk1000n18fi0y2nixtz','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'content.published','site_content','cmwnovipz000ce0fifkylmikj','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-1200.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','::ffff:127.0.0.1',NULL,'ab25f19e-bc85-4a1b-8f8b-6031035ae8e6','2026-11-30 13:21:41.761'),
+('cmx3avice000q18figx2emu7e','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','15099ec3-5f6e-470f-9771-a5b750f33113','2026-11-30 13:24:51.998'),
+('cmx3b7yya000t18fiuothhnby','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1',NULL,'84429d0a-9657-43fe-a40e-20bdc17e812a','2026-11-30 13:34:33.394'),
+('cmx3b7z6x000v18fivygmevvt','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3b7z67000u18fihp6ptc1o',NULL,'{\"purpose\":\"game\",\"bytes\":54748}','::ffff:127.0.0.1',NULL,'5cea6007-fb9a-432d-bcf9-c39e7f1c598a','2026-11-30 13:34:33.705'),
+('cmx3b7z9f000w18fiupv4g919','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qqi000e9wfi6ytyqsmz','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":null,\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-24T05:26:07.962Z\"}','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-520.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:34:33.768Z\",\"stationGames\":[{\"stationId\":\"cmwnovisw0011e0fiw525crzv\"}]}','::ffff:127.0.0.1',NULL,'cdb8f7c2-1ca1-4456-b904-a80dc45f09fc','2026-11-30 13:34:33.795'),
+('cmx3b7zfe000y18fi8bd7kivj','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3b7zex000x18fi8a4v11hq',NULL,'{\"purpose\":\"game\",\"bytes\":66350}','::ffff:127.0.0.1',NULL,'97915545-593e-45ef-9989-c8c12f815d68','2026-11-30 13:34:34.010'),
+('cmx3b7zhk000z18fiegp0pcbe','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qsd000j9wfif4votp7x','{\"id\":\"cmwu94qsd000j9wfif4votp7x\",\"title\":\"WWE 2K26\",\"slug\":\"wwe-2k26\",\"genre\":\"FIGHTING\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":null,\"description\":\"Wrestling showdowns with your squad.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":1,\"createdAt\":\"2026-11-24T05:26:08.029Z\",\"updatedAt\":\"2026-11-24T05:26:08.029Z\"}','{\"id\":\"cmwu94qsd000j9wfif4votp7x\",\"title\":\"WWE 2K26\",\"slug\":\"wwe-2k26\",\"genre\":\"FIGHTING\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-520.webp\",\"description\":\"Wrestling showdowns with your squad.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":1,\"createdAt\":\"2026-11-24T05:26:08.029Z\",\"updatedAt\":\"2026-11-30T13:34:34.065Z\",\"stationGames\":[{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\"}]}','::ffff:127.0.0.1',NULL,'64db8c8a-069c-41c0-8674-7d79d58035dd','2026-11-30 13:34:34.088'),
+('cmx3b7zna001118fi1tda308u','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3b7zmw001018fiixxnypo2',NULL,'{\"purpose\":\"game\",\"bytes\":26958}','::ffff:127.0.0.1',NULL,'8ff0ba7a-2d45-4068-a6a1-9b353f195ceb','2026-11-30 13:34:34.294'),
+('cmx3b7zp7001218fi4fjy0kcy','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94quk000p9wfi12vhltuv','{\"id\":\"cmwu94quk000p9wfi12vhltuv\",\"title\":\"FC 27\",\"slug\":\"fc-27\",\"genre\":\"SPORTS\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"],\"coverImageUrl\":null,\"description\":\"Football matches, solo or head-to-head with friends.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":2,\"createdAt\":\"2026-11-24T05:26:08.108Z\",\"updatedAt\":\"2026-11-24T05:26:08.108Z\"}','{\"id\":\"cmwu94quk000p9wfi12vhltuv\",\"title\":\"FC 27\",\"slug\":\"fc-27\",\"genre\":\"SPORTS\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-520.webp\",\"description\":\"Football matches, solo or head-to-head with friends.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":2,\"createdAt\":\"2026-11-24T05:26:08.108Z\",\"updatedAt\":\"2026-11-30T13:34:34.336Z\",\"stationGames\":[{\"stationId\":\"cmwnoviu20013e0fitxhiaaee\"},{\"stationId\":\"cmwnovivt0016e0fiurxp1uqm\"}]}','::ffff:127.0.0.1',NULL,'b6f2309c-d689-4efd-b62b-cfd498ff81d7','2026-11-30 13:34:34.363'),
+('cmx3b7zvg001418fi4z5147g7','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3b7zuj001318fiqitjtuvd',NULL,'{\"purpose\":\"game\",\"bytes\":43872}','::ffff:127.0.0.1',NULL,'c842185b-4587-4410-b2e3-69c27b8b51a8','2026-11-30 13:34:34.588'),
+('cmx3b7zxn001518fimd4hwkyu','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qwk000x9wfi5wx0sygo','{\"id\":\"cmwu94qwk000x9wfi5wx0sygo\",\"title\":\"Marvel\'s Spider-Man\",\"slug\":\"marvels-spider-man\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":null,\"description\":\"Swing through New York as Spider-Man.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":3,\"createdAt\":\"2026-11-24T05:26:08.180Z\",\"updatedAt\":\"2026-11-24T05:26:08.180Z\"}','{\"id\":\"cmwu94qwk000x9wfi5wx0sygo\",\"title\":\"Marvel\'s Spider-Man\",\"slug\":\"marvels-spider-man\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-520.webp\",\"description\":\"Swing through New York as Spider-Man.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":3,\"createdAt\":\"2026-11-24T05:26:08.180Z\",\"updatedAt\":\"2026-11-30T13:34:34.637Z\",\"stationGames\":[{\"stationId\":\"cmwnoviui0014e0fi96bmi2z7\"}]}','::ffff:127.0.0.1',NULL,'030ec16b-ec81-4a99-b0db-d89e8703504d','2026-11-30 13:34:34.667'),
+('cmx3b804a001718fivy1g7185','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'file.uploaded','file_upload','cmx3b803v001618fig96fvgwm',NULL,'{\"purpose\":\"game\",\"bytes\":105810}','::ffff:127.0.0.1',NULL,'7ae5389c-ad9b-4fe9-9283-934df54dff65','2026-11-30 13:34:34.906'),
+('cmx3b805z001818fi00qg7c5s','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qyc00129wfiip4r4o4c','{\"id\":\"cmwu94qyc00129wfiip4r4o4c\",\"title\":\"God of War\",\"slug\":\"god-of-war\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":null,\"description\":\"Epic action adventure with Kratos.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":4,\"createdAt\":\"2026-11-24T05:26:08.244Z\",\"updatedAt\":\"2026-11-24T05:26:08.244Z\"}','{\"id\":\"cmwu94qyc00129wfiip4r4o4c\",\"title\":\"God of War\",\"slug\":\"god-of-war\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-520.webp\",\"description\":\"Epic action adventure with Kratos.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":4,\"createdAt\":\"2026-11-24T05:26:08.244Z\",\"updatedAt\":\"2026-11-30T13:34:34.941Z\",\"stationGames\":[{\"stationId\":\"cmwnoviv10015e0fiv0bnz1nm\"}]}','::ffff:127.0.0.1',NULL,'b9c5014b-b792-43e2-9cab-db5a30f07224','2026-11-30 13:34:34.967'),
+('cmx3bk1ls001c18fidyp7ht2z','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1',NULL,'3056fc92-00af-4f34-87f5-af8d649a67a5','2026-11-30 13:43:56.704'),
+('cmx3bk1nu001d18fi8kp20ij9','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qqi000e9wfi6ytyqsmz','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-520.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:34:33.768Z\"}','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":null,\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:43:56.760Z\",\"stationGames\":[{\"stationId\":\"cmwnovisw0011e0fiw525crzv\"}]}','::ffff:127.0.0.1',NULL,'9e10364a-026b-4226-927a-5e559c53d9b4','2026-11-30 13:43:56.778'),
+('cmx3bk1p4001e18fib6f0kkaw','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qsd000j9wfif4votp7x','{\"id\":\"cmwu94qsd000j9wfif4votp7x\",\"title\":\"WWE 2K26\",\"slug\":\"wwe-2k26\",\"genre\":\"FIGHTING\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-520.webp\",\"description\":\"Wrestling showdowns with your squad.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":1,\"createdAt\":\"2026-11-24T05:26:08.029Z\",\"updatedAt\":\"2026-11-30T13:34:34.065Z\"}','{\"id\":\"cmwu94qsd000j9wfif4votp7x\",\"title\":\"WWE 2K26\",\"slug\":\"wwe-2k26\",\"genre\":\"FIGHTING\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":null,\"description\":\"Wrestling showdowns with your squad.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":1,\"createdAt\":\"2026-11-24T05:26:08.029Z\",\"updatedAt\":\"2026-11-30T13:43:56.809Z\",\"stationGames\":[{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\"}]}','::ffff:127.0.0.1',NULL,'a7fabf92-3d05-4cd4-9df9-555674249184','2026-11-30 13:43:56.824'),
+('cmx3bk1qi001f18fipiyvwobz','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94quk000p9wfi12vhltuv','{\"id\":\"cmwu94quk000p9wfi12vhltuv\",\"title\":\"FC 27\",\"slug\":\"fc-27\",\"genre\":\"SPORTS\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-520.webp\",\"description\":\"Football matches, solo or head-to-head with friends.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":2,\"createdAt\":\"2026-11-24T05:26:08.108Z\",\"updatedAt\":\"2026-11-30T13:34:34.336Z\"}','{\"id\":\"cmwu94quk000p9wfi12vhltuv\",\"title\":\"FC 27\",\"slug\":\"fc-27\",\"genre\":\"SPORTS\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"],\"coverImageUrl\":null,\"description\":\"Football matches, solo or head-to-head with friends.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":2,\"createdAt\":\"2026-11-24T05:26:08.108Z\",\"updatedAt\":\"2026-11-30T13:43:56.857Z\",\"stationGames\":[{\"stationId\":\"cmwnoviu20013e0fitxhiaaee\"},{\"stationId\":\"cmwnovivt0016e0fiurxp1uqm\"}]}','::ffff:127.0.0.1',NULL,'6cf8919b-8ced-41da-a77c-25bfd5dd144d','2026-11-30 13:43:56.874'),
+('cmx3bk1rq001g18fijke2upfx','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qwk000x9wfi5wx0sygo','{\"id\":\"cmwu94qwk000x9wfi5wx0sygo\",\"title\":\"Marvel\'s Spider-Man\",\"slug\":\"marvels-spider-man\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-520.webp\",\"description\":\"Swing through New York as Spider-Man.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":3,\"createdAt\":\"2026-11-24T05:26:08.180Z\",\"updatedAt\":\"2026-11-30T13:34:34.637Z\"}','{\"id\":\"cmwu94qwk000x9wfi5wx0sygo\",\"title\":\"Marvel\'s Spider-Man\",\"slug\":\"marvels-spider-man\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":null,\"description\":\"Swing through New York as Spider-Man.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":3,\"createdAt\":\"2026-11-24T05:26:08.180Z\",\"updatedAt\":\"2026-11-30T13:43:56.896Z\",\"stationGames\":[{\"stationId\":\"cmwnoviui0014e0fi96bmi2z7\"}]}','::ffff:127.0.0.1',NULL,'13673301-945a-41a1-817d-75d85e37df01','2026-11-30 13:43:56.918'),
+('cmx3bk1sx001h18fi3h0m2xdf','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qyc00129wfiip4r4o4c','{\"id\":\"cmwu94qyc00129wfiip4r4o4c\",\"title\":\"God of War\",\"slug\":\"god-of-war\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-520.webp\",\"description\":\"Epic action adventure with Kratos.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":4,\"createdAt\":\"2026-11-24T05:26:08.244Z\",\"updatedAt\":\"2026-11-30T13:34:34.941Z\"}','{\"id\":\"cmwu94qyc00129wfiip4r4o4c\",\"title\":\"God of War\",\"slug\":\"god-of-war\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":null,\"description\":\"Epic action adventure with Kratos.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":4,\"createdAt\":\"2026-11-24T05:26:08.244Z\",\"updatedAt\":\"2026-11-30T13:43:56.944Z\",\"stationGames\":[{\"stationId\":\"cmwnoviv10015e0fiv0bnz1nm\"}]}','::ffff:127.0.0.1',NULL,'70227dbd-97b4-45b3-9cac-7f8e9d0257f4','2026-11-30 13:43:56.961'),
+('cmx3bpu50001k18fivebc80n8','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1',NULL,'ddd62320-b9a3-41f7-ad9f-529ce1e08b43','2026-11-30 13:48:26.964'),
+('cmx3bpu7d001l18fi8dziyej7','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qqi000e9wfi6ytyqsmz','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":null,\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:43:56.760Z\"}','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:48:27.030Z\",\"stationGames\":[{\"stationId\":\"cmwnovisw0011e0fiw525crzv\"}]}','::ffff:127.0.0.1',NULL,'930104e8-62da-43bf-990c-4794496ab677','2026-11-30 13:48:27.049'),
+('cmx3bpu8i001m18fi3tm32ajh','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qsd000j9wfif4votp7x','{\"id\":\"cmwu94qsd000j9wfif4votp7x\",\"title\":\"WWE 2K26\",\"slug\":\"wwe-2k26\",\"genre\":\"FIGHTING\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":null,\"description\":\"Wrestling showdowns with your squad.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":1,\"createdAt\":\"2026-11-24T05:26:08.029Z\",\"updatedAt\":\"2026-11-30T13:43:56.809Z\"}','{\"id\":\"cmwu94qsd000j9wfif4votp7x\",\"title\":\"WWE 2K26\",\"slug\":\"wwe-2k26\",\"genre\":\"FIGHTING\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/b1a36a2e73c72dab8b4b-675.webp\",\"description\":\"Wrestling showdowns with your squad.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":1,\"createdAt\":\"2026-11-24T05:26:08.029Z\",\"updatedAt\":\"2026-11-30T13:48:27.074Z\",\"stationGames\":[{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\"}]}','::ffff:127.0.0.1',NULL,'31766f04-8912-4e20-8bad-d3c54ebcbb43','2026-11-30 13:48:27.090'),
+('cmx3bpu9r001n18fits3l13yq','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94quk000p9wfi12vhltuv','{\"id\":\"cmwu94quk000p9wfi12vhltuv\",\"title\":\"FC 27\",\"slug\":\"fc-27\",\"genre\":\"SPORTS\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"],\"coverImageUrl\":null,\"description\":\"Football matches, solo or head-to-head with friends.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":2,\"createdAt\":\"2026-11-24T05:26:08.108Z\",\"updatedAt\":\"2026-11-30T13:43:56.857Z\"}','{\"id\":\"cmwu94quk000p9wfi12vhltuv\",\"title\":\"FC 27\",\"slug\":\"fc-27\",\"genre\":\"SPORTS\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/35a99468b2678d176c81-736.webp\",\"description\":\"Football matches, solo or head-to-head with friends.\",\"minPlayers\":1,\"maxPlayers\":4,\"ageRating\":null,\"isMultiplayer\":true,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":2,\"createdAt\":\"2026-11-24T05:26:08.108Z\",\"updatedAt\":\"2026-11-30T13:48:27.117Z\",\"stationGames\":[{\"stationId\":\"cmwnoviu20013e0fitxhiaaee\"},{\"stationId\":\"cmwnovivt0016e0fiurxp1uqm\"}]}','::ffff:127.0.0.1',NULL,'cda62912-05eb-4f85-ad8b-cfa7312d94d0','2026-11-30 13:48:27.135'),
+('cmx3bpub2001o18fimi9pqnfn','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qwk000x9wfi5wx0sygo','{\"id\":\"cmwu94qwk000x9wfi5wx0sygo\",\"title\":\"Marvel\'s Spider-Man\",\"slug\":\"marvels-spider-man\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":null,\"description\":\"Swing through New York as Spider-Man.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":3,\"createdAt\":\"2026-11-24T05:26:08.180Z\",\"updatedAt\":\"2026-11-30T13:43:56.896Z\"}','{\"id\":\"cmwu94qwk000x9wfi5wx0sygo\",\"title\":\"Marvel\'s Spider-Man\",\"slug\":\"marvels-spider-man\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/913af1213233e8669d04-736.webp\",\"description\":\"Swing through New York as Spider-Man.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":3,\"createdAt\":\"2026-11-24T05:26:08.180Z\",\"updatedAt\":\"2026-11-30T13:48:27.166Z\",\"stationGames\":[{\"stationId\":\"cmwnoviui0014e0fi96bmi2z7\"}]}','::ffff:127.0.0.1',NULL,'2e1dd8c8-c8f6-4bd0-b9fe-fbc4873c76fc','2026-11-30 13:48:27.182'),
+('cmx3bpuc3001p18fiz5b58wvn','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qyc00129wfiip4r4o4c','{\"id\":\"cmwu94qyc00129wfiip4r4o4c\",\"title\":\"God of War\",\"slug\":\"god-of-war\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":null,\"description\":\"Epic action adventure with Kratos.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":4,\"createdAt\":\"2026-11-24T05:26:08.244Z\",\"updatedAt\":\"2026-11-30T13:43:56.944Z\"}','{\"id\":\"cmwu94qyc00129wfiip4r4o4c\",\"title\":\"God of War\",\"slug\":\"god-of-war\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\",\"PS4\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/6dfb596df12e6385daf2-675.webp\",\"description\":\"Epic action adventure with Kratos.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":4,\"createdAt\":\"2026-11-24T05:26:08.244Z\",\"updatedAt\":\"2026-11-30T13:48:27.205Z\",\"stationGames\":[{\"stationId\":\"cmwnoviv10015e0fiv0bnz1nm\"}]}','::ffff:127.0.0.1',NULL,'0023dd88-ef53-4238-8edf-efe19e66fb02','2026-11-30 13:48:27.219'),
+('cmx3bq6io001s18fikpoj5uvq','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'staff.login','staff','cmwnovipn000ae0fi4eo93ve2',NULL,'{\"method\":\"password\"}','::ffff:127.0.0.1',NULL,'e8edcf3e-b1c7-45c9-8614-3f2b4ad54404','2026-11-30 13:48:43.008'),
+('cmx3bq6nn001t18fi94bdr86k','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qqi000e9wfi6ytyqsmz','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:48:27.030Z\"}','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/6dfb596df12e6385daf2-675.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:48:43.172Z\",\"stationGames\":[{\"stationId\":\"cmwnovisw0011e0fiw525crzv\"}]}','::ffff:127.0.0.1',NULL,'88d79939-8a01-47c3-9c34-01e35c5a8681','2026-11-30 13:48:43.187'),
+('cmx3bq6r5001u18fiq7hqix3c','cmwnovioy0006e0fioohfaj0h','STAFF','cmwnovipn000ae0fi4eo93ve2',NULL,'game.updated','game','cmwu94qqi000e9wfi6ytyqsmz','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/6dfb596df12e6385daf2-675.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:48:43.172Z\"}','{\"id\":\"cmwu94qqi000e9wfi6ytyqsmz\",\"title\":\"GTA 6\",\"slug\":\"gta-6\",\"genre\":\"ACTION\",\"supportedConsoles\":[\"PS5\",\"PS5_PRO\"],\"coverImageUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp\",\"description\":\"Open-world crime action across Vice City.\",\"minPlayers\":1,\"maxPlayers\":1,\"ageRating\":null,\"isMultiplayer\":false,\"isFeatured\":true,\"isActive\":true,\"sortOrder\":0,\"createdAt\":\"2026-11-24T05:26:07.962Z\",\"updatedAt\":\"2026-11-30T13:48:43.292Z\",\"stationGames\":[{\"stationId\":\"cmwnovisw0011e0fiw525crzv\"}]}','::ffff:127.0.0.1',NULL,'794f728b-916d-4129-954c-938b4fbe2062','2026-11-30 13:48:43.313');
 /*!40000 ALTER TABLE `audit_logs` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `blog_posts`
 --
 
+LOCK TABLES `blog_posts` WRITE;
 /*!40000 ALTER TABLE `blog_posts` DISABLE KEYS */;
 /*!40000 ALTER TABLE `blog_posts` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `booking_slots`
 --
 
+LOCK TABLES `booking_slots` WRITE;
 /*!40000 ALTER TABLE `booking_slots` DISABLE KEYS */;
 /*!40000 ALTER TABLE `booking_slots` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `booking_status_history`
 --
 
+LOCK TABLES `booking_status_history` WRITE;
 /*!40000 ALTER TABLE `booking_status_history` DISABLE KEYS */;
 INSERT INTO `booking_status_history` (`id`, `tenant_id`, `booking_id`, `from_status`, `to_status`, `actor_type`, `actor_id`, `reason`, `metadata`, `created_at`) VALUES ('cmwxhc0ml003eckfif21wp18g','cmwnovioy0006e0fioohfaj0h','cmwxhc0kr0039ckfi2udobhwf',NULL,'HELD','CUSTOMER','cmwxfkru6000hckfiway3ccoh',NULL,NULL,'2026-11-26 11:39:02.829'),
 ('cmwxhffmg003uckfip1vhrvuf','cmwnovioy0006e0fioohfaj0h','cmwxhfflu003pckfimgebxha3',NULL,'HELD','CUSTOMER','cmwxfnzoy000nckfiux4sz5x7',NULL,NULL,'2026-11-26 11:41:42.232'),
@@ -292,83 +373,106 @@ INSERT INTO `booking_status_history` (`id`, `tenant_id`, `booking_id`, `from_sta
 ('cmwxhq1ai0051ckfihy6hvo7r','cmwnovioy0006e0fioohfaj0h','cmwxhq19d004wckfi5b1p0wyt',NULL,'HELD','CUSTOMER','cmwxfkru6000hckfiway3ccoh',NULL,NULL,'2026-11-26 11:49:56.874'),
 ('cmwxi2wy10055ckfiqme9yg91','cmwnovioy0006e0fioohfaj0h','cmwxhq19d004wckfi5b1p0wyt','HELD','EXPIRED','SYSTEM',NULL,'Hold expired before payment',NULL,'2026-11-26 11:59:57.769'),
 ('cmwxlxp19005qckfip2urrway','cmwnovioy0006e0fioohfaj0h','cmwxlxp01005lckfipptnfvgo',NULL,'HELD','CUSTOMER','cmwxf5lc50005ckfiptvazq0m',NULL,NULL,'2026-11-26 13:47:52.701'),
-('cmwxmakma005vckfitr70v9cz','cmwnovioy0006e0fioohfaj0h','cmwxlxp01005lckfipptnfvgo','HELD','EXPIRED','SYSTEM',NULL,'Hold expired before payment',NULL,'2026-11-26 13:57:53.506');
+('cmwxmakma005vckfitr70v9cz','cmwnovioy0006e0fioohfaj0h','cmwxlxp01005lckfipptnfvgo','HELD','EXPIRED','SYSTEM',NULL,'Hold expired before payment',NULL,'2026-11-26 13:57:53.506'),
+('cmx04mtph000cz4fi3hzrqi9s','cmwnovioy0006e0fioohfaj0h','cmx04mtoh0007z4fi8pljmkks',NULL,'HELD','CUSTOMER','cmwxf5lc50005ckfiptvazq0m',NULL,NULL,'2026-11-28 08:06:50.598'),
+('cmx059q3w000hz4fi3has502r','cmwnovioy0006e0fioohfaj0h','cmx04mtoh0007z4fi8pljmkks','HELD','EXPIRED','SYSTEM',NULL,'Hold expired before payment',NULL,'2026-11-28 08:24:39.020');
 /*!40000 ALTER TABLE `booking_status_history` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `bookings`
 --
 
+LOCK TABLES `bookings` WRITE;
 /*!40000 ALTER TABLE `bookings` DISABLE KEYS */;
 INSERT INTO `bookings` (`id`, `tenant_id`, `booking_number`, `user_id`, `branch_id`, `station_id`, `coupon_id`, `status`, `source`, `start_at`, `end_at`, `duration_minutes`, `players`, `subtotal`, `discount_total`, `coupon_discount`, `loyalty_points_redeemed`, `loyalty_discount`, `membership_discount`, `tax_total`, `total`, `advance_required`, `amount_paid`, `amount_refunded`, `currency`, `pricing_snapshot`, `hold_expires_at`, `confirmed_at`, `checked_in_at`, `completed_at`, `cancelled_at`, `cancel_reason`, `no_show_at`, `qr_token`, `customer_name`, `customer_phone`, `notes`, `version`, `created_at`, `updated_at`, `membership_minutes_used`, `user_membership_id`) VALUES ('cmwxhc0kr0039ckfi2udobhwf','cmwnovioy0006e0fioohfaj0h','BK-000001','cmwxfkru6000hckfiway3ccoh','cmwnovipt000be0fif6lfhco5','cmwnovith0012e0fipw5aqnt2',NULL,'EXPIRED','ONLINE','2026-11-26 12:00:00.000','2026-11-26 13:00:00.000',60,1,469.00,0.00,0.00,0,0.00,0.00,0.00,469.00,469.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"WWE 2K26\",\"consoleType\":\"PS5\",\"startAt\":\"2026-11-26T12:00:00.000Z\",\"endAt\":\"2026-11-26T13:00:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"150.00\",\"segments\":[{\"from\":\"2026-11-26T12:00:00.000Z\",\"to\":\"2026-11-26T13:00:00.000Z\",\"minutes\":60,\"hourlyRate\":\"150.00\",\"ruleId\":null,\"ruleName\":\"Base price\",\"amount\":\"150.00\"}]},\"sessionSubtotal\":\"150.00\",\"food\":[{\"menuItemId\":\"cmwnovj62001re0fi81qzuxx2\",\"name\":\"Gamer Combo (Fries + Cold Coffee)\",\"unitPrice\":\"199.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"199.00\"},{\"menuItemId\":\"cmwnovj2e001je0fi46g6ecmr\",\"name\":\"Masala Fries\",\"unitPrice\":\"120.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"120.00\"}],\"foodSubtotal\":\"319.00\",\"subtotal\":\"469.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"469.00\",\"advancePercent\":100,\"advanceRequired\":\"469.00\",\"payAtCafe\":\"0.00\"}','2026-11-26 11:49:02.649',NULL,NULL,NULL,NULL,NULL,NULL,'zjfPGfb4kdQx5wbbwAAG_aTL9YroYx6e',NULL,'+919876500001',NULL,1,'2026-11-26 11:39:02.764','2026-11-26 11:49:03.753',0,NULL),
 ('cmwxhfflu003pckfimgebxha3','cmwnovioy0006e0fioohfaj0h','BK-000002','cmwxfnzoy000nckfiux4sz5x7','cmwnovipt000be0fif6lfhco5','cmwnovith0012e0fipw5aqnt2',NULL,'CANCELLED','ONLINE','2026-12-03 15:30:00.000','2026-12-03 16:30:00.000',60,1,150.00,0.00,0.00,0,0.00,0.00,0.00,150.00,150.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"WWE 2K26\",\"consoleType\":\"PS5\",\"startAt\":\"2026-12-03T15:30:00.000Z\",\"endAt\":\"2026-12-03T16:30:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"150.00\",\"segments\":[{\"from\":\"2026-12-03T15:30:00.000Z\",\"to\":\"2026-12-03T16:30:00.000Z\",\"minutes\":60,\"hourlyRate\":\"150.00\",\"ruleId\":null,\"ruleName\":\"Base price\",\"amount\":\"150.00\"}]},\"sessionSubtotal\":\"150.00\",\"food\":[],\"foodSubtotal\":\"0.00\",\"subtotal\":\"150.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"150.00\",\"advancePercent\":100,\"advanceRequired\":\"150.00\",\"payAtCafe\":\"0.00\"}',NULL,NULL,NULL,NULL,'2026-11-26 11:41:47.900','Released at checkout',NULL,'r7MGX7acCk91-ulfwkmFPHQNXyg8BWTD',NULL,'+919876500009',NULL,1,'2026-11-26 11:41:42.210','2026-11-26 11:41:47.938',0,NULL),
 ('cmwxhh08o0044ckfidnrq8n79','cmwnovioy0006e0fioohfaj0h','BK-000003','cmwxfnzoy000nckfiux4sz5x7','cmwnovipt000be0fif6lfhco5','cmwnovith0012e0fipw5aqnt2',NULL,'CANCELLED','ONLINE','2026-12-05 15:30:00.000','2026-12-05 16:30:00.000',60,1,180.00,0.00,0.00,0,0.00,0.00,0.00,180.00,180.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"WWE 2K26\",\"consoleType\":\"PS5\",\"startAt\":\"2026-12-05T15:30:00.000Z\",\"endAt\":\"2026-12-05T16:30:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"180.00\",\"segments\":[{\"from\":\"2026-12-05T15:30:00.000Z\",\"to\":\"2026-12-05T16:30:00.000Z\",\"minutes\":60,\"hourlyRate\":\"180.00\",\"ruleId\":\"cmwnovixb0019e0fi7f3l794w\",\"ruleName\":\"Weekend uplift — PS5\",\"amount\":\"180.00\"}]},\"sessionSubtotal\":\"180.00\",\"food\":[],\"foodSubtotal\":\"0.00\",\"subtotal\":\"180.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"180.00\",\"advancePercent\":100,\"advanceRequired\":\"180.00\",\"payAtCafe\":\"0.00\"}',NULL,NULL,NULL,NULL,'2026-11-26 11:43:01.545','Released at checkout',NULL,'EgZ9U2Ypxlgf91MYSbis9a0GrXJvB1Xk',NULL,'+919876500009',NULL,1,'2026-11-26 11:42:55.608','2026-11-26 11:43:01.571',0,NULL),
 ('cmwxhhn9b004kckfiumrp3294','cmwnovioy0006e0fioohfaj0h','BK-000004','cmwxhhfqr004eckfi5vpyzniw','cmwnovipt000be0fif6lfhco5','cmwnovith0012e0fipw5aqnt2',NULL,'CANCELLED','ONLINE','2026-12-06 15:30:00.000','2026-12-06 16:30:00.000',60,1,180.00,0.00,0.00,0,0.00,0.00,0.00,180.00,180.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"WWE 2K26\",\"consoleType\":\"PS5\",\"startAt\":\"2026-12-06T15:30:00.000Z\",\"endAt\":\"2026-12-06T16:30:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"180.00\",\"segments\":[{\"from\":\"2026-12-06T15:30:00.000Z\",\"to\":\"2026-12-06T16:30:00.000Z\",\"minutes\":60,\"hourlyRate\":\"180.00\",\"ruleId\":\"cmwnovixb0019e0fi7f3l794w\",\"ruleName\":\"Weekend uplift — PS5\",\"amount\":\"180.00\"}]},\"sessionSubtotal\":\"180.00\",\"food\":[],\"foodSubtotal\":\"0.00\",\"subtotal\":\"180.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"180.00\",\"advancePercent\":100,\"advanceRequired\":\"180.00\",\"payAtCafe\":\"0.00\"}',NULL,NULL,NULL,NULL,'2026-11-26 11:43:31.329','Released at checkout',NULL,'NZeEKmwZKHDqEho9qNYmWgG3DObgATjp',NULL,'+919876500010',NULL,1,'2026-11-26 11:43:25.439','2026-11-26 11:43:31.361',0,NULL),
 ('cmwxhq19d004wckfi5b1p0wyt','cmwnovioy0006e0fioohfaj0h','BK-000005','cmwxfkru6000hckfiway3ccoh','cmwnovipt000be0fif6lfhco5','cmwnovith0012e0fipw5aqnt2',NULL,'EXPIRED','ONLINE','2026-11-26 12:00:00.000','2026-11-26 13:00:00.000',60,1,330.00,0.00,0.00,0,0.00,0.00,0.00,330.00,330.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovith0012e0fipw5aqnt2\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"WWE 2K26\",\"consoleType\":\"PS5\",\"startAt\":\"2026-11-26T12:00:00.000Z\",\"endAt\":\"2026-11-26T13:00:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"150.00\",\"segments\":[{\"from\":\"2026-11-26T12:00:00.000Z\",\"to\":\"2026-11-26T13:00:00.000Z\",\"minutes\":60,\"hourlyRate\":\"150.00\",\"ruleId\":null,\"ruleName\":\"Base price\",\"amount\":\"150.00\"}]},\"sessionSubtotal\":\"150.00\",\"food\":[{\"menuItemId\":\"cmwnovj2u001ke0fib1l4pspn\",\"name\":\"Chicken Nuggets\",\"unitPrice\":\"180.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"180.00\"}],\"foodSubtotal\":\"180.00\",\"subtotal\":\"330.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"330.00\",\"advancePercent\":100,\"advanceRequired\":\"330.00\",\"payAtCafe\":\"0.00\"}','2026-11-26 11:59:56.627',NULL,NULL,NULL,NULL,NULL,NULL,'0LIJewZMaaJizndtOgwdFtfBoypNBMLe',NULL,'+919876500001',NULL,1,'2026-11-26 11:49:56.833','2026-11-26 11:59:57.765',0,NULL),
-('cmwxlxp01005lckfipptnfvgo','cmwnovioy0006e0fioohfaj0h','BK-000006','cmwxf5lc50005ckfiptvazq0m','cmwnovipt000be0fif6lfhco5','cmwnovisw0011e0fiw525crzv',NULL,'EXPIRED','ONLINE','2026-11-26 14:00:00.000','2026-11-26 15:00:00.000',60,1,450.00,0.00,0.00,0,0.00,0.00,0.00,450.00,450.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovisw0011e0fiw525crzv\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"GTA 6\",\"consoleType\":\"PS5\",\"startAt\":\"2026-11-26T14:00:00.000Z\",\"endAt\":\"2026-11-26T15:00:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"150.00\",\"segments\":[{\"from\":\"2026-11-26T14:00:00.000Z\",\"to\":\"2026-11-26T15:00:00.000Z\",\"minutes\":60,\"hourlyRate\":\"150.00\",\"ruleId\":null,\"ruleName\":\"Base price\",\"amount\":\"150.00\"}]},\"sessionSubtotal\":\"150.00\",\"food\":[{\"menuItemId\":\"cmwnovj2e001je0fi46g6ecmr\",\"name\":\"Masala Fries\",\"unitPrice\":\"120.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"120.00\"},{\"menuItemId\":\"cmwnovj2u001ke0fib1l4pspn\",\"name\":\"Chicken Nuggets\",\"unitPrice\":\"180.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"180.00\"}],\"foodSubtotal\":\"300.00\",\"subtotal\":\"450.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"450.00\",\"advancePercent\":100,\"advanceRequired\":\"450.00\",\"payAtCafe\":\"0.00\"}','2026-11-26 13:57:52.456',NULL,NULL,NULL,NULL,NULL,NULL,'nCzkm419NJzloVRFeHLk8BOhQymoukwS',NULL,'+919876543210',NULL,1,'2026-11-26 13:47:52.657','2026-11-26 13:57:53.503',0,NULL);
+('cmwxlxp01005lckfipptnfvgo','cmwnovioy0006e0fioohfaj0h','BK-000006','cmwxf5lc50005ckfiptvazq0m','cmwnovipt000be0fif6lfhco5','cmwnovisw0011e0fiw525crzv',NULL,'EXPIRED','ONLINE','2026-11-26 14:00:00.000','2026-11-26 15:00:00.000',60,1,450.00,0.00,0.00,0,0.00,0.00,0.00,450.00,450.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovisw0011e0fiw525crzv\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"GTA 6\",\"consoleType\":\"PS5\",\"startAt\":\"2026-11-26T14:00:00.000Z\",\"endAt\":\"2026-11-26T15:00:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"150.00\",\"segments\":[{\"from\":\"2026-11-26T14:00:00.000Z\",\"to\":\"2026-11-26T15:00:00.000Z\",\"minutes\":60,\"hourlyRate\":\"150.00\",\"ruleId\":null,\"ruleName\":\"Base price\",\"amount\":\"150.00\"}]},\"sessionSubtotal\":\"150.00\",\"food\":[{\"menuItemId\":\"cmwnovj2e001je0fi46g6ecmr\",\"name\":\"Masala Fries\",\"unitPrice\":\"120.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"120.00\"},{\"menuItemId\":\"cmwnovj2u001ke0fib1l4pspn\",\"name\":\"Chicken Nuggets\",\"unitPrice\":\"180.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"180.00\"}],\"foodSubtotal\":\"300.00\",\"subtotal\":\"450.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"450.00\",\"advancePercent\":100,\"advanceRequired\":\"450.00\",\"payAtCafe\":\"0.00\"}','2026-11-26 13:57:52.456',NULL,NULL,NULL,NULL,NULL,NULL,'nCzkm419NJzloVRFeHLk8BOhQymoukwS',NULL,'+919876543210',NULL,1,'2026-11-26 13:47:52.657','2026-11-26 13:57:53.503',0,NULL),
+('cmx04mtoh0007z4fi8pljmkks','cmwnovioy0006e0fioohfaj0h','BK-000007','cmwxf5lc50005ckfiptvazq0m','cmwnovipt000be0fif6lfhco5','cmwnovisw0011e0fiw525crzv',NULL,'EXPIRED','ONLINE','2026-11-28 08:30:00.000','2026-11-28 09:30:00.000',60,1,480.00,0.00,0.00,0,0.00,0.00,0.00,480.00,480.00,0.00,0.00,'INR','{\"stationId\":\"cmwnovisw0011e0fiw525crzv\",\"branchId\":\"cmwnovipt000be0fif6lfhco5\",\"stationName\":\"GTA 6\",\"consoleType\":\"PS5\",\"startAt\":\"2026-11-28T08:30:00.000Z\",\"endAt\":\"2026-11-28T09:30:00.000Z\",\"durationMinutes\":60,\"players\":1,\"session\":{\"subtotal\":\"180.00\",\"segments\":[{\"from\":\"2026-11-28T08:30:00.000Z\",\"to\":\"2026-11-28T09:30:00.000Z\",\"minutes\":60,\"hourlyRate\":\"180.00\",\"ruleId\":\"cmwnovixb0019e0fi7f3l794w\",\"ruleName\":\"Weekend uplift — PS5\",\"amount\":\"180.00\"}]},\"sessionSubtotal\":\"180.00\",\"food\":[{\"menuItemId\":\"cmwnovj2e001je0fi46g6ecmr\",\"name\":\"Masala Fries\",\"unitPrice\":\"120.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"120.00\"},{\"menuItemId\":\"cmwnovj2u001ke0fib1l4pspn\",\"name\":\"Chicken Nuggets\",\"unitPrice\":\"180.00\",\"quantity\":1,\"taxRatePercent\":\"5.00\",\"lineTotal\":\"180.00\"}],\"foodSubtotal\":\"300.00\",\"subtotal\":\"480.00\",\"membershipDiscount\":\"0.00\",\"membershipName\":null,\"membership\":null,\"coupon\":{\"status\":\"NONE\"},\"couponDiscount\":\"0.00\",\"loyalty\":{\"available\":0,\"requested\":0,\"redeemed\":0,\"discount\":\"0.00\",\"pointValue\":\"1.00\"},\"total\":\"480.00\",\"advancePercent\":100,\"advanceRequired\":\"480.00\",\"payAtCafe\":\"0.00\"}','2026-11-28 08:16:50.438',NULL,NULL,NULL,NULL,NULL,NULL,'ClN9nEWSKnkRa2m-QPoR0ozkayGvo4pA',NULL,'+919876543210',NULL,1,'2026-11-28 08:06:50.561','2026-11-28 08:24:38.867',0,NULL);
 /*!40000 ALTER TABLE `bookings` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `branches`
 --
 
+LOCK TABLES `branches` WRITE;
 /*!40000 ALTER TABLE `branches` DISABLE KEYS */;
 INSERT INTO `branches` (`id`, `tenant_id`, `name`, `slug`, `address_line1`, `address_line2`, `city`, `state`, `postal_code`, `country`, `latitude`, `longitude`, `phone`, `whatsapp`, `email`, `google_maps_url`, `gstin`, `opening_hours`, `is_active`, `sort_order`, `created_at`, `updated_at`, `upi_vpa`) VALUES ('cmwnovipt000be0fif6lfhco5','cmwnovioy0006e0fioohfaj0h','Krishnan Kovil — Main Branch','main','HM9P+RJX, MDR194','Krishnan Kovil','Viluppanur','Tamil Nadu','626126','IN',NULL,NULL,'+917448628134','+917448628134',NULL,'https://maps.app.goo.gl/XSPccnfoiTVrnC8U8',NULL,'{\"mon\":[{\"open\":\"10:00\",\"close\":\"23:00\"}],\"tue\":[{\"open\":\"10:00\",\"close\":\"23:00\"}],\"wed\":[{\"open\":\"10:00\",\"close\":\"23:00\"}],\"thu\":[{\"open\":\"10:00\",\"close\":\"23:00\"}],\"fri\":[{\"open\":\"10:00\",\"close\":\"23:00\"}],\"sat\":[{\"open\":\"10:00\",\"close\":\"23:00\"}],\"sun\":[{\"open\":\"10:00\",\"close\":\"23:00\"}]}',1,0,'2026-11-19 15:12:28.289','2026-11-24 18:48:49.833',NULL);
 /*!40000 ALTER TABLE `branches` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `campaigns`
 --
 
+LOCK TABLES `campaigns` WRITE;
 /*!40000 ALTER TABLE `campaigns` DISABLE KEYS */;
 /*!40000 ALTER TABLE `campaigns` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `cash_transactions`
 --
 
+LOCK TABLES `cash_transactions` WRITE;
 /*!40000 ALTER TABLE `cash_transactions` DISABLE KEYS */;
 /*!40000 ALTER TABLE `cash_transactions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `coupon_redemptions`
 --
 
+LOCK TABLES `coupon_redemptions` WRITE;
 /*!40000 ALTER TABLE `coupon_redemptions` DISABLE KEYS */;
 /*!40000 ALTER TABLE `coupon_redemptions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `coupons`
 --
 
+LOCK TABLES `coupons` WRITE;
 /*!40000 ALTER TABLE `coupons` DISABLE KEYS */;
 /*!40000 ALTER TABLE `coupons` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `event_enquiries`
 --
 
+LOCK TABLES `event_enquiries` WRITE;
 /*!40000 ALTER TABLE `event_enquiries` DISABLE KEYS */;
 /*!40000 ALTER TABLE `event_enquiries` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `event_packages`
 --
 
+LOCK TABLES `event_packages` WRITE;
 /*!40000 ALTER TABLE `event_packages` DISABLE KEYS */;
 /*!40000 ALTER TABLE `event_packages` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `expenses`
 --
 
+LOCK TABLES `expenses` WRITE;
 /*!40000 ALTER TABLE `expenses` DISABLE KEYS */;
 /*!40000 ALTER TABLE `expenses` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `file_uploads`
 --
 
+LOCK TABLES `file_uploads` WRITE;
 /*!40000 ALTER TABLE `file_uploads` DISABLE KEYS */;
 INSERT INTO `file_uploads` (`id`, `tenant_id`, `storage_key`, `original_name`, `mime_type`, `size_bytes`, `width`, `height`, `variants`, `purpose`, `uploaded_by_id`, `created_at`) VALUES ('cmwp0l0hv000r0wfig1gnox0o','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/335b409dc7aa012ee957-756.webp','gaming-cafe-logo.png','image/webp',90824,756,519,'[{\"width\":480,\"height\":330,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/335b409dc7aa012ee957-480.webp\",\"bytes\":32658,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/335b409dc7aa012ee957-480.webp\"},{\"width\":756,\"height\":519,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/335b409dc7aa012ee957-756.webp\",\"bytes\":58166,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/335b409dc7aa012ee957-756.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-20 13:27:59.683'),
 ('cmwp0sl5y000z0wfixofh5emp','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp','PS5-01.jpg','image/webp',126954,736,552,'[{\"width\":480,\"height\":360,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-480.webp\",\"bytes\":41934,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-480.webp\"},{\"width\":736,\"height\":552,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp\",\"bytes\":85020,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp\"}]','station','cmwnovipn000ae0fi4eo93ve2','2026-11-20 13:33:53.062'),
@@ -384,20 +488,31 @@ INSERT INTO `file_uploads` (`id`, `tenant_id`, `storage_key`, `original_name`, `
 ('cmws5vq8u001igwfi2e5n12nk','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-1160.webp','gaming-cafe-logo-red-spaced.png','image/webp',216866,1160,610,'[{\"width\":480,\"height\":252,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-480.webp\",\"bytes\":31398,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-480.webp\"},{\"width\":960,\"height\":505,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-960.webp\",\"bytes\":83546,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-960.webp\"},{\"width\":1160,\"height\":610,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-1160.webp\",\"bytes\":101922,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46380151156f62d04e2b-1160.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-22 18:19:36.222'),
 ('cmws5ybyb001qgwfiqmey9gyr','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-1160.webp','gaming-cafe-logo-red-spaced-more.png','image/webp',241676,1160,600,'[{\"width\":480,\"height\":248,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-480.webp\",\"bytes\":35620,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-480.webp\"},{\"width\":960,\"height\":497,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-960.webp\",\"bytes\":93176,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-960.webp\"},{\"width\":1160,\"height\":600,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-1160.webp\",\"bytes\":112880,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/46eb7848c1cb785f6d4e-1160.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-22 18:21:37.667'),
 ('cmws6laim001ygwfiwwjfjphi','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-1160.webp','gaming-cafe-logo-pink.png','image/webp',255158,1160,602,'[{\"width\":480,\"height\":249,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-480.webp\",\"bytes\":38576,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-480.webp\"},{\"width\":960,\"height\":498,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-960.webp\",\"bytes\":98416,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-960.webp\"},{\"width\":1160,\"height\":602,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-1160.webp\",\"bytes\":118166,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/a608a43ec111928546ab-1160.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-22 18:39:28.894'),
-('cmwswq3e000048cfin80y6mvx','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp','gog-logo.png','image/webp',609764,1098,682,'[{\"width\":480,\"height\":298,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-480.webp\",\"bytes\":90078,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-480.webp\"},{\"width\":960,\"height\":596,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-960.webp\",\"bytes\":252828,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-960.webp\"},{\"width\":1098,\"height\":682,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"bytes\":266858,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-23 06:51:02.952');
+('cmwswq3e000048cfin80y6mvx','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp','gog-logo.png','image/webp',609764,1098,682,'[{\"width\":480,\"height\":298,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-480.webp\",\"bytes\":90078,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-480.webp\"},{\"width\":960,\"height\":596,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-960.webp\",\"bytes\":252828,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-960.webp\"},{\"width\":1098,\"height\":682,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"bytes\":266858,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-23 06:51:02.952'),
+('cmx3acgnb000318fia9w29jak','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-1200.webp','gog-logo.png','image/webp',172238,1200,1200,'[{\"width\":480,\"height\":480,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-480.webp\",\"bytes\":24566,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-480.webp\"},{\"width\":960,\"height\":960,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-960.webp\",\"bytes\":63236,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-960.webp\"},{\"width\":1200,\"height\":1200,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-1200.webp\",\"bytes\":84436,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/9883d96912cb82ec7408-1200.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:10:03.335'),
+('cmx3arfh3000k18fiauk1ad18','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp','GOG logo.png','image/webp',106160,500,500,'[{\"width\":480,\"height\":480,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-480.webp\",\"bytes\":57266,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-480.webp\"},{\"width\":500,\"height\":500,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp\",\"bytes\":48894,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp\"}]','branding','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:21:41.655'),
+('cmx3b7z67000u18fihp6ptc1o','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-520.webp','gta-cover.jpg','image/webp',54748,520,768,'[{\"width\":480,\"height\":709,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-480.webp\",\"bytes\":26196,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-480.webp\"},{\"width\":520,\"height\":768,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-520.webp\",\"bytes\":28552,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/8227f824702a655f8db5-520.webp\"}]','game','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:34:33.679'),
+('cmx3b7zex000x18fi8a4v11hq','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-520.webp','wwe-cover.jpg','image/webp',66350,520,768,'[{\"width\":480,\"height\":709,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-480.webp\",\"bytes\":31714,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-480.webp\"},{\"width\":520,\"height\":768,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-520.webp\",\"bytes\":34636,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/f865665b5354896d47d0-520.webp\"}]','game','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:34:33.993'),
+('cmx3b7zmw001018fiixxnypo2','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-520.webp','fc-cover.jpg','image/webp',26958,520,766,'[{\"width\":480,\"height\":707,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-480.webp\",\"bytes\":12772,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-480.webp\"},{\"width\":520,\"height\":766,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-520.webp\",\"bytes\":14186,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/d9e2d1ccdbb388469a83-520.webp\"}]','game','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:34:34.280'),
+('cmx3b7zuj001318fiqitjtuvd','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-520.webp','spidey-cover.jpg','image/webp',43872,520,766,'[{\"width\":480,\"height\":707,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-480.webp\",\"bytes\":20880,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-480.webp\"},{\"width\":520,\"height\":766,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-520.webp\",\"bytes\":22992,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/a3aabfacf3dff77f4a36-520.webp\"}]','game','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:34:34.555'),
+('cmx3b803v001618fig96fvgwm','cmwnovioy0006e0fioohfaj0h','tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-520.webp','gow-cover.jpg','image/webp',105810,520,766,'[{\"width\":480,\"height\":707,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-480.webp\",\"bytes\":50380,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-480.webp\"},{\"width\":520,\"height\":766,\"url\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-520.webp\",\"bytes\":55430,\"key\":\"tenants/cmwnovioy0006e0fioohfaj0h/game/2026/11/2602881efa326ee7b883-520.webp\"}]','game','cmwnovipn000ae0fi4eo93ve2','2026-11-30 13:34:34.891');
 /*!40000 ALTER TABLE `file_uploads` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `gallery`
 --
 
+LOCK TABLES `gallery` WRITE;
 /*!40000 ALTER TABLE `gallery` DISABLE KEYS */;
 /*!40000 ALTER TABLE `gallery` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `games`
 --
 
+LOCK TABLES `games` WRITE;
 /*!40000 ALTER TABLE `games` DISABLE KEYS */;
 INSERT INTO `games` (`id`, `tenant_id`, `title`, `slug`, `genre`, `supported_consoles`, `cover_image_url`, `description`, `min_players`, `max_players`, `age_rating`, `is_multiplayer`, `is_featured`, `is_active`, `sort_order`, `created_at`, `updated_at`) VALUES ('cmwnoviyx001ce0fikehra2q2','cmwnovioy0006e0fioohfaj0h','EA SPORTS FC 25','ea-sports-fc-25','SPORTS','[\"PS5\",\"PS4\",\"PC\"]',NULL,NULL,1,4,NULL,1,0,0,0,'2026-11-19 15:12:28.617','2026-11-24 05:26:07.596'),
 ('cmwnovize001de0fi9s3at0yf','cmwnovioy0006e0fioohfaj0h','Gran Turismo 7','gran-turismo-7','RACING','[\"PS5\",\"PS4\",\"RACING_SIM\"]',NULL,NULL,1,2,NULL,1,0,0,1,'2026-11-19 15:12:28.634','2026-11-24 05:26:07.647'),
@@ -405,63 +520,77 @@ INSERT INTO `games` (`id`, `tenant_id`, `title`, `slug`, `genre`, `supported_con
 ('cmwnovj0r001fe0finkdsscbf','cmwnovioy0006e0fioohfaj0h','Valorant','valorant','SHOOTING','[\"PC\"]',NULL,NULL,1,1,NULL,1,0,0,3,'2026-11-19 15:12:28.683','2026-11-24 05:26:07.710'),
 ('cmwnovj16001ge0finshxwi0m','cmwnovioy0006e0fioohfaj0h','Marvel\'s Spider-Man 2','marvel-s-spider-man-2','ACTION','[\"PS5\"]',NULL,NULL,1,1,NULL,0,0,0,4,'2026-11-19 15:12:28.698','2026-11-24 05:26:07.843'),
 ('cmwnovj1l001he0fiemh02ihl','cmwnovioy0006e0fioohfaj0h','Beat Saber','beat-saber','SIMULATION','[\"VR\"]',NULL,NULL,1,1,NULL,0,0,0,5,'2026-11-19 15:12:28.713','2026-11-24 05:26:07.898'),
-('cmwu94qqi000e9wfi6ytyqsmz','cmwnovioy0006e0fioohfaj0h','GTA 6','gta-6','ACTION','[\"PS5\",\"PS5_PRO\"]',NULL,'Open-world crime action across Vice City.',1,1,NULL,0,1,1,0,'2026-11-24 05:26:07.962','2026-11-24 05:26:07.962'),
-('cmwu94qsd000j9wfif4votp7x','cmwnovioy0006e0fioohfaj0h','WWE 2K26','wwe-2k26','FIGHTING','[\"PS5\",\"PS5_PRO\",\"PS4\"]',NULL,'Wrestling showdowns with your squad.',1,4,NULL,1,1,1,1,'2026-11-24 05:26:08.029','2026-11-24 05:26:08.029'),
-('cmwu94quk000p9wfi12vhltuv','cmwnovioy0006e0fioohfaj0h','FC 27','fc-27','SPORTS','[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"]',NULL,'Football matches, solo or head-to-head with friends.',1,4,NULL,1,1,1,2,'2026-11-24 05:26:08.108','2026-11-24 05:26:08.108'),
-('cmwu94qwk000x9wfi5wx0sygo','cmwnovioy0006e0fioohfaj0h','Marvel\'s Spider-Man','marvels-spider-man','ACTION','[\"PS5\",\"PS5_PRO\"]',NULL,'Swing through New York as Spider-Man.',1,1,NULL,0,1,1,3,'2026-11-24 05:26:08.180','2026-11-24 05:26:08.180'),
-('cmwu94qyc00129wfiip4r4o4c','cmwnovioy0006e0fioohfaj0h','God of War','god-of-war','ACTION','[\"PS5\",\"PS5_PRO\",\"PS4\"]',NULL,'Epic action adventure with Kratos.',1,1,NULL,0,1,1,4,'2026-11-24 05:26:08.244','2026-11-24 05:26:08.244');
+('cmwu94qqi000e9wfi6ytyqsmz','cmwnovioy0006e0fioohfaj0h','GTA 6','gta-6','ACTION','[\"PS5\",\"PS5_PRO\"]','/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp','Open-world crime action across Vice City.',1,1,NULL,0,1,1,0,'2026-11-24 05:26:07.962','2026-11-30 13:48:43.292'),
+('cmwu94qsd000j9wfif4votp7x','cmwnovioy0006e0fioohfaj0h','WWE 2K26','wwe-2k26','FIGHTING','[\"PS5\",\"PS5_PRO\",\"PS4\"]','/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/b1a36a2e73c72dab8b4b-675.webp','Wrestling showdowns with your squad.',1,4,NULL,1,1,1,1,'2026-11-24 05:26:08.029','2026-11-30 13:48:27.074'),
+('cmwu94quk000p9wfi12vhltuv','cmwnovioy0006e0fioohfaj0h','FC 27','fc-27','SPORTS','[\"PS5\",\"PS5_PRO\",\"PS4\",\"PC\"]','/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/35a99468b2678d176c81-736.webp','Football matches, solo or head-to-head with friends.',1,4,NULL,1,1,1,2,'2026-11-24 05:26:08.108','2026-11-30 13:48:27.117'),
+('cmwu94qwk000x9wfi5wx0sygo','cmwnovioy0006e0fioohfaj0h','Marvel\'s Spider-Man','marvels-spider-man','ACTION','[\"PS5\",\"PS5_PRO\"]','/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/913af1213233e8669d04-736.webp','Swing through New York as Spider-Man.',1,1,NULL,0,1,1,3,'2026-11-24 05:26:08.180','2026-11-30 13:48:27.166'),
+('cmwu94qyc00129wfiip4r4o4c','cmwnovioy0006e0fioohfaj0h','God of War','god-of-war','ACTION','[\"PS5\",\"PS5_PRO\",\"PS4\"]','/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/6dfb596df12e6385daf2-675.webp','Epic action adventure with Kratos.',1,1,NULL,0,1,1,4,'2026-11-24 05:26:08.244','2026-11-30 13:48:27.205');
 /*!40000 ALTER TABLE `games` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `holidays`
 --
 
+LOCK TABLES `holidays` WRITE;
 /*!40000 ALTER TABLE `holidays` DISABLE KEYS */;
 /*!40000 ALTER TABLE `holidays` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `idempotency_keys`
 --
 
+LOCK TABLES `idempotency_keys` WRITE;
 /*!40000 ALTER TABLE `idempotency_keys` DISABLE KEYS */;
 /*!40000 ALTER TABLE `idempotency_keys` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `inventory_logs`
 --
 
+LOCK TABLES `inventory_logs` WRITE;
 /*!40000 ALTER TABLE `inventory_logs` DISABLE KEYS */;
 /*!40000 ALTER TABLE `inventory_logs` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `loyalty_transactions`
 --
 
+LOCK TABLES `loyalty_transactions` WRITE;
 /*!40000 ALTER TABLE `loyalty_transactions` DISABLE KEYS */;
 /*!40000 ALTER TABLE `loyalty_transactions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `membership_plans`
 --
 
+LOCK TABLES `membership_plans` WRITE;
 /*!40000 ALTER TABLE `membership_plans` DISABLE KEYS */;
 /*!40000 ALTER TABLE `membership_plans` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `menu_categories`
 --
 
+LOCK TABLES `menu_categories` WRITE;
 /*!40000 ALTER TABLE `menu_categories` DISABLE KEYS */;
 INSERT INTO `menu_categories` (`id`, `tenant_id`, `name`, `slug`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES ('cmwnovj20001ie0fi06jrrgts','cmwnovioy0006e0fioohfaj0h','Snacks','snacks',0,1,'2026-11-19 15:12:28.728','2026-11-19 15:12:28.728'),
 ('cmwnovj3d001le0fifjw6ymqq','cmwnovioy0006e0fioohfaj0h','Beverages','beverages',1,1,'2026-11-19 15:12:28.777','2026-11-19 15:12:28.777'),
 ('cmwnovj4v001oe0fi08sz02y7','cmwnovioy0006e0fioohfaj0h','Soft Drinks','soft-drinks',2,1,'2026-11-19 15:12:28.831','2026-11-19 15:12:28.831'),
 ('cmwnovj5m001qe0figtwu2rio','cmwnovioy0006e0fioohfaj0h','Combos','combos',3,1,'2026-11-19 15:12:28.858','2026-11-19 15:12:28.858');
 /*!40000 ALTER TABLE `menu_categories` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `menu_items`
 --
 
+LOCK TABLES `menu_items` WRITE;
 /*!40000 ALTER TABLE `menu_items` DISABLE KEYS */;
 INSERT INTO `menu_items` (`id`, `tenant_id`, `category_id`, `name`, `description`, `image_url`, `price`, `cost_price`, `tax_rate_percent`, `is_veg`, `is_available`, `track_inventory`, `stock_quantity`, `low_stock_threshold`, `sort_order`, `is_active`, `created_at`, `updated_at`) VALUES ('cmwnovj2e001je0fi46g6ecmr','cmwnovioy0006e0fioohfaj0h','cmwnovj20001ie0fi06jrrgts','Masala Fries',NULL,'/images/menu/masala-fries.jpg',120.00,NULL,5.00,1,1,0,0,0,0,1,'2026-11-19 15:12:28.742','2026-11-19 15:12:28.742'),
 ('cmwnovj2u001ke0fib1l4pspn','cmwnovioy0006e0fioohfaj0h','cmwnovj20001ie0fi06jrrgts','Chicken Nuggets',NULL,'/images/menu/chicken-nuggets.jpg',180.00,NULL,5.00,0,1,0,0,0,1,1,'2026-11-19 15:12:28.758','2026-11-19 15:12:28.758'),
@@ -470,11 +599,13 @@ INSERT INTO `menu_items` (`id`, `tenant_id`, `category_id`, `name`, `description
 ('cmwnovj59001pe0fiim9ljde5','cmwnovioy0006e0fioohfaj0h','cmwnovj4v001oe0fi08sz02y7','Lime Soda',NULL,'/images/menu/lime-soda.jpg',70.00,NULL,5.00,1,1,0,0,0,0,1,'2026-11-19 15:12:28.845','2026-11-19 15:12:28.845'),
 ('cmwnovj62001re0fi81qzuxx2','cmwnovioy0006e0fioohfaj0h','cmwnovj5m001qe0figtwu2rio','Gamer Combo (Fries + Cold Coffee)',NULL,'/images/menu/gamer-combo.jpg',199.00,NULL,5.00,1,1,0,0,0,0,1,'2026-11-19 15:12:28.874','2026-11-19 15:12:28.874');
 /*!40000 ALTER TABLE `menu_items` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `notification_logs`
 --
 
+LOCK TABLES `notification_logs` WRITE;
 /*!40000 ALTER TABLE `notification_logs` DISABLE KEYS */;
 INSERT INTO `notification_logs` (`id`, `tenant_id`, `notification_id`, `channel`, `recipient`, `template_key`, `provider_message_id`, `status`, `attempt`, `error`, `payload`, `created_at`, `updated_at`) VALUES ('cmwnpel830000v8fid68iwmke','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp03f777c34e151f434d0ed260\"}','2026-11-19 15:27:18.003','2026-11-19 15:27:18.003'),
 ('cmwnpzojx0001v8fipxeotrzk','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpdd027e2fa496954641f232ee\"}','2026-11-19 15:43:42.093','2026-11-19 15:43:42.093'),
@@ -548,13 +679,37 @@ INSERT INTO `notification_logs` (`id`, `tenant_id`, `notification_id`, `channel`
 ('cmwxhf4r4003jckfigt28jxio','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919876500009','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpf96de710dc6ca2e7d1462336\"}','2026-11-26 11:41:28.144','2026-11-26 11:41:28.144'),
 ('cmwxhgphs003yckfig831joys','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919876500009','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp4c63534d61972e063a09961c\"}','2026-11-26 11:42:41.680','2026-11-26 11:42:41.680'),
 ('cmwxhhcgl004dckfia5s9o7gw','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919876500010','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpc3fe91f16a0409d23b971f9f\"}','2026-11-26 11:43:11.445','2026-11-26 11:43:11.445'),
-('cmwxlwbzv005fckfi2mn8qa7h','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919876543210','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp51b6c38605866926e64837c6\"}','2026-11-26 13:46:49.147','2026-11-26 13:46:49.147');
+('cmwxlwbzv005fckfi2mn8qa7h','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919876543210','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp51b6c38605866926e64837c6\"}','2026-11-26 13:46:49.147','2026-11-26 13:46:49.147'),
+('cmwzfciqc0000nofit90qe82u','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpf8491e906525651f1cd783e6\"}','2026-11-27 20:18:59.413','2026-11-27 20:18:59.413'),
+('cmwzfmh450005nofi0pafrttb','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp232fc0b2d66f9a79fbeb06ac\"}','2026-11-27 20:26:43.877','2026-11-27 20:26:43.877'),
+('cmwzfnsqd0006nofipf4xuj2r','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp36247e2e2cdac3ee783736f3\"}','2026-11-27 20:27:45.589','2026-11-27 20:27:45.589'),
+('cmwzfpd6x0007nofin2mgj4g4','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp15a5393889ab77dce6d459a6\"}','2026-11-27 20:28:58.761','2026-11-27 20:28:58.761'),
+('cmwzg6uj2000inofip5otecjw','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp5edf5cfb469078f5d476ac21\"}','2026-11-27 20:42:34.382','2026-11-27 20:42:34.382'),
+('cmwzgizaw000nnofiqxdd5gak','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpc5af028fd02ca4fa829dbfaa\"}','2026-11-27 20:52:00.440','2026-11-27 20:52:00.440'),
+('cmwzgjdx1000unofikvfglaqh','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000002','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp7c806a0e3be24e5dd4badbec\"}','2026-11-27 20:52:19.382','2026-11-27 20:52:19.382'),
+('cmwzgll44000ynofiuovz0yjm','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000002','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp7465a6c97d4dba3bce89e16b\"}','2026-11-27 20:54:02.020','2026-11-27 20:54:02.020'),
+('cmwzgnway0013nofi622ls39a','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpadd95be7ebd075a32d0ec32e\"}','2026-11-27 20:55:49.834','2026-11-27 20:55:49.834'),
+('cmwzgqmzt0017nofizeu3mmy7','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000002','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpe3fe80427b147d4919e19eae\"}','2026-11-27 20:57:57.737','2026-11-27 20:57:57.737'),
+('cmwzgr4zp001bnofi5o60jfg6','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp882ef0c9f617f16cbc7ac4a2\"}','2026-11-27 20:58:21.061','2026-11-27 20:58:21.061'),
+('cmwzh3irq001onofi2kl6k709','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpfbe48e5e752a5becfc01a55d\"}','2026-11-27 21:07:58.790','2026-11-27 21:07:58.790'),
+('cmwzhneaj001znofijwbte924','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp7fc24ba8997404db44d8eb9b\"}','2026-11-27 21:23:26.107','2026-11-27 21:23:26.107'),
+('cmwzhseba002cnofid8b1oqf8','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp71e4d1cc257130b2c67cfc04\"}','2026-11-27 21:27:19.414','2026-11-27 21:27:19.414'),
+('cmwzhz58r002inofir08f1h0h','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp3d7d1109ace0a552a29b1df0\"}','2026-11-27 21:32:34.251','2026-11-27 21:32:34.251'),
+('cmwzi34r4002onofi2h6xh4nh','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp747d3d053c40f3a842c10d3f\"}','2026-11-27 21:35:40.240','2026-11-27 21:35:40.240'),
+('cmwzi8h96002snofi1aow88tj','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpdfef0884a34575ba4f2d6d55\"}','2026-11-27 21:39:49.722','2026-11-27 21:39:49.722'),
+('cmwziceki002xnofi687evwav','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otpd19a2d9cade3b4ba84d584df\"}','2026-11-27 21:42:52.866','2026-11-27 21:42:52.866'),
+('cmwzidk1x0031nofi3ncknfnp','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp8ce289ca83fae984f50130b5\"}','2026-11-27 21:43:46.629','2026-11-27 21:43:46.629'),
+('cmwzif8910035nofiluzjogwm','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp05b1e9f171cef8ce712876a5\"}','2026-11-27 21:45:04.645','2026-11-27 21:45:04.645'),
+('cmwzii3ac003anofioyian39x','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000001','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp8fe95c647880b4807f353e15\"}','2026-11-27 21:47:18.180','2026-11-27 21:47:18.180'),
+('cmx03yo3w0001z4fi5lwpzkqv','cmwnovioy0006e0fioohfaj0h',NULL,'WHATSAPP','+919000000002','otp',NULL,'SENT',1,NULL,'{\"otpRequestId\":\"otp4f336815106a2471e48ae0ae\"}','2026-11-28 07:48:03.596','2026-11-28 07:48:03.596');
 /*!40000 ALTER TABLE `notification_logs` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `notification_templates`
 --
 
+LOCK TABLES `notification_templates` WRITE;
 /*!40000 ALTER TABLE `notification_templates` DISABLE KEYS */;
 INSERT INTO `notification_templates` (`id`, `tenant_id`, `key`, `channel`, `locale`, `category`, `provider_template_name`, `body`, `variables`, `is_active`, `created_at`, `updated_at`) VALUES ('cmwnovir3000ke0fix5213m8b','cmwnovioy0006e0fioohfaj0h','otp','WHATSAPP','en','AUTHENTICATION','otp','{{1}} is your verification code. For your security, do not share this code.','[\"otp\"]',1,'2026-11-19 15:12:28.335','2026-11-19 15:12:28.335'),
 ('cmwnovir3000le0fiyhujaqg4','cmwnovioy0006e0fioohfaj0h','booking_confirmed','WHATSAPP','en','UTILITY','booking_confirmed','Booking {{1}} confirmed for {{2}} at {{3}}.','[\"bookingNumber\",\"station\",\"startTime\"]',1,'2026-11-19 15:12:28.335','2026-11-19 15:12:28.335'),
@@ -574,199 +729,251 @@ INSERT INTO `notification_templates` (`id`, `tenant_id`, `key`, `channel`, `loca
 ('cmwnovir4000ze0fiqwimk7um','cmwnovioy0006e0fioohfaj0h','order_ready','WHATSAPP','en','UTILITY','order_ready','Your order {{1}} is ready{{2}}.','[\"orderNumber\",\"where\"]',1,'2026-11-19 15:12:28.335','2026-11-19 15:12:28.335'),
 ('cmwnovir40010e0fi76m8kapw','cmwnovioy0006e0fioohfaj0h','birthday_offer','WHATSAPP','en','MARKETING','birthday_offer','Happy birthday, {{1}}! Enjoy {{2}}% off your next session with code {{3}} (valid till {{4}}).','[\"name\",\"percent\",\"code\",\"validTill\"]',1,'2026-11-19 15:12:28.335','2026-11-19 15:12:28.335');
 /*!40000 ALTER TABLE `notification_templates` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `notifications`
 --
 
+LOCK TABLES `notifications` WRITE;
 /*!40000 ALTER TABLE `notifications` DISABLE KEYS */;
 /*!40000 ALTER TABLE `notifications` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `number_sequences`
 --
 
+LOCK TABLES `number_sequences` WRITE;
 /*!40000 ALTER TABLE `number_sequences` DISABLE KEYS */;
-INSERT INTO `number_sequences` (`id`, `tenant_id`, `key`, `prefix`, `current`, `updated_at`) VALUES ('cmwnoviqu000he0figmssoim4','cmwnovioy0006e0fioohfaj0h','booking','BK',6,'2026-11-26 13:47:52.618'),
-('cmwnoviqu000ie0fia7kxiiu4','cmwnovioy0006e0fioohfaj0h','order','OD',3,'2026-11-26 13:47:52.732'),
+INSERT INTO `number_sequences` (`id`, `tenant_id`, `key`, `prefix`, `current`, `updated_at`) VALUES ('cmwnoviqu000he0figmssoim4','cmwnovioy0006e0fioohfaj0h','booking','BK',7,'2026-11-28 08:06:50.527'),
+('cmwnoviqu000ie0fia7kxiiu4','cmwnovioy0006e0fioohfaj0h','order','OD',4,'2026-11-28 08:06:50.610'),
 ('cmwnoviqu000je0fioy3o8h5x','cmwnovioy0006e0fioohfaj0h','invoice','INV',0,'2026-11-19 15:12:28.326');
 /*!40000 ALTER TABLE `number_sequences` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `order_items`
 --
 
+LOCK TABLES `order_items` WRITE;
 /*!40000 ALTER TABLE `order_items` DISABLE KEYS */;
 INSERT INTO `order_items` (`id`, `tenant_id`, `order_id`, `menu_item_id`, `name_snapshot`, `unit_price`, `quantity`, `tax_rate_percent`, `line_total`, `created_at`) VALUES ('cmwxhc0oj003gckfiwqeuqa49','cmwnovioy0006e0fioohfaj0h','cmwxhc0nq003fckfiwkre0lar','cmwnovj62001re0fi81qzuxx2','Gamer Combo (Fries + Cold Coffee)',199.00,1,5.00,199.00,'2026-11-26 11:39:02.899'),
 ('cmwxhc0p5003hckficshpee57','cmwnovioy0006e0fioohfaj0h','cmwxhc0nq003fckfiwkre0lar','cmwnovj2e001je0fi46g6ecmr','Masala Fries',120.00,1,5.00,120.00,'2026-11-26 11:39:02.921'),
 ('cmwxhq1ci0053ckfimg54yvza','cmwnovioy0006e0fioohfaj0h','cmwxhq1bt0052ckfim3c6cj3p','cmwnovj2u001ke0fib1l4pspn','Chicken Nuggets',180.00,1,5.00,180.00,'2026-11-26 11:49:56.946'),
 ('cmwxlxp35005sckfijbgtkap3','cmwnovioy0006e0fioohfaj0h','cmwxlxp2n005rckfibl65ji3y','cmwnovj2e001je0fi46g6ecmr','Masala Fries',120.00,1,5.00,120.00,'2026-11-26 13:47:52.769'),
-('cmwxlxp3v005tckfikw1pwle0','cmwnovioy0006e0fioohfaj0h','cmwxlxp2n005rckfibl65ji3y','cmwnovj2u001ke0fib1l4pspn','Chicken Nuggets',180.00,1,5.00,180.00,'2026-11-26 13:47:52.795');
+('cmwxlxp3v005tckfikw1pwle0','cmwnovioy0006e0fioohfaj0h','cmwxlxp2n005rckfibl65ji3y','cmwnovj2u001ke0fib1l4pspn','Chicken Nuggets',180.00,1,5.00,180.00,'2026-11-26 13:47:52.795'),
+('cmx04mtqj000ez4fig1kwequf','cmwnovioy0006e0fioohfaj0h','cmx04mtq7000dz4fiwr5euwei','cmwnovj2e001je0fi46g6ecmr','Masala Fries',120.00,1,5.00,120.00,'2026-11-28 08:06:50.635'),
+('cmx04mtr0000fz4fi3q9qf89r','cmwnovioy0006e0fioohfaj0h','cmx04mtq7000dz4fiwr5euwei','cmwnovj2u001ke0fib1l4pspn','Chicken Nuggets',180.00,1,5.00,180.00,'2026-11-28 08:06:50.653');
 /*!40000 ALTER TABLE `order_items` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `orders`
 --
 
+LOCK TABLES `orders` WRITE;
 /*!40000 ALTER TABLE `orders` DISABLE KEYS */;
 INSERT INTO `orders` (`id`, `tenant_id`, `order_number`, `user_id`, `branch_id`, `booking_id`, `session_id`, `status`, `source`, `subtotal`, `tax_total`, `discount`, `total`, `amount_paid`, `notes`, `created_by_id`, `created_at`, `updated_at`, `cancel_reason`, `cancelled_at`, `confirmed_at`, `preparing_at`, `ready_at`, `served_at`, `version`) VALUES ('cmwxhc0nq003fckfiwkre0lar','cmwnovioy0006e0fioohfaj0h','OD-000001','cmwxfkru6000hckfiway3ccoh','cmwnovipt000be0fif6lfhco5','cmwxhc0kr0039ckfi2udobhwf',NULL,'CANCELLED','ONLINE',319.00,0.00,0.00,319.00,0.00,'Pre-order with booking BK-000001',NULL,'2026-11-26 11:39:02.871','2026-11-26 11:49:03.791',NULL,NULL,NULL,NULL,NULL,NULL,0),
 ('cmwxhq1bt0052ckfim3c6cj3p','cmwnovioy0006e0fioohfaj0h','OD-000002','cmwxfkru6000hckfiway3ccoh','cmwnovipt000be0fif6lfhco5','cmwxhq19d004wckfi5b1p0wyt',NULL,'CANCELLED','ONLINE',180.00,0.00,0.00,180.00,0.00,'Pre-order with booking BK-000005',NULL,'2026-11-26 11:49:56.921','2026-11-26 11:59:57.806',NULL,NULL,NULL,NULL,NULL,NULL,0),
-('cmwxlxp2n005rckfibl65ji3y','cmwnovioy0006e0fioohfaj0h','OD-000003','cmwxf5lc50005ckfiptvazq0m','cmwnovipt000be0fif6lfhco5','cmwxlxp01005lckfipptnfvgo',NULL,'CANCELLED','ONLINE',300.00,0.00,0.00,300.00,0.00,'Pre-order with booking BK-000006',NULL,'2026-11-26 13:47:52.751','2026-11-26 13:57:53.544',NULL,NULL,NULL,NULL,NULL,NULL,0);
+('cmwxlxp2n005rckfibl65ji3y','cmwnovioy0006e0fioohfaj0h','OD-000003','cmwxf5lc50005ckfiptvazq0m','cmwnovipt000be0fif6lfhco5','cmwxlxp01005lckfipptnfvgo',NULL,'CANCELLED','ONLINE',300.00,0.00,0.00,300.00,0.00,'Pre-order with booking BK-000006',NULL,'2026-11-26 13:47:52.751','2026-11-26 13:57:53.544',NULL,NULL,NULL,NULL,NULL,NULL,0),
+('cmx04mtq7000dz4fiwr5euwei','cmwnovioy0006e0fioohfaj0h','OD-000004','cmwxf5lc50005ckfiptvazq0m','cmwnovipt000be0fif6lfhco5','cmx04mtoh0007z4fi8pljmkks',NULL,'CANCELLED','ONLINE',300.00,0.00,0.00,300.00,0.00,'Pre-order with booking BK-000007',NULL,'2026-11-28 08:06:50.623','2026-11-28 08:24:39.836',NULL,NULL,NULL,NULL,NULL,NULL,0);
 /*!40000 ALTER TABLE `orders` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `payment_attempts`
 --
 
+LOCK TABLES `payment_attempts` WRITE;
 /*!40000 ALTER TABLE `payment_attempts` DISABLE KEYS */;
 /*!40000 ALTER TABLE `payment_attempts` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `payments`
 --
 
+LOCK TABLES `payments` WRITE;
 /*!40000 ALTER TABLE `payments` DISABLE KEYS */;
 /*!40000 ALTER TABLE `payments` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `plans`
 --
 
+LOCK TABLES `plans` WRITE;
 /*!40000 ALTER TABLE `plans` DISABLE KEYS */;
 INSERT INTO `plans` (`id`, `code`, `name`, `description`, `monthly_price`, `annual_price`, `trial_days`, `max_branches`, `max_stations`, `max_staff`, `max_customers`, `storage_limit_mb`, `features`, `razorpay_plan_id_monthly`, `razorpay_plan_id_annual`, `is_active`, `sort_order`, `created_at`, `updated_at`) VALUES ('cmwnovijl0000e0fi2gprzq33','BASIC','Basic',NULL,1999.00,19990.00,14,1,10,5,2000,1024,'{\"onlineBooking\":true,\"pos\":true,\"whatsappNotifications\":true,\"foodOrdering\":true,\"tournaments\":false,\"memberships\":false,\"customDomain\":false,\"advancedReports\":false}',NULL,NULL,1,1,'2026-11-19 15:12:28.065','2026-11-20 11:57:48.259'),
 ('cmwnovil40001e0fi92nrpzfg','PRO','Pro',NULL,4999.00,49990.00,14,3,40,25,20000,10240,'{\"onlineBooking\":true,\"pos\":true,\"whatsappNotifications\":true,\"foodOrdering\":true,\"tournaments\":true,\"memberships\":true,\"customDomain\":true,\"advancedReports\":true}',NULL,NULL,1,2,'2026-11-19 15:12:28.120','2026-11-20 11:57:48.329'),
 ('cmwnovill0002e0fiugvw749i','ENTERPRISE','Enterprise',NULL,14999.00,149990.00,30,50,1000,500,1000000,102400,'{\"onlineBooking\":true,\"pos\":true,\"whatsappNotifications\":true,\"foodOrdering\":true,\"tournaments\":true,\"memberships\":true,\"customDomain\":true,\"advancedReports\":true,\"marketingCampaigns\":true,\"prioritySupport\":true}',NULL,NULL,1,3,'2026-11-19 15:12:28.137','2026-11-20 11:57:48.347');
 /*!40000 ALTER TABLE `plans` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `platform_admins`
 --
 
+LOCK TABLES `platform_admins` WRITE;
 /*!40000 ALTER TABLE `platform_admins` DISABLE KEYS */;
 INSERT INTO `platform_admins` (`id`, `email`, `name`, `role_id`, `totp_secret_enc`, `totp_enabled_at`, `is_active`, `last_login_at`, `created_at`, `updated_at`, `totp_last_step`, `totp_pending_secret_enc`) VALUES ('cmwnovine0005e0fibzlixo2t','platform-admin@example.com','Platform Owner','cmwnovim50003e0fib07ie4z8',NULL,NULL,1,NULL,'2026-11-19 15:12:28.202','2026-11-19 16:24:24.319',NULL,'v1.r-DP8F-6yYiZBeIc.uKSofSRf3lOaKw94vO4_TQ.Fj-cigUJ1UMPs2VRPDOqPbKdJN9TL4YARjcu4HiGSL4');
 /*!40000 ALTER TABLE `platform_admins` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `platform_audit_logs`
 --
 
+LOCK TABLES `platform_audit_logs` WRITE;
 /*!40000 ALTER TABLE `platform_audit_logs` DISABLE KEYS */;
 /*!40000 ALTER TABLE `platform_audit_logs` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `platform_refresh_tokens`
 --
 
+LOCK TABLES `platform_refresh_tokens` WRITE;
 /*!40000 ALTER TABLE `platform_refresh_tokens` DISABLE KEYS */;
 /*!40000 ALTER TABLE `platform_refresh_tokens` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `platform_roles`
 --
 
+LOCK TABLES `platform_roles` WRITE;
 /*!40000 ALTER TABLE `platform_roles` DISABLE KEYS */;
 INSERT INTO `platform_roles` (`id`, `code`, `name`, `permissions`, `created_at`, `updated_at`) VALUES ('cmwnovim50003e0fib07ie4z8','SUPER_ADMIN','Super Admin','[\"*\"]','2026-11-19 15:12:28.157','2026-11-19 15:12:28.157'),
 ('cmwnoviml0004e0fivulzqwud','SUPPORT','Support','[\"tenants:read\",\"tenants:impersonate\",\"audit:read\"]','2026-11-19 15:12:28.173','2026-11-19 15:12:28.173');
 /*!40000 ALTER TABLE `platform_roles` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `platform_sessions`
 --
 
+LOCK TABLES `platform_sessions` WRITE;
 /*!40000 ALTER TABLE `platform_sessions` DISABLE KEYS */;
 /*!40000 ALTER TABLE `platform_sessions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `platform_settings`
 --
 
+LOCK TABLES `platform_settings` WRITE;
 /*!40000 ALTER TABLE `platform_settings` DISABLE KEYS */;
 INSERT INTO `platform_settings` (`key`, `value`, `updated_at`) VALUES ('platform.branding','{\"productName\":\"Gaming Cafe SaaS\",\"supportEmail\":\"platform-admin@example.com\"}','2026-11-19 15:12:28.222');
 /*!40000 ALTER TABLE `platform_settings` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `pricing_rules`
 --
 
+LOCK TABLES `pricing_rules` WRITE;
 /*!40000 ALTER TABLE `pricing_rules` DISABLE KEYS */;
 INSERT INTO `pricing_rules` (`id`, `tenant_id`, `branch_id`, `station_id`, `console_type`, `name`, `day_type`, `start_minute`, `end_minute`, `min_players`, `max_players`, `price_per_hour`, `extra_player_per_hour`, `priority`, `valid_from`, `valid_to`, `is_active`, `created_at`, `updated_at`) VALUES ('cmwnovixb0019e0fi7f3l794w','cmwnovioy0006e0fioohfaj0h',NULL,NULL,'PS5','Weekend uplift — PS5','WEEKEND',0,1440,NULL,NULL,180.00,NULL,10,NULL,NULL,1,'2026-11-19 15:12:28.559','2026-11-19 15:12:28.559'),
 ('cmwnovixq001ae0fi2pv192fm','cmwnovioy0006e0fioohfaj0h',NULL,NULL,'PS5','Weekday off-peak — PS5 (10:00–16:00)','WEEKDAY',600,960,NULL,NULL,120.00,NULL,20,NULL,NULL,1,'2026-11-19 15:12:28.574','2026-11-19 15:12:28.574'),
 ('cmwnoviy8001be0fim6k2byz6','cmwnovioy0006e0fioohfaj0h',NULL,NULL,'PS5','Holiday — PS5','HOLIDAY',0,1440,NULL,NULL,200.00,NULL,30,NULL,NULL,1,'2026-11-19 15:12:28.592','2026-11-19 15:12:28.592');
 /*!40000 ALTER TABLE `pricing_rules` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `refunds`
 --
 
+LOCK TABLES `refunds` WRITE;
 /*!40000 ALTER TABLE `refunds` DISABLE KEYS */;
 /*!40000 ALTER TABLE `refunds` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `reviews`
 --
 
+LOCK TABLES `reviews` WRITE;
 /*!40000 ALTER TABLE `reviews` DISABLE KEYS */;
 /*!40000 ALTER TABLE `reviews` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `session_events`
 --
 
+LOCK TABLES `session_events` WRITE;
 /*!40000 ALTER TABLE `session_events` DISABLE KEYS */;
 /*!40000 ALTER TABLE `session_events` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `sessions`
 --
 
+LOCK TABLES `sessions` WRITE;
 /*!40000 ALTER TABLE `sessions` DISABLE KEYS */;
 /*!40000 ALTER TABLE `sessions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `site_content`
 --
 
+LOCK TABLES `site_content` WRITE;
 /*!40000 ALTER TABLE `site_content` DISABLE KEYS */;
-INSERT INTO `site_content` (`id`, `tenant_id`, `key`, `locale`, `draft`, `published`, `version`, `published_at`, `updated_by_id`, `created_at`, `updated_at`) VALUES ('cmwnovipz000ce0fifkylmikj','cmwnovioy0006e0fioohfaj0h','branding','en','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}',15,'2026-11-23 06:51:03.032','cmwnovipn000ae0fi4eo93ve2','2026-11-19 15:12:28.295','2026-11-23 06:51:03.035'),
+INSERT INTO `site_content` (`id`, `tenant_id`, `key`, `locale`, `draft`, `published`, `version`, `published_at`, `updated_by_id`, `created_at`, `updated_at`) VALUES ('cmwnovipz000ce0fifkylmikj','cmwnovioy0006e0fioohfaj0h','branding','en','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}','{\"primaryColor\":\"#DC2626\",\"secondaryColor\":\"#FF006E\",\"accentColor\":\"#00D4FF\",\"logoUrl\":\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp\",\"faviconUrl\":null,\"headingFont\":\"Space Grotesk\",\"bodyFont\":\"Inter\"}',18,'2026-11-30 13:21:41.749','cmwnovipn000ae0fi4eo93ve2','2026-11-19 15:12:28.295','2026-11-30 13:21:41.751'),
 ('cmwnoviq6000de0fi8uqjvz9z','cmwnovioy0006e0fioohfaj0h','hero','en','{\"eyebrow\":\"Gaming lounge in Krishnan Kovil\",\"headline\":\"LEVEL UP YOUR GAMING EXPERIENCE.\",\"subheadline\":\"Experience next-generation gaming, premium setups and unforgettable multiplayer sessions.\",\"primaryCta\":{\"label\":\"Book Your Gaming Session\",\"href\":\"/book\"},\"secondaryCta\":{\"label\":\"Explore Gaming Stations\",\"href\":\"/stations\"},\"media\":{\"type\":\"video\",\"url\":\"/videos/hero-purple-pad-v10.mp4\",\"posterUrl\":\"/videos/hero-purple-pad-v10-poster.jpg\",\"alt\":\"\"}}','{\"eyebrow\":\"Gaming lounge in Krishnan Kovil\",\"headline\":\"LEVEL UP YOUR GAMING EXPERIENCE.\",\"subheadline\":\"Experience next-generation gaming, premium setups and unforgettable multiplayer sessions.\",\"primaryCta\":{\"label\":\"Book Your Gaming Session\",\"href\":\"/book\"},\"secondaryCta\":{\"label\":\"Explore Gaming Stations\",\"href\":\"/stations\"},\"media\":{\"type\":\"video\",\"url\":\"/videos/hero-purple-pad-v10.mp4\",\"posterUrl\":\"/videos/hero-purple-pad-v10-poster.jpg\",\"alt\":\"\"}}',22,'2026-11-24 20:15:21.105','cmwnovipn000ae0fi4eo93ve2','2026-11-19 15:12:28.302','2026-11-24 20:15:21.108'),
 ('cmwnoviq9000ee0finqc29jqz','cmwnovioy0006e0fioohfaj0h','hero','ta','{\"eyebrow\":\"Krishnan Kovil கேமிங் லவுஞ்ச்\",\"headline\":\"உங்கள் கேமிங் அனுபவத்தை உயர்த்துங்கள்.\",\"subheadline\":\"அடுத்த தலைமுறை கேமிங், பிரீமியம் அமைப்புகள் மற்றும் மறக்க முடியாத மல்டிபிளேயர் அமர்வுகள்.\",\"primaryCta\":{\"label\":\"உங்கள் அமர்வை முன்பதிவு செய்யுங்கள்\",\"href\":\"/book\"},\"secondaryCta\":{\"label\":\"நிலையங்களை ஆராயுங்கள்\",\"href\":\"/stations\"},\"media\":{\"type\":\"video\",\"url\":\"/videos/hero-purple-pad-v10.mp4\",\"posterUrl\":\"/videos/hero-purple-pad-v10-poster.jpg\",\"alt\":\"\"}}','{\"eyebrow\":\"Krishnan Kovil கேமிங் லவுஞ்ச்\",\"headline\":\"உங்கள் கேமிங் அனுபவத்தை உயர்த்துங்கள்.\",\"subheadline\":\"அடுத்த தலைமுறை கேமிங், பிரீமியம் அமைப்புகள் மற்றும் மறக்க முடியாத மல்டிபிளேயர் அமர்வுகள்.\",\"primaryCta\":{\"label\":\"உங்கள் அமர்வை முன்பதிவு செய்யுங்கள்\",\"href\":\"/book\"},\"secondaryCta\":{\"label\":\"நிலையங்களை ஆராயுங்கள்\",\"href\":\"/stations\"},\"media\":{\"type\":\"video\",\"url\":\"/videos/hero-purple-pad-v10.mp4\",\"posterUrl\":\"/videos/hero-purple-pad-v10-poster.jpg\",\"alt\":\"\"}}',22,'2026-11-24 20:15:21.238','cmwnovipn000ae0fi4eo93ve2','2026-11-19 15:12:28.305','2026-11-24 20:15:21.241'),
 ('cmwnoviqk000fe0fiw11afgef','cmwnovioy0006e0fioohfaj0h','seo','en','{\"title\":\"Gaming Cafe\",\"description\":\"Book PS5, PC, VR and racing simulator sessions at Gaming Cafe.\",\"ogImageUrl\":null}','{\"title\":\"Gaming Cafe\",\"description\":\"Book PS5, PC, VR and racing simulator sessions at Gaming Cafe.\",\"ogImageUrl\":null}',2,'2026-11-20 13:21:15.700','cmwnovipn000ae0fi4eo93ve2','2026-11-19 15:12:28.316','2026-11-20 13:21:15.704'),
 ('cmwnoviqo000ge0fifwa7mz04','cmwnovioy0006e0fioohfaj0h','stats','en','{\"items\":[]}','{\"items\":[]}',1,'2026-11-19 15:12:28.251',NULL,'2026-11-19 15:12:28.320','2026-11-19 15:12:28.320');
 /*!40000 ALTER TABLE `site_content` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `staff`
 --
 
+LOCK TABLES `staff` WRITE;
 /*!40000 ALTER TABLE `staff` DISABLE KEYS */;
-INSERT INTO `staff` (`id`, `tenant_id`, `user_id`, `role`, `employee_code`, `all_branches`, `permissions`, `recovery_email`, `totp_secret_enc`, `totp_enabled_at`, `is_active`, `created_at`, `updated_at`, `totp_last_step`, `totp_pending_secret_enc`) VALUES ('cmwnovipn000ae0fi4eo93ve2','cmwnovioy0006e0fioohfaj0h','cmwnovipf0009e0fit9pedsai','OWNER',NULL,1,'{}','owner@example.com',NULL,NULL,1,'2026-11-19 15:12:28.283','2026-11-19 15:12:28.283',NULL,NULL);
+INSERT INTO `staff` (`id`, `tenant_id`, `user_id`, `role`, `employee_code`, `all_branches`, `permissions`, `recovery_email`, `totp_secret_enc`, `totp_enabled_at`, `is_active`, `created_at`, `updated_at`, `totp_last_step`, `totp_pending_secret_enc`, `username`, `password_hash`, `password_changed_at`) VALUES ('cmwnovipn000ae0fi4eo93ve2','cmwnovioy0006e0fioohfaj0h','cmwnovipf0009e0fit9pedsai','OWNER',NULL,1,'{}','owner@example.com',NULL,NULL,1,'2026-11-19 15:12:28.283','2026-11-30 10:37:40.685',NULL,NULL,'admin123','scrypt$32768$8$1$XbeUlGDqV40sFrk4AF/mBg==$pPEugaw94FcL2kYMxMKx4yUYbukdFhZvL+YG7cdkXo2jZ4EKyyYLKPE84qIrK4GhIgy9iNcMyX9Zt2/NEJ3b+Q==','2026-11-30 10:37:40.665'),
+('cmwzgj2r0000snofitbzslh8p','cmwnovioy0006e0fioohfaj0h','cmwzgj2qg000rnofi7rthet08','MANAGER',NULL,1,'{\"grant\":[],\"revoke\":[]}',NULL,NULL,NULL,1,'2026-11-27 20:52:04.908','2026-11-30 10:29:14.887',NULL,NULL,'manager','scrypt$32768$8$1$w7tRy11hlL1lfmvKO0fHlw==$6eIhAuFnBvCehiNhuhkexBxKqbUXqThXxbXhfj3zbRYIRu6itl4borvujwFJSGn4MQW3qVXBvkA85G4ADy1R6g==','2026-11-30 10:29:14.875');
 /*!40000 ALTER TABLE `staff` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `staff_attendance`
 --
 
+LOCK TABLES `staff_attendance` WRITE;
 /*!40000 ALTER TABLE `staff_attendance` DISABLE KEYS */;
 /*!40000 ALTER TABLE `staff_attendance` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `staff_branches`
 --
 
+LOCK TABLES `staff_branches` WRITE;
 /*!40000 ALTER TABLE `staff_branches` DISABLE KEYS */;
 /*!40000 ALTER TABLE `staff_branches` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `staff_shifts`
 --
 
+LOCK TABLES `staff_shifts` WRITE;
 /*!40000 ALTER TABLE `staff_shifts` DISABLE KEYS */;
 /*!40000 ALTER TABLE `staff_shifts` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `station_games`
 --
 
+LOCK TABLES `station_games` WRITE;
 /*!40000 ALTER TABLE `station_games` DISABLE KEYS */;
 INSERT INTO `station_games` (`id`, `tenant_id`, `station_id`, `game_id`, `created_at`) VALUES ('cmwu94qv0000v9wfizwvb3t53','cmwnovioy0006e0fioohfaj0h','cmwnovivt0016e0fiurxp1uqm','cmwu94quk000p9wfi12vhltuv','2026-11-24 05:26:08.124'),
 ('cmwv0ndw00005egfiypczcafl','cmwnovioy0006e0fioohfaj0h','cmwnovisw0011e0fiw525crzv','cmwu94qqi000e9wfi6ytyqsmz','2026-11-24 18:16:27.408'),
@@ -775,18 +982,22 @@ INSERT INTO `station_games` (`id`, `tenant_id`, `station_id`, `game_id`, `create
 ('cmwv0ne7n000eegfivfdssyny','cmwnovioy0006e0fioohfaj0h','cmwnoviui0014e0fi96bmi2z7','cmwu94qwk000x9wfi5wx0sygo','2026-11-24 18:16:27.827'),
 ('cmwv0nebp000hegfijn8mknoa','cmwnovioy0006e0fioohfaj0h','cmwnoviv10015e0fiv0bnz1nm','cmwu94qyc00129wfiip4r4o4c','2026-11-24 18:16:27.973');
 /*!40000 ALTER TABLE `station_games` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `station_maintenance`
 --
 
+LOCK TABLES `station_maintenance` WRITE;
 /*!40000 ALTER TABLE `station_maintenance` DISABLE KEYS */;
 /*!40000 ALTER TABLE `station_maintenance` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `stations`
 --
 
+LOCK TABLES `stations` WRITE;
 /*!40000 ALTER TABLE `stations` DISABLE KEYS */;
 INSERT INTO `stations` (`id`, `tenant_id`, `branch_id`, `name`, `code`, `console_type`, `console_generation`, `screen_size_inches`, `screen_type`, `max_players`, `controller_count`, `features`, `specifications`, `images`, `base_price_per_hour`, `status`, `is_active`, `floor_x`, `floor_y`, `sort_order`, `created_at`, `updated_at`) VALUES ('cmwnovisw0011e0fiw525crzv','cmwnovioy0006e0fioohfaj0h','cmwnovipt000be0fif6lfhco5','GTA 6','GTA6','PS5','PlayStation 5',55.0,'4K HDR',1,1,'[]','{}','[\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/f609623c07524d1bfb3f-736.webp\"]',150.00,'ACTIVE',1,0,0,0,'2026-11-19 15:12:28.400','2026-11-24 18:16:27.327'),
 ('cmwnovith0012e0fipw5aqnt2','cmwnovioy0006e0fioohfaj0h','cmwnovipt000be0fif6lfhco5','WWE 2K26','WWE','PS5','PlayStation 5',55.0,'4K HDR',4,4,'[]','{}','[\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/b1a36a2e73c72dab8b4b-675.webp\"]',150.00,'ACTIVE',1,2,0,1,'2026-11-19 15:12:28.421','2026-11-24 18:16:27.475'),
@@ -797,113 +1008,143 @@ INSERT INTO `stations` (`id`, `tenant_id`, `branch_id`, `name`, `code`, `console
 ('cmwnoviw90017e0fi7d07y6xp','cmwnovioy0006e0fioohfaj0h','cmwnovipt000be0fif6lfhco5','VR Arena','VR-01','VR','PlayStation VR2',NULL,'OLED HMD',1,2,'[]','{}','[\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/41ed5be0b33b6fde8db8-736.webp\"]',250.00,'ACTIVE',0,4,2,6,'2026-11-19 15:12:28.521','2026-11-24 18:16:28.124'),
 ('cmwnoviws0018e0fic35wr0o8','cmwnovioy0006e0fioohfaj0h','cmwnovipt000be0fif6lfhco5','Racing Rig','SIM-01','RACING_SIM','Direct-drive wheel rig',49.0,'Curved ultrawide',1,1,'[]','{}','[\"/api/files/tenants/cmwnovioy0006e0fioohfaj0h/station/2026/11/92adf69dd378afc50f08-474.webp\"]',300.00,'ACTIVE',0,6,2,7,'2026-11-19 15:12:28.540','2026-11-24 18:16:28.199');
 /*!40000 ALTER TABLE `stations` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `subscription_payments`
 --
 
+LOCK TABLES `subscription_payments` WRITE;
 /*!40000 ALTER TABLE `subscription_payments` DISABLE KEYS */;
 /*!40000 ALTER TABLE `subscription_payments` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tax_invoices`
 --
 
+LOCK TABLES `tax_invoices` WRITE;
 /*!40000 ALTER TABLE `tax_invoices` DISABLE KEYS */;
 /*!40000 ALTER TABLE `tax_invoices` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tenant_domains`
 --
 
+LOCK TABLES `tenant_domains` WRITE;
 /*!40000 ALTER TABLE `tenant_domains` DISABLE KEYS */;
 INSERT INTO `tenant_domains` (`id`, `tenant_id`, `hostname`, `type`, `is_primary`, `status`, `verification_token`, `verified_at`, `ssl_status`, `ssl_expires_at`, `last_checked_at`, `created_at`, `updated_at`) VALUES ('cmwnovip60007e0fiqbscn3wq','cmwnovioy0006e0fioohfaj0h','demo-cafe.localhost','SUBDOMAIN',1,'VERIFIED','8f86177e28f4735172a102866bc73e72','2026-11-19 15:12:28.251','ACTIVE',NULL,NULL,'2026-11-19 15:12:28.266','2026-11-19 15:12:28.266');
 /*!40000 ALTER TABLE `tenant_domains` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tenant_integrations`
 --
 
+LOCK TABLES `tenant_integrations` WRITE;
 /*!40000 ALTER TABLE `tenant_integrations` DISABLE KEYS */;
 /*!40000 ALTER TABLE `tenant_integrations` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tenant_subscriptions`
 --
 
+LOCK TABLES `tenant_subscriptions` WRITE;
 /*!40000 ALTER TABLE `tenant_subscriptions` DISABLE KEYS */;
 INSERT INTO `tenant_subscriptions` (`id`, `tenant_id`, `plan_id`, `status`, `billing_cycle`, `razorpay_subscription_id`, `current_period_start`, `current_period_end`, `trial_ends_at`, `grace_ends_at`, `cancel_at_period_end`, `cancelled_at`, `created_at`, `updated_at`) VALUES ('cmwnovipb0008e0fip35sjmxx','cmwnovioy0006e0fioohfaj0h','cmwnovil40001e0fi92nrpzfg','TRIALING','MONTHLY',NULL,NULL,NULL,'2026-12-03 15:12:28.251',NULL,0,NULL,'2026-11-19 15:12:28.271','2026-11-19 15:12:28.271');
 /*!40000 ALTER TABLE `tenant_subscriptions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tenants`
 --
 
+LOCK TABLES `tenants` WRITE;
 /*!40000 ALTER TABLE `tenants` DISABLE KEYS */;
 INSERT INTO `tenants` (`id`, `slug`, `name`, `legal_name`, `gstin`, `status`, `plan_id`, `timezone`, `currency`, `default_locale`, `supported_locales`, `owner_email`, `owner_phone`, `slot_increment_minutes`, `hold_minutes`, `min_booking_minutes`, `max_booking_minutes`, `max_advance_days`, `advance_payment_percent`, `cancellation_cutoff_minutes`, `cancellation_refund_percent`, `grace_minutes`, `allow_extensions`, `max_extension_minutes`, `loyalty_points_per100`, `loyalty_point_value`, `settlement_model`, `trial_ends_at`, `approved_at`, `suspended_at`, `suspension_reason`, `created_at`, `updated_at`, `allow_session_pause`, `auto_no_show`, `food_sac_code`, `gaming_gst_rate_percent`, `gaming_sac_code`, `max_pause_minutes`, `overtime_grace_minutes`, `staff_discount_limit_percent`, `birthday_offer_percent`, `birthday_offer_valid_days`, `referral_referee_points`, `referral_referrer_points`) VALUES ('cmwnovioy0006e0fioohfaj0h','demo-cafe','Gaming Cafe',NULL,NULL,'ACTIVE','cmwnovil40001e0fi92nrpzfg','Asia/Kolkata','INR','en','[\"en\",\"ta\"]','owner@example.com','+919000000001',30,10,60,480,30,100,120,100,15,1,120,5,1.00,'TENANT_DIRECT','2026-12-03 15:12:28.251','2026-11-19 15:12:28.251',NULL,NULL,'2026-11-19 15:12:28.258','2026-11-20 13:19:43.554',0,0,'996331',18.00,'999649',30,5,10,0,7,50,100);
 /*!40000 ALTER TABLE `tenants` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tournament_registrations`
 --
 
+LOCK TABLES `tournament_registrations` WRITE;
 /*!40000 ALTER TABLE `tournament_registrations` DISABLE KEYS */;
 /*!40000 ALTER TABLE `tournament_registrations` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tournament_teams`
 --
 
+LOCK TABLES `tournament_teams` WRITE;
 /*!40000 ALTER TABLE `tournament_teams` DISABLE KEYS */;
 /*!40000 ALTER TABLE `tournament_teams` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `tournaments`
 --
 
+LOCK TABLES `tournaments` WRITE;
 /*!40000 ALTER TABLE `tournaments` DISABLE KEYS */;
 /*!40000 ALTER TABLE `tournaments` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `user_memberships`
 --
 
+LOCK TABLES `user_memberships` WRITE;
 /*!40000 ALTER TABLE `user_memberships` DISABLE KEYS */;
 /*!40000 ALTER TABLE `user_memberships` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `users`
 --
 
+LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` (`id`, `tenant_id`, `phone`, `phone_verified_at`, `name`, `email`, `email_verified_at`, `date_of_birth`, `avatar_url`, `locale`, `status`, `locked_until`, `blocked_reason`, `whatsapp_opt_in`, `whatsapp_opt_in_at`, `marketing_consent`, `marketing_consent_at`, `referral_code`, `referred_by_id`, `wallet_balance`, `loyalty_points`, `crm_notes`, `last_login_at`, `created_at`, `updated_at`, `birthday_offer_year`, `referral_rewarded_at`) VALUES ('cmwnovipf0009e0fit9pedsai','cmwnovioy0006e0fioohfaj0h','+919000000001','2026-11-19 15:44:12.210','Cafe Owner','owner@example.com',NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'50A33EA8',NULL,0.00,0,NULL,'2026-11-24 20:15:20.915','2026-11-19 15:12:28.275','2026-11-24 20:15:20.919',NULL,NULL),
+INSERT INTO `users` (`id`, `tenant_id`, `phone`, `phone_verified_at`, `name`, `email`, `email_verified_at`, `date_of_birth`, `avatar_url`, `locale`, `status`, `locked_until`, `blocked_reason`, `whatsapp_opt_in`, `whatsapp_opt_in_at`, `marketing_consent`, `marketing_consent_at`, `referral_code`, `referred_by_id`, `wallet_balance`, `loyalty_points`, `crm_notes`, `last_login_at`, `created_at`, `updated_at`, `birthday_offer_year`, `referral_rewarded_at`) VALUES ('cmwnovipf0009e0fit9pedsai','cmwnovioy0006e0fioohfaj0h','+919000000001','2026-11-19 15:44:12.210','Cafe Owner','owner@example.com',NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'50A33EA8',NULL,0.00,0,NULL,'2026-11-30 13:48:42.972','2026-11-19 15:12:28.275','2026-11-30 13:48:42.980',NULL,NULL),
 ('cmwv0rgv5000negfi48ervtxf','cmwnovioy0006e0fioohfaj0h','+919000000555','2026-11-24 18:19:37.852',NULL,NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'VE8O3GQQ',NULL,0.00,0,NULL,'2026-11-24 18:22:53.332','2026-11-24 18:19:37.889','2026-11-24 18:22:53.359',NULL,NULL),
 ('cmwxf5lc50005ckfiptvazq0m','cmwnovioy0006e0fioohfaj0h','+919876543210','2026-11-26 10:38:03.822',NULL,NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'NEHJSZPA',NULL,0.00,0,NULL,'2026-11-26 13:46:57.552','2026-11-26 10:38:03.845','2026-11-26 13:46:57.578',NULL,NULL),
 ('cmwxfkru6000hckfiway3ccoh','cmwnovioy0006e0fioohfaj0h','+919876500001','2026-11-26 10:49:52.079',NULL,NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'XKJH25PU',NULL,0.00,0,NULL,NULL,'2026-11-26 10:49:52.110','2026-11-26 10:49:52.110',NULL,NULL),
 ('cmwxfnzoy000nckfiux4sz5x7','cmwnovioy0006e0fioohfaj0h','+919876500009','2026-11-26 10:52:22.233',NULL,NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'8LMLKED4',NULL,0.00,0,NULL,'2026-11-26 11:42:45.812','2026-11-26 10:52:22.258','2026-11-26 11:42:45.821',NULL,NULL),
-('cmwxhhfqr004eckfi5vpyzniw','cmwnovioy0006e0fioohfaj0h','+919876500010','2026-11-26 11:43:15.684',NULL,NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'ZIBAFKBC',NULL,0.00,0,NULL,NULL,'2026-11-26 11:43:15.699','2026-11-26 11:43:15.699',NULL,NULL);
+('cmwxhhfqr004eckfi5vpyzniw','cmwnovioy0006e0fioohfaj0h','+919876500010','2026-11-26 11:43:15.684',NULL,NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'ZIBAFKBC',NULL,0.00,0,NULL,NULL,'2026-11-26 11:43:15.699','2026-11-26 11:43:15.699',NULL,NULL),
+('cmwzgj2qg000rnofi7rthet08','cmwnovioy0006e0fioohfaj0h','+919000000002','2026-11-27 20:52:22.080','Cafe Manager',NULL,NULL,NULL,NULL,'en','ACTIVE',NULL,NULL,0,NULL,0,NULL,'59584A04',NULL,0.00,0,NULL,'2026-11-30 10:29:16.041','2026-11-27 20:52:04.888','2026-11-30 10:29:16.046',NULL,NULL);
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `waitlist`
 --
 
+LOCK TABLES `waitlist` WRITE;
 /*!40000 ALTER TABLE `waitlist` DISABLE KEYS */;
 /*!40000 ALTER TABLE `waitlist` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `wallet_transactions`
 --
 
+LOCK TABLES `wallet_transactions` WRITE;
 /*!40000 ALTER TABLE `wallet_transactions` DISABLE KEYS */;
 /*!40000 ALTER TABLE `wallet_transactions` ENABLE KEYS */;
+UNLOCK TABLES;
 
 --
 -- Dumping data for table `webhook_events`
 --
 
+LOCK TABLES `webhook_events` WRITE;
 /*!40000 ALTER TABLE `webhook_events` DISABLE KEYS */;
 /*!40000 ALTER TABLE `webhook_events` ENABLE KEYS */;
+UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -913,4 +1154,4 @@ INSERT INTO `users` (`id`, `tenant_id`, `phone`, `phone_verified_at`, `name`, `e
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
--- Dump completed on 2026-11-26 15:59:44
+-- Dump completed on 2026-11-30 13:51:17

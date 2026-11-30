@@ -284,9 +284,9 @@ function IntroSection({ d, primary, secondary }: { d: Data; primary: { label: st
             ))}
           </dl>
         </div>
-        {/* Framed gaming loop (Mixkit free licence); the station photo is only the poster frame. */}
+        {/* Framed gaming loop (the cafe's own GOG Spartan clip, 1280px, no audio); the station photo is only the poster frame. */}
         <div className="intro-photo">
-          <video className="h-full w-full object-cover" src="/videos/intro-cyberpunk-room.mp4" poster={photo ?? undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+          <video className="h-full w-full object-cover" src="/videos/intro-gaming-tv.mp4" poster={photo ?? undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
         </div>
       </div>
     </section>

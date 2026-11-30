@@ -40,8 +40,18 @@ If you skip this import, the logo and station photos will not show after deploy.
      docker cp backend/api/storage/tenants <api-container>:/data/storage/
      ```
 
-4. Check: open `https://<your-host>/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/38e2f88ae9dccd412a82-1098.webp`.
-   It should show the logo. A `File not found` response means step 3 was missed.
+4. Check: open `https://<your-host>/api/files/tenants/cmwnovioy0006e0fioohfaj0h/branding/2026/11/3e9b3db6a0d95893f4b8-500.webp`.
+   It should show the GOG logo. A `File not found` response means step 3 was missed.
+
+5. Admin sign-in is username + password (no WhatsApp code). The dump carries the owner's username and
+   password hash from the machine it was made on. On a live server, set a new strong owner password
+   straight after importing (run in `backend/api`):
+
+   ```
+   pnpm staff:password --cafe demo-cafe --username <owner-username> --password "<a long passphrase>"
+   ```
+
+   Use `pnpm staff:password --cafe demo-cafe --list` to see staff and whether each has a password.
 
 ## Same secrets
 
