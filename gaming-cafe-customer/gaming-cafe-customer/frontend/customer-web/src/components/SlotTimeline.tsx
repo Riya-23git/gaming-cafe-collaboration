@@ -32,12 +32,6 @@ const PERIODS = [
 
 type CellState = 'free' | 'booked' | 'closed' | 'past';
 
-/**
- * TEMPORARY demo: these start minutes always show as booked, so the booked-seat look can be previewed.
- * 10:00, 10:30 am · 1:00, 1:30 pm · 4:30 pm · 7:00, 7:30 pm. Set to [] (or delete) before going live.
- */
-const DEMO_BOOKED: number[] = [600, 630, 780, 810, 990, 1140, 1170];
-
 const cache = new Map<string, DaySchedule>();
 
 /**
@@ -91,7 +85,6 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
     const openSt = stations.filter(isOpen);
     if (!openSt.length) return 'closed';
     if (m < data.nowMinute) return 'past';
-    if (DEMO_BOOKED.includes(m)) return 'booked';
     const free = openSt.some((s) => s.operational && !s.busy.some((b) => b >= m && b < m + CELL) && !s.maintenance.some((x) => x.from < m + CELL && x.to > m));
     return free ? 'free' : 'booked';
   };
