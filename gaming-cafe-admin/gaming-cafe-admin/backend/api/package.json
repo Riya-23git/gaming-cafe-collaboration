@@ -19,6 +19,7 @@
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "db:validate": "prisma validate",
     "docs:routes": "tsx --env-file-if-exists=.env scripts/api-routes.ts",
+    "staff:password": "tsx --env-file-if-exists=.env scripts/set-staff-password.ts",
     "audit:integrity": "tsx --env-file-if-exists=.env src/integrity-audit.ts"
   },
   "prisma": {

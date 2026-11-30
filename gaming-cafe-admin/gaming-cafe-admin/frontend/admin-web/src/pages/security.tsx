@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, OtpInput, Spinner } from '@gcs/ui';
+import { Alert, Badge, Button, Card, Field, Input, OtpInput, Spinner } from '@gcs/ui';
 import { api, ApiClientError } from '../services/api.js';
 import { useAuth, useProfile } from '../context/auth.js';
 
@@ -104,10 +104,49 @@ function Sessions() {
   );
 }
 
+/** Change your own admin password (needs the current one); other devices are signed out. */
+function ChangePassword() {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [mismatch, setMismatch] = useState(false);
+  const change = useMutation({
+    mutationFn: () => api.post<{ changed: boolean; otherSessionsRevoked: number }>('/api/v1/admin/auth/password/change', { currentPassword: current, newPassword: next }),
+    onSuccess: () => { setCurrent(''); setNext(''); setConfirm(''); },
+  });
+  return (
+    <Card className="space-y-4 p-6">
+      <div>
+        <h2 className="text-lg font-semibold">Password</h2>
+        <p className="text-sm text-muted">Use at least 8 characters. A short sentence is easy to remember and hard to guess.</p>
+      </div>
+      <form
+        className="grid gap-4 sm:grid-cols-3"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          setMismatch(next !== confirm);
+          if (next === confirm && current && next) change.mutate();
+        }}
+        noValidate
+      >
+        <Field label="Current password">{(ids) => <Input {...ids} type="password" autoComplete="current-password" value={current} onChange={(ev) => setCurrent(ev.target.value)} />}</Field>
+        <Field label="New password">{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={next} onChange={(ev) => setNext(ev.target.value)} />}</Field>
+        <Field label="Repeat new password" error={mismatch ? 'Passwords do not match' : undefined}>{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={confirm} onChange={(ev) => setConfirm(ev.target.value)} />}</Field>
+        <div className="sm:col-span-3 space-y-3">
+          {change.error && <Alert>{change.error instanceof ApiClientError ? change.error.message : 'Could not change the password'}</Alert>}
+          {change.isSuccess && <Alert tone="success">Password changed{change.data.otherSessionsRevoked ? `; signed out of ${change.data.otherSessionsRevoked} other device(s)` : ''}.</Alert>}
+          <Button type="submit" disabled={change.isPending || !current || !next || !confirm}>{change.isPending ? 'Saving…' : 'Change password'}</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 export function SecurityPage() {
   return (
     <section className="max-w-3xl space-y-6" aria-labelledby="sec-title">
       <h1 id="sec-title" className="text-2xl font-bold">Security</h1>
+      <ChangePassword />
       <TwoFactor />
       <Sessions />
     </section>
