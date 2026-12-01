@@ -16,7 +16,7 @@ const KINDS: Array<{ re: RegExp; icon: string; tone: string }> = [
   { re: /nugget|chicken|burger|sandwich/i, icon: '🍗', tone: '249 115 22' },
   { re: /snack/i, icon: '🍿', tone: '239 68 68' },
 ];
-const kindOf = (name: string) => KINDS.find((k) => k.re.test(name)) ?? { icon: '🍿', tone: '255 43 214' };
+const kindOf = (name: string) => KINDS.find((k) => k.re.test(name)) ?? { icon: '🍿', tone: '246 196 83' };
 
 /**
  * "Cafe Menu": category filter chips over a grid of item cards (photo, name, price, description). "+ Add" puts

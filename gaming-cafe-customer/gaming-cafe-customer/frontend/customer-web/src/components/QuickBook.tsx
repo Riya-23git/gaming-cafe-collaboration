@@ -12,12 +12,13 @@ export interface BookingRules { slotIncrementMinutes: number; minBookingMinutes:
 export interface QuickBookValues { branchId?: string; game?: string; date: string; startMinute: number; durationMinutes: number; players: number; consoleType?: string }
 
 /** Start times (30-min grid) that fit the chosen duration inside the branch's opening hours. */
-export function startOptions(branches: Branch[], branchId: string | undefined, date: string, today: string, nowMinute: number, duration: number): number[] {
+/** Start times on `date` that fit `duration` inside opening hours, every `step` minutes (the cafe's booking increment). */
+export function startOptions(branches: Branch[], branchId: string | undefined, date: string, today: string, nowMinute: number, duration: number, step = 30): number[] {
   const day = DAY_KEYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
   const set = new Set<number>();
   for (const b of branches.filter((x) => !branchId || x.id === branchId)) {
     for (const iv of b.openingHours?.[day] ?? []) {
-      for (let m = Math.ceil(toMin(iv.open) / 30) * 30; m + duration <= toMin(iv.close); m += 30) if (date !== today || m > nowMinute) set.add(m);
+      for (let m = Math.ceil(toMin(iv.open) / step) * step; m + duration <= toMin(iv.close); m += step) if (date !== today || m > nowMinute) set.add(m);
     }
   }
   return [...set].sort((a, b) => a - b);
@@ -54,12 +55,12 @@ export function QuickBook({ branches, rules, consoles, games = [], today, nowMin
   const [duration, setDuration] = useState(initial?.durationMinutes && durations.includes(initial.durationMinutes) ? initial.durationMinutes : (durations.find((d) => d >= 60) ?? durations[0] ?? 60));
   // Open on the first day that still has start times (late at night "today" may already be closed).
   const [date, setDate] = useState(() =>
-    initial?.date && dates.includes(initial.date) ? initial.date : (dates.find((d) => startOptions(branches, branchId || undefined, d, today, nowMinute, duration).length > 0) ?? today),
+    initial?.date && dates.includes(initial.date) ? initial.date : (dates.find((d) => startOptions(branches, branchId || undefined, d, today, nowMinute, duration, step).length > 0) ?? today),
   );
   const [game, setGame] = useState(initial?.game && games.includes(initial.game) ? initial.game : '');
   const [players, setPlayers] = useState(Math.min(MAX_PLAYERS, Math.max(1, initial?.players ?? 1)));
   const [consoleType, setConsole] = useState(initial?.consoleType ?? '');
-  const options = startOptions(branches, branchId || undefined, date, today, nowMinute, duration);
+  const options = startOptions(branches, branchId || undefined, date, today, nowMinute, duration, step);
   const [start, setStart] = useState<number>(initial?.startMinute ?? -1);
   const startValue = options.includes(start) ? start : (options[0] ?? -1);
 

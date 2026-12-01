@@ -67,10 +67,10 @@ export function DashboardPage() {
           <div className="mt-4 h-64" role="img" aria-label={`Revenue for the last 7 days: ${chart.map((c) => `${c.day} ${c.revenue}`).join(', ')}`}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chart}>
-                <CartesianGrid stroke="#253047" vertical={false} />
-                <XAxis dataKey="day" stroke="#94A3B8" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#94A3B8" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v: number) => `₹${v}`} />
-                <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={{ background: '#111827', border: '1px solid #253047', borderRadius: 12 }} formatter={(v, n) => (n === 'revenue' ? [formatINR(Number(v ?? 0).toFixed(2)), 'Revenue'] : [String(v ?? 0), 'Bookings'])} />
+                <CartesianGrid stroke="var(--color-line)" vertical={false} />
+                <XAxis dataKey="day" stroke="var(--color-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="var(--color-muted)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v: number) => `₹${v}`} />
+                <Tooltip cursor={{ fill: 'rgba(246,196,83,0.08)' }} contentStyle={{ background: 'var(--color-card)', border: '1px solid var(--gold-line)', borderRadius: 12 }} formatter={(v, n) => (n === 'revenue' ? [formatINR(Number(v ?? 0).toFixed(2)), 'Revenue'] : [String(v ?? 0), 'Bookings'])} />
                 <Bar dataKey="revenue" fill="var(--brand-primary)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>

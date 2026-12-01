@@ -4,6 +4,7 @@ import { contactOf } from '../lib/site.js';
 import { telLink, whatsappLink } from '../lib/format.js';
 import type { SocialContent } from '../lib/types.js';
 import { navItems } from './Header.js';
+import { IconLocationPin } from './gog/icons.js';
 
 const POLICY_KEYS = [
   ['policies.privacy', 'privacy', 'Privacy policy'],
@@ -67,6 +68,11 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
         </div>
 
         <div className="ft-right">
+          {/* Map icon: opens the Contact page (address, live map, directions). */}
+          <a href="/contact" className="ft-map" aria-label="Find us on the map: open the Contact page" title="Find us on the map">
+            <span className="ft-map-ic"><IconLocationPin id="ft-pin" /></span>
+            <span>Find us</span>
+          </a>
           {site.branches.map((b) => (
             <address key={b.id} className="ft-addr">
               <span>{b.name}</span>

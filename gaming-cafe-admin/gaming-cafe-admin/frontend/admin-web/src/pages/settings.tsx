@@ -96,6 +96,7 @@ export function SettingsPage() {
                 <Select {...ids} disabled={!editable} {...register('booking.slotIncrementMinutes', { valueAsNumber: true })}>
                   <option value={15}>15 minutes</option>
                   <option value={30}>30 minutes</option>
+                  <option value={60}>1 hour</option>
                 </Select>
               )}
             </Field>

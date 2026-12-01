@@ -49,7 +49,7 @@ function TwoFactor() {
         <h2 className="font-semibold">Two-factor authentication</h2>
         <Badge tone={profile.totpEnabled ? 'success' : 'muted'}>{profile.totpEnabled ? 'On' : 'Off'}</Badge>
       </div>
-      <p className="text-sm text-muted">Adds an authenticator-app code after the WhatsApp code. Strongly recommended for owners.</p>
+      <p className="text-sm text-muted">Adds an authenticator-app code after your password. Strongly recommended for owners.</p>
       {errText(start.error ?? enable.error ?? disable.error) && <Alert>{errText(start.error ?? enable.error ?? disable.error)}</Alert>}
       {!profile.totpEnabled && !setup && <Button onClick={() => start.mutate()} disabled={start.isPending}>Set up authenticator</Button>}
       {setup && (

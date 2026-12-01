@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { navigate } from 'vike/client/router';
 import { addDaysIso } from '@gcs/shared';
-import { durationLabel, fmtDate, minuteLabel } from '../lib/format.js';
+import { fmtDate } from '../lib/format.js';
 import { useT } from '../lib/i18n.js';
-import { themeKey, themePosterUrl, themeVideoUrl } from '../lib/theme-video.js';
 import type { Branch } from '../lib/types.js';
 import { startOptions, type BookingRules, type QuickBookValues } from './QuickBook.js';
 import { SlotTimeline } from './SlotTimeline.js';
@@ -34,13 +33,15 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
   const dates = useMemo(() => Array.from({ length: Math.min(rules.maxAdvanceDays, 13) + 1 }, (_, i) => addDaysIso(today, i)), [today, rules.maxAdvanceDays]);
 
   const branchId = initial?.branchId ?? (branches.length === 1 ? branches[0]!.id : '');
-  const [game, setGame] = useState(initial?.game && games.includes(initial.game) ? initial.game : '');
-  const [duration, setDuration] = useState(initial?.durationMinutes && durations.includes(initial.durationMinutes) ? initial.durationMinutes : (durations.find((d) => d >= 60) ?? durations[0] ?? 60));
+  // No game picker on this page: the game comes from the link that opened it (/book?game=…), else any game.
+  const [game] = useState(initial?.game && games.includes(initial.game) ? initial.game : '');
+  // No duration picker: the booking is the link's duration (/book?durationMinutes=…) or the shortest allowed (1 hr).
+  const [duration] = useState(initial?.durationMinutes && durations.includes(initial.durationMinutes) ? initial.durationMinutes : (durations.find((d) => d >= 60) ?? durations[0] ?? 60));
   const [date, setDate] = useState(() =>
-    initial?.date && dates.includes(initial.date) ? initial.date : (dates.find((d) => startOptions(branches, branchId || undefined, d, today, nowMinute, duration).length > 0) ?? today),
+    initial?.date && dates.includes(initial.date) ? initial.date : (dates.find((d) => startOptions(branches, branchId || undefined, d, today, nowMinute, duration, step).length > 0) ?? today),
   );
   const [players, setPlayers] = useState(Math.min(4, Math.max(1, initial?.players ?? 1)));
-  const options = startOptions(branches, branchId || undefined, date, today, nowMinute, duration);
+  const options = startOptions(branches, branchId || undefined, date, today, nowMinute, duration, step);
   const [start, setStart] = useState<number>(initial?.startMinute ?? -1);
   const startValue = options.includes(start) ? start : (options[0] ?? -1);
 
@@ -89,29 +90,8 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
       <input type="hidden" name="players" value={players} />
       {branchId && <input type="hidden" name="branchId" value={branchId} />}
 
-      <fieldset className="bk-step">
-        <legend className="bk-step-title"><span>1</span>{t('book_pick_game')}</legend>
-        <div className="bk-games" role="radiogroup" aria-label={t('book_pick_game')}>
-          {['', ...games].map((g) => {
-            const key = g ? themeKey(g) : null;
-            const on = game === g;
-            return (
-              <button key={g || 'any'} type="button" role="radio" aria-checked={on} className={`bk-game${on ? ' is-on' : ''}`} onClick={() => setGame(g)}>
-                {key ? (
-                  on ? <video src={themeVideoUrl(key)} poster={themePosterUrl(key)} autoPlay muted loop playsInline aria-hidden="true" /> : <img src={themePosterUrl(key)} alt="" loading="lazy" />
-                ) : (
-                  <span aria-hidden className="bk-game-any">🎮</span>
-                )}
-                <span className="bk-game-name">{g || t('book_any_game')}</span>
-                {on && <span aria-hidden className="bk-game-check">✓</span>}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-
       <fieldset className="bk-step bk-step-when">
-        <legend className="bk-step-title"><span>2</span>{t('book_when')}</legend>
+        <legend className="bk-step-title"><span>1</span>{t('book_when')}</legend>
         <div className="bk-dates-wrap">
         <button type="button" className="bk-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>
         <div ref={strip} className="bk-dates" role="radiogroup" aria-label={t('book_date')}>
@@ -127,21 +107,9 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
 
         <SlotTimeline date={date} game={game} players={players} {...(branchId ? { branchId } : {})} start={startValue} duration={duration} onPick={setStart} />
 
-        <div className="bk-row">
-          <div className="bk-field">
-            <label className="bk-label" htmlFor="bk-time">{t('book_time')}</label>
-            <select id="bk-time" name="startMinute" className="bk-select" value={startValue} onChange={(e) => setStart(Number(e.target.value))} disabled={!options.length}>
-              {options.length ? options.map((m) => <option key={m} value={m}>{minuteLabel(m)}</option>) : <option value={-1}>{t('closed')}</option>}
-            </select>
-          </div>
-          <div className="bk-field">
-            <span className="bk-label" id="bk-dur-l">{t('book_duration')}</span>
-            <div className="bk-chips" role="radiogroup" aria-labelledby="bk-dur-l">
-              {durations.slice(0, 5).map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={duration === m} className={`bk-chip${duration === m ? ' is-on' : ''}`} onClick={() => setDuration(m)}>{durationLabel(m, t.locale)}</button>
-              ))}
-            </div>
-          </div>
+        {/* Start time comes from clicking a seat; duration is the cafe's minimum (1 hr). Kept for the plain-form submit. */}
+        <input type="hidden" name="startMinute" value={startValue} />
+        <div className="bk-row bk-row-players">
           <div className="bk-field">
             <span className="bk-label" id="bk-pl-l">{t('book_players')}</span>
             <div className="bk-chips" role="radiogroup" aria-labelledby="bk-pl-l">

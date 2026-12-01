@@ -21,22 +21,16 @@ export interface DaySchedule {
   }>;
 }
 
-const CELL = 30; // minutes per block
-const ROW = 180; // minutes per row (3 hours = 6 blocks)
-const PERIODS = [
-  { key: 'twilight', label: 'tl_twilight', icon: '🌙', from: 0, to: 360 },
-  { key: 'morning', label: 'tl_morning', icon: '🌤️', from: 360, to: 720 },
-  { key: 'noon', label: 'tl_noon', icon: '☀️', from: 720, to: 1080 },
-  { key: 'evening', label: 'tl_evening', icon: '🌆', from: 1080, to: 1440 },
-] as const;
+const CELL = 60; // minutes per seat (1-hour slots)
+const ROW = 360; // minutes per row (6 hours = 6 seats)
 
 type CellState = 'free' | 'booked' | 'closed' | 'past';
 
 const cache = new Map<string, DaySchedule>();
 
 /**
- * Day timeline like a cinema seat map: 30-minute blocks in 3-hour rows, grouped into Twilight / Morning / Noon /
- * Evening. Free blocks are clickable and pick the start time; booked, closed and past blocks are not.
+ * Day timeline like a cinema seat map: 1-hour seats in 6-hour rows, the whole day at once (opening hours only).
+ * Free blocks are clickable and pick the start time; booked, closed and past blocks are not.
  * "Free" means at least one matching station (the chosen game's station, or any station) has that block open.
  */
 export function SlotTimeline({ date, game, players, branchId, start, duration, onPick }: {
@@ -51,7 +45,6 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
   const t = useT();
   const [data, setData] = useState<DaySchedule | null>(cache.get(`${date}|${branchId ?? ''}`) ?? null);
   const [error, setError] = useState(false);
-  const [period, setPeriod] = useState<string | null>(null);
   const key = `${date}|${branchId ?? ''}`;
   const req = useRef(0);
 
@@ -89,34 +82,20 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
     return free ? 'free' : 'booked';
   };
 
-  // Periods that have any opening at all; default to the one holding the chosen start, else the first.
-  const periods = useMemo(() => {
-    if (!data) return [];
-    return PERIODS.filter((p) => stations.some((s) => s.hours.some((h) => h.open < p.to && h.close > p.from)));
-  }, [data, stations]);
-  const active = periods.find((p) => p.key === period) ?? periods.find((p) => start >= p.from && start < p.to) ?? periods[0];
-
   if (error) return <p className="tl-msg">{t('tl_error')}</p>;
   if (!data) return <div className="tl-loading" aria-busy="true">{Array.from({ length: 12 }, (_, i) => <span key={i} />)}</div>;
-  if (!active) return <p className="tl-msg">{t('tl_closed_day')}</p>;
 
+  // The whole day at once (no Morning / Noon / Evening tabs): every 3-hour row that has at least one opening block,
+  // so e.g. 6-9 am is skipped when the cafe opens at 10.
   const rows: number[] = [];
-  // Only rows with at least one opening hour block (skip e.g. 6-9 am when the cafe opens at 10).
-  for (let r = active.from; r < active.to; r += ROW) {
+  for (let r = 0; r < 1440; r += ROW) {
     if (Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).some((m) => stateOf(m) !== 'closed')) rows.push(r);
   }
+  if (!rows.length) return <p className="tl-msg">{t('tl_closed_day')}</p>;
   const inPick = (m: number) => start >= 0 && m >= start && m < start + duration;
 
   return (
     <div className="tl">
-      <div className="tl-tabs" role="tablist" aria-label="Time of day">
-        {periods.map((p) => (
-          <button key={p.key} type="button" role="tab" aria-selected={p.key === active.key} className={`tl-tab${p.key === active.key ? ' is-on' : ''}`} onClick={() => setPeriod(p.key)}>
-            {p.key === active.key && <span aria-hidden>{p.icon}</span>}{t(p.label)}
-          </button>
-        ))}
-      </div>
-
       {rows.map((r) => (
         <div key={r} className="tl-row">
           <span className="tl-rowlabel" aria-hidden>{minuteLabel(r % 1440).replace(':00', '')}</span>

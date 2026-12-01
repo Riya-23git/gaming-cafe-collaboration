@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePageContext } from 'vike-react/usePageContext';
 import type { PublicSiteBootstrap } from '@gcs/types';
 import { useT, type MsgKey } from '../lib/i18n.js';
+import { IconCalendar } from './gog/icons.js';
 
 interface NavItem {
   href: string;
@@ -17,6 +18,7 @@ export function navItems(site: PublicSiteBootstrap): NavItem[] {
     s.memberships;
   const all: NavItem[] = [
     { href: '/', key: 'nav_home', show: true, primary: true },
+    { href: '/stations', key: 'nav_setups', show: true, primary: true },
     // Games opens /games: only the games section (same bento + Right Now as the home page) and the footer.
     { href: '/games', key: 'nav_games', show: s.games, primary: true },
     { href: '/pricing', key: 'nav_pricing', show: true, primary: true },
@@ -122,12 +124,12 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,backdrop-filter] duration-300 ${solid || open ? 'border-b border-line/70 bg-bg/85 backdrop-blur-xl' : 'border-b border-transparent'}`}
+      className={`gog-header fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,backdrop-filter] duration-300 ${solid || open ? 'is-solid border-b border-line/70 bg-bg/85 backdrop-blur-xl' : 'border-b border-transparent'}`}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-5 md:h-18 md:px-8">
+      <div className="gog-header-row mx-auto flex h-16 max-w-7xl items-center gap-6 px-5 md:h-18 md:px-8">
         {/* The logo is not a link (Home is in the nav). */}
         <div
-          className="flex shrink-0 items-center gap-3 font-heading text-lg font-bold tracking-tight"
+          className="gog-header-logo flex shrink-0 items-center gap-3 font-heading text-lg font-bold tracking-tight"
           role="img"
           aria-label={site.tenant.name}
         >
@@ -163,7 +165,7 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+        <div className="gog-header-actions ml-auto flex items-center gap-2 lg:ml-0">
           {site.tenant.supportedLocales.includes('ta') && (
             <button
               type="button"
@@ -181,16 +183,14 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
           >
             {t('nav_account')}
           </a>
-          <a
-            href="/book"
-            className="whitespace-nowrap rounded-full bg-brand-action px-3.5 py-2 text-sm sm:px-4 font-semibold text-on-brand shadow-glow transition-transform hover:-translate-y-px active:translate-y-0"
-          >
-            {t('nav_book')}
+          <a href="/book" className="gog-header-book">
+            <IconCalendar className="gog-header-book-ic" />
+            {t('nav_book_now')}
           </a>
           <button
             ref={toggleRef}
             type="button"
-            className="grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden"
+            className="gog-header-toggle grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden"
             aria-expanded={open}
             aria-controls="site-drawer"
             aria-label={open ? t('menu_close') : t('menu_open')}

@@ -84,7 +84,7 @@ function emptyFor(defs: Def[]): Record<string, unknown> {
     const path = d.name.split('.');
     let node = out;
     path.slice(0, -1).forEach((p) => (node = (node[p] ??= {}) as Record<string, unknown>));
-    node[path[path.length - 1]!] = d.kind === 'list' ? [] : d.kind === 'image' ? null : d.kind === 'number' ? 0 : d.kind === 'color' ? '#8B5CF6' : d.kind === 'select' ? d.options![0] : '';
+    node[path[path.length - 1]!] = d.kind === 'list' ? [] : d.kind === 'image' ? null : d.kind === 'number' ? 0 : d.kind === 'color' ? '#F6C453' : d.kind === 'select' ? d.options![0] : '';
   }
   return out;
 }

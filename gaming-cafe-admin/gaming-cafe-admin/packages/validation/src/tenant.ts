@@ -3,7 +3,7 @@ import { hexColor, indianMobile, locale, slug } from './primitives.js';
 
 export const bookingRulesSchema = z
   .object({
-    slotIncrementMinutes: z.union([z.literal(15), z.literal(30)]),
+    slotIncrementMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]),
     holdMinutes: z.number().int().min(1).max(60),
     minBookingMinutes: z.number().int().min(15).max(1440),
     maxBookingMinutes: z.number().int().min(15).max(1440),

@@ -2,25 +2,49 @@
  * Design tokens (Tailwind v4). Import after `@import "tailwindcss";` in each app.
  * Brand accents are CSS variables so each tenant can override them at runtime
  * (set --brand-primary / --brand-secondary / --brand-accent on <html>).
+ *
+ * Theme: "God of Gamers" black & gold (reference: GOG official website preview + mobile view).
+ * Near-black warm surfaces, thin gold borders, gold-gradient actions, heavy condensed titles (Rajdhani).
+ * Used by the Cafe Admin panel and the customer website alike.
  */
 @theme {
   --font-heading: "Space Grotesk", "Noto Sans Tamil", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Inter", "Noto Sans Tamil", ui-sans-serif, system-ui, sans-serif;
   --font-stat: "Rajdhani", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: #080b12;
-  --color-bg-2: #0d1320;
-  --color-card: #111827;
-  --color-elevated: #172033;
-  --color-ink: #f8fafc;
-  --color-muted: #94a3b8;
-  --color-line: #253047;
+  /* Surfaces: warm near-black, each step a little lighter; lines carry a hint of gold. */
+  --color-bg: #070605;
+  --color-bg-2: #0d0b08;
+  --color-card: #14100b;
+  --color-elevated: #1c170f;
+  --color-ink: #f4efe6;
+  --color-muted: #b9b1a1;
+  --color-line: #3a2f1b;
   --color-success: #22c55e;
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
 
-  --radius-card: 1.25rem;
-  --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--brand-primary) 40%, transparent), 0 10px 40px -10px color-mix(in oklab, var(--brand-primary) 55%, transparent);
+  /* Gold scale (also used by the palette remap below). */
+  --color-gold-100: #fff3d1;
+  --color-gold-200: #ffe39a;
+  --color-gold-300: #f9d276;
+  --color-gold-400: #f6c453;
+  --color-gold-500: #e0a526;
+  --color-gold-600: #c88a14;
+  --color-gold-700: #8a5d0c;
+
+  /* The older accent palettes (violet / purple / cyan / sky / fuchsia / pink) map to gold, so badges, alerts,
+     pills and highlights written with them follow the theme without touching every component. */
+  --color-violet-100: #fff3d1; --color-violet-200: #ffe39a; --color-violet-300: #f9d276; --color-violet-400: #f6c453; --color-violet-500: #e0a526; --color-violet-600: #c88a14;
+  --color-purple-100: #fff3d1; --color-purple-200: #ffe39a; --color-purple-300: #f9d276; --color-purple-400: #f6c453; --color-purple-500: #e0a526; --color-purple-600: #c88a14;
+  --color-cyan-100: #fff3d1; --color-cyan-200: #ffe39a; --color-cyan-300: #f9d276; --color-cyan-400: #f6c453; --color-cyan-500: #e0a526; --color-cyan-600: #c88a14;
+  --color-sky-100: #fff3d1; --color-sky-200: #ffe39a; --color-sky-300: #f9d276; --color-sky-400: #f6c453; --color-sky-500: #e0a526; --color-sky-600: #c88a14;
+  --color-fuchsia-300: #f9d276; --color-fuchsia-400: #f6c453; --color-fuchsia-500: #e0a526;
+  --color-pink-300: #f9d276; --color-pink-400: #f6c453; --color-pink-500: #e0a526;
+  --color-indigo-300: #f9d276; --color-indigo-400: #f6c453; --color-indigo-500: #e0a526;
+
+  --radius-card: 1rem;
+  --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--brand-primary) 45%, transparent), 0 10px 34px -12px color-mix(in oklab, var(--brand-primary) 60%, transparent);
 
   --animate-orb-drift: orb-drift 18s ease-in-out infinite alternate;
   @keyframes orb-drift {
@@ -39,11 +63,20 @@
 }
 
 :root {
-  --brand-primary: #8b5cf6;
-  --brand-secondary: #06b6d4;
-  --brand-accent: #a3e635;
-  --brand-action: #8457ea;
-  --brand-on-action: #ffffff;
+  --brand-primary: #f6c453;
+  --brand-secondary: #ffe39a;
+  --brand-accent: #c88a14;
+  --brand-action: #f6c453;
+  --brand-on-action: #1d1404;
+  /* Shared GOG tokens for plain CSS (gold line, glow, gradient fill for primary actions). */
+  --gold: #f6c453;
+  --gold-hi: #ffe39a;
+  --gold-lo: #c88a14;
+  --gold-ink: #1d1404;
+  --gold-line: rgb(246 196 83 / 0.34);
+  --gold-line-hi: rgb(246 196 83 / 0.8);
+  --gold-glow: 0 0 26px -6px rgb(246 196 83 / 0.55);
+  --gold-fill: linear-gradient(180deg, #ffe39a 0%, #f6c453 45%, #c88a14 100%);
   color-scheme: dark;
 }
 
@@ -51,6 +84,9 @@
   html { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
   h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.02em; }
   :focus-visible { outline: 2px solid var(--brand-secondary); outline-offset: 3px; }
+  ::selection { background: rgb(246 196 83 / 0.35); color: #fff; }
+  /* Native controls (checkboxes, radios, range, progress) pick up the gold. */
+  :root { accent-color: var(--gold); }
 }
 
 @media (prefers-reduced-motion: reduce) {

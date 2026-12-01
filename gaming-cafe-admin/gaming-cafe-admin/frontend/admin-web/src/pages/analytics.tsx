@@ -40,7 +40,7 @@ const PRESETS: Array<[string, () => [string, string]]> = [
   ['Last 90 days', () => [shift(localDate(), -89), localDate()]],
 ];
 const money = (v: string) => formatINR(v);
-const tooltip = { background: '#111827', border: '1px solid #253047', borderRadius: 12 };
+const tooltip = { background: 'var(--color-card)', border: '1px solid var(--gold-line)', borderRadius: 12 };
 const DISCOUNT_LABEL: Record<string, string> = { coupons: 'Coupons', loyaltyPoints: 'Loyalty points', memberships: 'Memberships', counter: 'Counter discounts', food: 'Food discounts' };
 
 function Kpi({ label, value, change, invert }: { label: string; value: string; change?: number | null; invert?: boolean }) {
@@ -193,10 +193,10 @@ export function AnalyticsPage() {
               <div className="mt-4 h-64" role="img" aria-label={`Net revenue by ${groupBy}: ${d.series.map((s) => `${s.period} ${s.revenue}`).join(', ')}`}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={d.series.map((s) => ({ ...s, revenue: Number(s.revenue) }))}>
-                    <CartesianGrid stroke="#253047" vertical={false} />
-                    <XAxis dataKey="period" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
-                    <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => `₹${v}`} width={64} />
-                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={tooltip} formatter={(v) => [formatINR(Number(v ?? 0).toFixed(2)), 'Net revenue']} />
+                    <CartesianGrid stroke="var(--color-line)" vertical={false} />
+                    <XAxis dataKey="period" stroke="var(--color-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                    <YAxis stroke="var(--color-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => `₹${v}`} width={64} />
+                    <Tooltip cursor={{ fill: 'rgba(246,196,83,0.08)' }} contentStyle={tooltip} formatter={(v) => [formatINR(Number(v ?? 0).toFixed(2)), 'Net revenue']} />
                     <Bar dataKey="revenue" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -207,11 +207,11 @@ export function AnalyticsPage() {
               <div className="mt-4 h-64" role="img" aria-label={`Gaming hours by ${groupBy}: ${d.series.map((s) => `${s.period} ${s.gamingHours}`).join(', ')}`}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={d.series}>
-                    <CartesianGrid stroke="#253047" vertical={false} />
-                    <XAxis dataKey="period" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
-                    <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} width={40} />
+                    <CartesianGrid stroke="var(--color-line)" vertical={false} />
+                    <XAxis dataKey="period" stroke="var(--color-muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                    <YAxis stroke="var(--color-muted)" fontSize={11} tickLine={false} axisLine={false} width={40} />
                     <Tooltip contentStyle={tooltip} formatter={(v) => [`${String(v ?? 0)} h`, 'Gaming hours']} />
-                    <Line dataKey="gamingHours" stroke="var(--brand-secondary, #22D3EE)" strokeWidth={2} dot={false} />
+                    <Line dataKey="gamingHours" stroke="var(--brand-secondary, #ffe39a)" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

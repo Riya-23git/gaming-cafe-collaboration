@@ -47,7 +47,11 @@ export async function loadPage<R extends Record<string, string>>(
       ...keys.map((k) => apiGet<unknown>(`/api/v1/public${resources[k]}`, host, undefined, ip)),
     ]);
     const extra = Object.fromEntries(keys.map((k, i) => [k, rest[i]])) as { [K in keyof R]: unknown };
-    return { site, host, origin: originOf(pageContext), locale, path: pageContext.urlParsed.pathname, ...extra };
+    // A language the cafe has switched off (Cafe settings → Website languages) falls back to its default, even if the
+    // visitor picked it earlier (?lang= or the gcs_lang cookie). The API already serves default-language content then.
+    const supported = (site.tenant.supportedLocales ?? []) as string[];
+    const shown: Locale = supported.includes(locale) ? locale : (site.tenant.defaultLocale === 'ta' ? 'ta' : 'en');
+    return { site, host, origin: originOf(pageContext), locale: shown, path: pageContext.urlParsed.pathname, ...extra };
   } catch (err) {
     mapError(err);
   }

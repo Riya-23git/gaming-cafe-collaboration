@@ -1,3 +1,77 @@
 @import "tailwindcss";
 @import "@gcs/ui/theme.css";
 @source "../../../packages/ui/src";
+
+/* =====================================================================================================================
+   Cafe Admin in the GOG black & gold theme. Colours, cards, inputs, badges and alerts already follow the tokens in
+   packages/ui/src/theme.css; these rules add the reference's finishing touches to shared building blocks (page
+   titles, sidebar, primary buttons, cards, tables, dialogs, scrollbars) by element/role, so no page needs editing.
+   ===================================================================================================================== */
+
+@layer base {
+  /* Warm near-black page with a soft gold glow in the corners, like the reference backdrop. */
+  body {
+    background:
+      radial-gradient(ellipse 55% 40% at 100% 0%, rgb(246 196 83 / 0.08), transparent 70%),
+      radial-gradient(ellipse 45% 35% at 0% 100%, rgb(200 138 20 / 0.07), transparent 70%),
+      var(--color-bg);
+    background-attachment: fixed;
+  }
+  /* Titles: heavy, uppercase, slightly spaced (reference section titles). */
+  main h1 { font-family: var(--font-stat); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  main h2 { letter-spacing: 0.01em; }
+  * { scrollbar-color: var(--gold-lo) transparent; scrollbar-width: thin; }
+}
+
+/* Page title (PageHeader and other page h1s): white with a short gold underline. */
+main h1::after { content: ""; display: block; width: 3rem; height: 3px; margin-top: 0.45rem; border-radius: 3px; background: linear-gradient(90deg, var(--gold), transparent); }
+
+/* ---------- Sidebar ---------- */
+aside {
+  background: linear-gradient(180deg, #0f0c07 0%, #0a0805 100%) !important;
+  border-color: var(--gold-line) !important;
+  box-shadow: 1px 0 0 rgb(246 196 83 / 0.08), 12px 0 36px -26px rgb(246 196 83 / 0.4);
+}
+aside > div:first-child p:first-child { font-family: var(--font-stat); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
+aside nav > div > p { color: var(--gold) !important; opacity: 0.75; }
+aside nav a { position: relative; transition: color 0.2s ease, background-color 0.2s ease; }
+aside nav a:hover { color: var(--gold-hi) !important; background: rgb(246 196 83 / 0.07) !important; }
+aside nav a[aria-current="page"] {
+  color: var(--gold) !important; font-weight: 600;
+  background: linear-gradient(90deg, rgb(246 196 83 / 0.16), rgb(246 196 83 / 0.03)) !important;
+  box-shadow: inset 0 0 0 1px rgb(246 196 83 / 0.28);
+}
+aside nav a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+aside nav a svg { color: var(--gold); }
+
+/* ---------- Primary buttons: gold gradient fill, dark text, gold glow ---------- */
+.bg-brand-action {
+  background-image: var(--gold-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 8px 22px -12px rgb(246 196 83 / 0.85) !important;
+  font-weight: 700;
+}
+.bg-brand-action:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 0 22px -4px rgb(246 196 83 / 0.9) !important; }
+
+/* ---------- Cards / panels: thin gold border, faint top highlight, glow on hover for clickable ones ---------- */
+.bg-card { background-image: linear-gradient(180deg, #15110b 0%, #0f0c08 100%); box-shadow: inset 0 1px 0 rgb(255 227 154 / 0.06), 0 14px 34px -24px #000; }
+.border-line { border-color: var(--color-line); }
+a.bg-card:hover, button.bg-card:hover, .bg-card:has(> a:hover) { border-color: var(--gold-line-hi); box-shadow: inset 0 1px 0 rgb(255 227 154 / 0.08), var(--gold-glow); }
+
+/* ---------- Tables ---------- */
+main table thead { color: var(--gold) !important; }
+main table thead th { font-weight: 700; letter-spacing: 0.06em; }
+main table tbody tr { transition: background-color 0.15s ease; }
+main table tbody tr:hover { background: rgb(246 196 83 / 0.05); }
+
+/* ---------- Inputs, selects, textareas: gold focus ---------- */
+:is(input, select, textarea):focus { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgb(246 196 83 / 0.22) !important; }
+
+/* ---------- Dialogs (Modal) ---------- */
+dialog { border-color: var(--gold-line) !important; background-image: linear-gradient(180deg, #17120b, #0e0b07); box-shadow: 0 0 0 1px rgb(246 196 83 / 0.08), 0 30px 80px -20px #000, 0 0 40px -18px rgb(246 196 83 / 0.45); }
+dialog h2 { font-family: var(--font-stat); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gold); }
+dialog::backdrop { background: rgb(0 0 0 / 0.75); }
+
+/* ---------- Loading spinners in gold ---------- */
+[role="status"].animate-spin { color: var(--gold); }
+
+@media (prefers-reduced-motion: reduce) { aside nav a { transition: none; } }
