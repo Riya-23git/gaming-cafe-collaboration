@@ -40,16 +40,17 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
 
   return (
     <footer className="ft">
-      {/* Three columns: links + contact (left), logo + copyright (centre), address (right). */}
+      {/* Menu: one row across the full width, above the three columns. */}
+      <nav aria-label="Footer" className="ft-navrow">
+        <ul className="ft-nav">
+          {navItems(site).map((i) => (
+            <li key={i.href}><a href={i.href}>{t(i.key)}</a></li>
+          ))}
+        </ul>
+      </nav>
+      {/* Three columns: contact (left), logo + copyright (centre), address (right). */}
       <div className="ft-inner ft-cols">
         <div className="ft-left">
-          <nav aria-label="Footer">
-            <ul className="ft-nav">
-              {navItems(site).map((i) => (
-                <li key={i.href}><a href={i.href}>{t(i.key)}</a></li>
-              ))}
-            </ul>
-          </nav>
           {(tel || wa || contact.email) && (
             <ul className="ft-contact">
               {wa && <li><a className="ft-btn ft-btn-wa" href={wa} target="_blank" rel="noopener">{t('whatsapp')}</a></li>}
@@ -68,17 +69,19 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
         </div>
 
         <div className="ft-right">
-          {/* Map icon: opens the Contact page (address, live map, directions). */}
-          <a href="/contact" className="ft-map" aria-label="Find us on the map: open the Contact page" title="Find us on the map">
+          {/* Map pin with the address beside it; the whole block opens the Contact page (address, live map, directions). */}
+          <a href="/contact" className="ft-map" title="Find us on the map">
             <span className="ft-map-ic"><IconLocationPin id="ft-pin" /></span>
-            <span>Find us</span>
+            <span className="ft-map-text">
+              <span className="ft-map-label">Find us</span>
+              {site.branches.map((b) => (
+                <address key={b.id} className="ft-addr">
+                  <span>{b.name}</span>
+                  {b.addressLine1}, {b.city}
+                </address>
+              ))}
+            </span>
           </a>
-          {site.branches.map((b) => (
-            <address key={b.id} className="ft-addr">
-              <span>{b.name}</span>
-              {b.addressLine1}, {b.city}
-            </address>
-          ))}
           {socials.length > 0 && (
             <ul className="ft-social" aria-label={t('footer_follow')}>
               {socials.map(([k, label]) => (

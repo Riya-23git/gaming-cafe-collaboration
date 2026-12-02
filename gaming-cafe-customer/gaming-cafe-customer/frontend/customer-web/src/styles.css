@@ -2354,3 +2354,76 @@ a.gog-facility-in:hover .gog-facility-label { color: var(--gog-gold-hi); }
 .bk-row.bk-row-players { display: flex; justify-content: center; grid-template-columns: none; text-align: center; }
 .bk-row-players .bk-label { text-align: center; }
 .bk-row-players .bk-chips { justify-content: center; }
+
+/* =====================================================================================================================
+   Home page on phones, like the GOG "mobile view" reference: compact sections, 4 facility chips in one row, 3 setup
+   cards per row, all 5 popular games in one row, tighter pricing. Same content as desktop; desktop is unchanged.
+   ===================================================================================================================== */
+@media (max-width: 639px) {
+  .gog-section { padding-block: 1.6rem; }
+  .gog-title-wrap { margin-bottom: 0.9rem; }
+  .gog-sub { font-size: 0.75rem; }
+  .gog-title-action { margin-top: 0.3rem; }
+  .gog-link { font-size: 0.78rem; }
+
+  /* Facility chips: one row of four */
+  .gog-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+  .gog-chip { min-height: 4.4rem; padding: 0.4rem 0.25rem 0.45rem; border-radius: 0.65rem; font-size: 0.68rem; line-height: 1.15; }
+
+  /* Gaming setups: three compact cards per row */
+  .gog-setups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+  .gog-setup { border-radius: 0.7rem; }
+  .gog-setup-body { padding: 0.35rem 0.35rem 0.5rem; gap: 0.1rem; }
+  .gog-setup-no { font-size: 0.8rem; gap: 0.2rem; }
+  .gog-setup-no svg { width: 0.85rem; height: 0.85rem; }
+  .gog-setup-name { font-size: 0.72rem; }
+  .gog-setup-meta { font-size: 0.6rem; line-height: 1.25; }
+  .gog-setup-price { margin: 0.1rem 0 0.35rem; font-size: 0.62rem; }
+  .gog-setup-price strong { font-size: 1rem; }
+  .gog-setup .gog-btn-sm { min-height: 1.8rem; padding: 0 0.4rem; font-size: 0.7rem; border-radius: 0.4rem; }
+
+  /* Pricing (PricingNeon): tighter card and rates */
+  #pricing .pr-grid { gap: 1rem; }
+  #pricing .pr-console-body { padding: 1.1rem 1rem; }
+  #pricing .pr-console-name { font-size: 2rem; margin-top: 0.5rem; }
+  #pricing .pr-price { margin-top: 0.7rem; }
+  #pricing .pr-perks { margin-top: 0.8rem; gap: 0.35rem; }
+  #pricing .pr-perks li { font-size: 0.8rem; }
+  #pricing .pr-rule { padding: 0.75rem 0.85rem; gap: 0.7rem; }
+
+  /* Our facilities: shorter photo cards */
+  .gog-facilities { gap: 0.5rem; }
+  .gog-facility-art { aspect-ratio: 16 / 10; }
+  .gog-facility-label { padding: 0.5rem 0.4rem 0.55rem; font-size: 0.8rem; }
+
+  /* Popular games: all five in one row (no sideways scroll) */
+  .gog-games { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; gap: 0.35rem; }
+  .gog-game a { border-radius: 0.5rem; aspect-ratio: 3 / 4.4; }
+  .gog-game-name { padding: 1rem 0.25rem 0.3rem; font-size: 0.5rem; letter-spacing: 0.01em; }
+}
+/* Very small phones: facility chips back to 2×2 so labels stay readable. */
+@media (max-width: 359px) { .gog-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gog-chip { font-size: 0.78rem; } }
+
+/* Footer "Find us": the pin with the address beside it (one row, text left-aligned next to the pin). */
+.ft-map { align-items: center; gap: 0.75rem; margin-bottom: 0; text-transform: none; letter-spacing: 0; font-family: inherit; font-weight: 400; text-align: left; }
+.ft-map-text { display: flex; flex-direction: column; gap: 0.2rem; }
+.ft-map-label { font-family: var(--font-stat); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gog-gold, #f6c453); }
+.ft-map .ft-addr { margin: 0; text-align: left; }
+.ft-map:hover .ft-addr span { color: var(--gog-gold-hi, #ffe39a); }
+.ft-map-ic { flex: none; }
+@media (max-width: 899px) { .ft-right { align-items: center; } }
+
+/* Footer menu: a single centred row across the whole footer (desktop and phones). Text and gaps shrink with the
+   screen so all items fit on one line; on the narrowest phones it scrolls sideways instead of wrapping. */
+.ft-navrow { position: relative; z-index: 1; padding: 2.2rem 1rem 0.4rem; overflow-x: auto; scrollbar-width: none; }
+.ft-navrow::-webkit-scrollbar { display: none; }
+.site-bg footer.ft .ft-navrow .ft-nav { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: clamp(0.55rem, 2.6vw, 2.2rem); width: max-content; margin-inline: auto; }
+.site-bg footer.ft .ft-navrow .ft-nav li { flex: none; }
+.site-bg footer.ft .ft-navrow .ft-nav a { white-space: nowrap; font-size: clamp(0.6rem, 2.55vw, 0.95rem); letter-spacing: clamp(0.02em, 0.4vw, 0.08em); }
+@media (max-width: 639px) { .ft-navrow { padding-top: 1.8rem; } }
+
+/* Footer: tighter gap between the menu row and the logo (the logo PNG also carries ~11% empty space above the art). */
+.ft-navrow { padding-bottom: 0; }
+.ft-navrow + .ft-inner { padding-top: 0.9rem; }
+.ft-navrow + .ft-inner .ft-logo { margin-top: calc(clamp(9rem, 21vw, 14.5rem) * -0.09); }
+@media (max-width: 639px) { .ft-navrow + .ft-inner { padding-top: 0.6rem; } }
