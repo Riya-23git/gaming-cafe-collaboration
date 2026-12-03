@@ -4,7 +4,7 @@ import { attachReferrer } from '../growth/referrals.js';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import type { CustomerProfile } from '@gcs/types';
-import { emailUpdateSchema, emailVerifySchema, otpRequestSchema, otpVerifySchema, profileUpdateSchema, indianMobile, reviewCreateSchema } from '@gcs/validation';
+import { customerQuickLoginSchema, emailUpdateSchema,emailVerifySchema, otpRequestSchema, otpVerifySchema, profileUpdateSchema, indianMobile, reviewCreateSchema } from '@gcs/validation';
 import { pepperedHash } from '../../lib/crypto.js';
 import { assertCsrf, clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../../lib/cookies.js';
 import { AppError } from '../../lib/errors.js';
@@ -93,6 +93,31 @@ customerAuthRouter.post('/otp/verify', verifyLimiter, async (req, res) => {
   const session = await createTenantSession({ userId: user.id, kind: 'CUSTOMER' });
   requireContext().principal = { kind: 'customer', userId: user.id, tenantId, sessionId: session.sessionId };
   await audit({ action: isNew ? 'customer.registered' : 'customer.login', entityType: 'user', entityId: user.id });
+  sendSession(res, session, await loadCustomerProfile(user.id));
+});
+
+const quickLoginLimiter = rateLimit({ name: 'quick-login', limit: 20, windowSeconds: 600, onRedisError: 'closed' });
+
+/**
+ * Sign in with name + mobile number only (no OTP; the cafe's choice). New number: creates the account with that
+ * name. Existing number: signs in and fills the name only if the account had none (an existing name is kept).
+ */
+customerAuthRouter.post('/login', quickLoginLimiter, async (req, res) => {
+  const body = customerQuickLoginSchema.parse(req.body);
+  const db = tenantDb();
+  const tenantId = requireTenantId();
+  let user = await db.user.findFirst({ where: { phone: body.phone } });
+  const isNew = !user;
+  if (!user) {
+    user = await db.user.create({ data: { tenantId, phone: body.phone, name: body.name, referralCode: await uniqueReferralCode(), locale: locale(req) } });
+    await attachReferrer(user.id, body.referralCode);
+  } else {
+    if (user.status === 'BLOCKED') throw new AppError('FORBIDDEN', 'This account has been blocked. Please contact the cafe.');
+    user = await db.user.update({ where: { id: user.id }, data: { ...(user.name ? {} : { name: body.name }), lastLoginAt: new Date(), lockedUntil: null, status: 'ACTIVE' } });
+  }
+  const session = await createTenantSession({ userId: user.id, kind: 'CUSTOMER' });
+  requireContext().principal = { kind: 'customer', userId: user.id, tenantId, sessionId: session.sessionId };
+  await audit({ action: isNew ? 'customer.registered' : 'customer.login', entityType: 'user', entityId: user.id, after: { method: 'name_phone' } });
   sendSession(res, session, await loadCustomerProfile(user.id));
 });
 

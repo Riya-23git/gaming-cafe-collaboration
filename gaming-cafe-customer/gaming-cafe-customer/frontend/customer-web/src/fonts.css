@@ -100,3 +100,13 @@
 @font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/rajdhani-500-latin.woff2) format('woff2'); }
 @font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/rajdhani-600-latin.woff2) format('woff2'); }
 @font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/rajdhani-700-latin.woff2) format('woff2'); }
+
+/* Squada One (Google Fonts, SIL Open Font License 1.1: free for commercial use). Square, bold display face used for the
+   footer "GOD OF GAMERS" brand. Latin subset only (5.6 KB). */
+@font-face {
+  font-family: "Squada One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/squada-one-latin.woff2) format('woff2');
+}

@@ -41,7 +41,7 @@ export default function Page() {
   return (
     <main id="main" className="co mx-auto max-w-6xl px-5 pb-24 pt-24 md:px-8 md:pt-28">
       <Meta title="Checkout" noindex />
-      <Progress phase={phase.kind} />
+      <Progress phase={phase.kind} noPay={opts.advancePercent === 0} />
       {error && <Alert className="mt-6">{error}</Alert>}
       {phase.kind === 'review' && <Review data={d} opts={opts} onReserved={(id, status) => (status === 'CONFIRMED' ? void navigate(`/account/bookings/${id}?confirmed=1`) : setPhase({ kind: 'pay', bookingId: id }))} />}
       {phase.kind === 'pay' && <Pay bookingId={phase.bookingId} opts={opts} tz={tz} brand={d.site.branding?.primaryColor ?? '#8B5CF6'} onConfirming={() => setPhase({ kind: 'confirming', bookingId: phase.bookingId })} />}
@@ -50,9 +50,10 @@ export default function Page() {
   );
 }
 
-function Progress({ phase }: { phase: Phase['kind'] }) {
-  const steps = ['Review', 'Pay', 'Confirmed'];
-  const idx = phase === 'review' ? 0 : phase === 'pay' ? 1 : 2;
+/** Review → Pay → Confirmed; without an advance (pay at the cafe) there is no Pay stage. */
+function Progress({ phase, noPay }: { phase: Phase['kind']; noPay: boolean }) {
+  const steps = noPay ? ['Review', 'Confirmed'] : ['Review', 'Pay', 'Confirmed'];
+  const idx = phase === 'review' ? 0 : phase === 'pay' && !noPay ? 1 : steps.length - 1;
   return (
     <ol className="co-steps flex items-center gap-3 text-sm" aria-label="Checkout progress">
       {steps.map((s, i) => (
@@ -83,6 +84,7 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reserving, setReserving] = useState(false);
+  const [booked, setBooked] = useState<{ number: string; open: boolean } | null>(null);
   const seq = useRef(0);
 
   const body = useCallback(
@@ -115,8 +117,14 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
     setReserving(true);
     setError(null);
     try {
-      const r = await api.post<{ id: string; status: string }>('/api/v1/me/bookings', body());
+      const r = await api.post<{ id: string; status: string; bookingNumber: string }>('/api/v1/me/bookings', body());
       clearCart(); // the food is now part of this booking
+      // Confirmed at once (no advance to pay): stay on this page and show a "booking confirmed" message.
+      if (r.status === 'CONFIRMED') {
+        setBooked({ number: r.bookingNumber, open: true });
+        setReserving(false);
+        return;
+      }
       onReserved(r.id, r.status);
     } catch (e) {
       setError(errText(e));
@@ -134,8 +142,8 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
     );
   }
 
-  const blocked = reserving || loading || quote.coupon.status === 'INVALID';
-  const cta = reserving ? 'Holding your slot…' : compareMoney(quote.advanceRequired, '0.00') === 0 ? 'Confirm booking' : `Hold slot and pay ${inr(quote.advanceRequired)}`;
+  const blocked = Boolean(booked) || reserving || loading || quote.coupon.status === 'INVALID';
+  const cta = booked ? `Booked · ${booked.number}` : reserving ? 'Holding your slot…' :compareMoney(quote.advanceRequired, '0.00') === 0 ? 'Confirm booking' : `Hold slot and pay ${inr(quote.advanceRequired)}`;
   const qty = (id: string) => food[id] ?? 0;
   const setQty = (id: string, n: number) => setFood((f) => {
     const next = { ...f, [id]: Math.max(0, Math.min(20, n)) };
@@ -268,6 +276,20 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
           Free cancellation up to {durationLabel(opts.cancellation.cutoffMinutes) || 'the start'} before{opts.cancellation.refundPercent < 100 ? ` (${opts.cancellation.refundPercent}% refund)` : ''}.
         </p>
       </aside>
+
+      {/* "Booking confirmed" message on this page (no next page). */}
+      {booked?.open && (
+        <div className="co-done-backdrop" role="presentation" onClick={() => setBooked({ ...booked, open: false })}>
+          <div className="co-done" role="alertdialog" aria-modal="true" aria-labelledby="co-done-title" onClick={(e) => e.stopPropagation()}>
+            <p className="co-done-icon" aria-hidden>✓</p>
+            <h2 id="co-done-title" className="co-done-title">Booking confirmed!</h2>
+            <p className="co-done-num">{booked.number}</p>
+            <p className="co-done-when">{fmtDateTime(quote.startAt, tz)} to {fmtTime(quote.endAt, tz)}</p>
+            <p className="co-done-note">Show this booking number at the counter. Pay {inr(quote.total)} at the cafe.</p>
+            <button type="button" className="co-done-ok" autoFocus onClick={() => setBooked({ ...booked, open: false })}>OK</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -281,7 +303,8 @@ function PriceCard({ quote, loading }: { quote: QuoteResponse; loading: boolean 
     ...(compareMoney(quote.couponDiscount, '0.00') > 0 ? [[`Coupon ${quote.coupon.status === 'APPLIED' ? quote.coupon.code : ''}`, `-${quote.couponDiscount}`, true] as [string, string, boolean]] : []),
     ...(quote.loyalty.redeemed > 0 ? [[`${quote.loyalty.redeemed} points`, `-${quote.loyalty.discount}`, true] as [string, string, boolean]] : []),
   ];
-  const partial = compareMoney(quote.payAtCafe, '0.00') > 0;
+  // Split (pay now + pay at the cafe) only when there is an advance to pay now.
+  const partial = compareMoney(quote.payAtCafe, '0.00') > 0 && compareMoney(quote.advanceRequired, '0.00') > 0;
   return (
     <section aria-labelledby="price-title" aria-busy={loading} className="co-price rounded-[1.75rem] border border-line bg-bg-2 p-6">
       <h2 id="price-title" className="co-h flex items-center justify-between text-lg font-semibold">

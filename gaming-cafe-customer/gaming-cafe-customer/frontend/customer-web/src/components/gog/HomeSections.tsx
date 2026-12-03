@@ -45,12 +45,11 @@ function splitHeadline(text: string): { lead: string; mid: string; gold: string 
  */
 type Facility = { label: string; short: string; href?: string; photo?: string; pattern?: 'frost' | 'signal' };
 const FACILITIES: Facility[] = [
-  { label: 'Air Conditioned', short: 'AC Environment', photo: '/images/facilities/ac.jpg' },
-  { label: 'Free Wi-Fi', short: 'Free Wi-Fi', photo: '/images/facilities/wifi.jpg' },
+  { label: 'Air Conditioned', short: 'AC Environment', photo: '/images/facilities/ac-2.jpg' },
+  { label: 'Free Wi-Fi', short: 'Free Wi-Fi', photo: '/images/facilities/wifi-2.jpg' },
   { label: 'Snacks Available', short: 'Snacks Available', href: '/menu', photo: '/images/facilities/snacks.jpg' },
   { label: 'Premium Seating', short: 'Premium Seating', photo: '/images/facilities/seating.jpg' },
 ];
-const SETUPS_PHOTO = '/images/facilities/setups.jpg';
 
 /** Class + inline style that put a facility's photo (or pattern) behind a chip / card. */
 const bgProps = (f: Pick<Facility, 'photo' | 'pattern'>) => ({
@@ -58,10 +57,8 @@ const bgProps = (f: Pick<Facility, 'photo' | 'pattern'>) => ({
   style: f.photo ? ({ ['--bg-img' as string]: `url("${f.photo}")` } as CSSProperties) : undefined,
 });
 
-export function GogHero({ hero, cafeName, setups }: { hero: HeroContent; cafeName: string; setups: number }) {
+export function GogHero({ hero, cafeName }: { hero: HeroContent; cafeName: string }) {
   const h = splitHeadline(hero.headline || 'Enter the game. Experience the legend.');
-  const primary = hero.primaryCta ?? { label: 'Book Your Slot', href: '/book' };
-  const secondary = hero.secondaryCta ?? { label: 'Explore Setups', href: '/stations' };
   const media = hero.media?.url ? hero.media : null;
   return (
     <section className="gog-hero" aria-labelledby="hero-title">
@@ -80,14 +77,10 @@ export function GogHero({ hero, cafeName, setups }: { hero: HeroContent; cafeNam
             {h.mid && <span className="gog-h1-mid">{h.mid}</span>}
             <span className="gog-h1-gold">{h.gold}</span>
           </h1>
-          <p className="gog-hero-sub">{hero.subheadline || `Premium gaming arena · ${cafeName}`}</p>
-          <div className="gog-hero-cta">
-            <a href={primary.href} className="gog-btn gog-btn-gold">{primary.label}<IconArrow className="gog-btn-ic" /></a>
-            <a href={secondary.href} className="gog-btn gog-btn-ghost">{secondary.label}</a>
-          </div>
+          {/* Optional: shown only when the admin sets a supporting line (Website content → Homepage hero). */}
+          {hero.subheadline?.trim() && <p className="gog-hero-sub">{hero.subheadline}</p>}
         </div>
         <ul className="gog-chips" aria-label="Facilities">
-          {(() => { const b = bgProps({ photo: SETUPS_PHOTO }); return <li className={`gog-chip gog-chip-setups ${b.className}`} style={b.style}><span>{setups} Premium<br />Gaming Setups</span></li>; })()}
           {FACILITIES.map((f) => {
             const b = bgProps(f);
             return <li key={f.short} className={`gog-chip ${b.className}`} style={b.style}><span>{f.short}</span></li>;
@@ -111,7 +104,8 @@ export function GogSetups({ stations, games }: { stations: Station[]; games: Gam
     <section className="gog-section gog-wrap reveal" aria-labelledby="setups-title" id="setups">
       <GogTitle id="setups-title" sub="Premium console setups with ultimate comfort" action={<a href="/stations" className="gog-link">View all <IconArrow /></a>}>Our Gaming Setups</GogTitle>
       <ul className="gog-setups">
-        {stations.map((s, i) => {
+        {/* Home shows the first three setups; "View all" opens every station. */}
+        {stations.slice(0, 3).map((s, i) => {
           const img = stationImage(s, games);
           return (
             <li key={s.id} className="gog-card gog-setup gog-reveal" style={{ animationDelay: `${Math.min(i, 6) * 70}ms` }}>

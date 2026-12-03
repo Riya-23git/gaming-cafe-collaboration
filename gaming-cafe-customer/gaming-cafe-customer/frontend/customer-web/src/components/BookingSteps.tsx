@@ -35,8 +35,8 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
   const branchId = initial?.branchId ?? (branches.length === 1 ? branches[0]!.id : '');
   // No game picker on this page: the game comes from the link that opened it (/book?game=…), else any game.
   const [game] = useState(initial?.game && games.includes(initial.game) ? initial.game : '');
-  // No duration picker: the booking is the link's duration (/book?durationMinutes=…) or the shortest allowed (1 hr).
-  const [duration] = useState(initial?.durationMinutes && durations.includes(initial.durationMinutes) ? initial.durationMinutes : (durations.find((d) => d >= 60) ?? durations[0] ?? 60));
+  // Duration starts as the link's (/book?durationMinutes=…) or the shortest allowed (1 hr); "Many slots" grows it seat by seat.
+  const [duration, setDuration] = useState(initial?.durationMinutes && durations.includes(initial.durationMinutes) ? initial.durationMinutes : (durations.find((d) => d >= 60) ?? durations[0] ?? 60));
   const [date, setDate] = useState(() =>
     initial?.date && dates.includes(initial.date) ? initial.date : (dates.find((d) => startOptions(branches, branchId || undefined, d, today, nowMinute, duration, step).length > 0) ?? today),
   );
@@ -44,6 +44,21 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
   const options = startOptions(branches, branchId || undefined, date, today, nowMinute, duration, step);
   const [start, setStart] = useState<number>(initial?.startMinute ?? -1);
   const startValue = options.includes(start) ? start : (options[0] ?? -1);
+  const one = durations.find((d) => d >= 60) ?? durations[0] ?? 60;
+  const fits = (s: number, len: number) => len <= rules.maxBookingMinutes && startOptions(branches, branchId || undefined, date, today, nowMinute, len, step).includes(s);
+  /** Seat click: one seat = 1 hour; a seat next to the selection adds an hour, its first/last seat removes one, any other seat starts again. */
+  const pick = (m: number) => {
+    const end = startValue + duration;
+    if (startValue >= 0) {
+      if (m === end && fits(startValue, duration + one)) return setDuration(duration + one);
+      if (m === startValue - one && fits(m, duration + one)) { setStart(m); return setDuration(duration + one); }
+      if (duration > one && m === end - one) return setDuration(duration - one);
+      if (duration > one && m === startValue) { setStart(m + one); return setDuration(duration - one); }
+    }
+    setStart(m);
+    setDuration(one);
+  };
+  const pickDate = (d: string) => { setDate(d); setDuration(one); };
 
   const strip = useRef<HTMLDivElement>(null);
   const scrollDates = (dir: number) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: 'smooth' });
@@ -96,7 +111,7 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
         <button type="button" className="bk-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>
         <div ref={strip} className="bk-dates" role="radiogroup" aria-label={t('book_date')}>
           {dates.map((d) => (
-            <button key={d} type="button" role="radio" aria-checked={date === d} className={`bk-date${date === d ? ' is-on' : ''}`} onClick={() => setDate(d)}>
+            <button key={d} type="button" role="radio" aria-checked={date === d} className={`bk-date${date === d ? ' is-on' : ''}`} onClick={() => pickDate(d)}>
               <span className="bk-date-day">{day(d)}</span>
               <span className="bk-date-num">{dayNum(d)}</span>
             </button>
@@ -105,7 +120,7 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
         <button type="button" className="bk-arrow" aria-label="Later dates" onClick={() => scrollDates(1)}>›</button>
         </div>
 
-        <SlotTimeline date={date} game={game} players={players} {...(branchId ? { branchId } : {})} start={startValue} duration={duration} onPick={setStart} />
+        <SlotTimeline date={date} game={game} players={players} {...(branchId ? { branchId } : {})} start={startValue} duration={duration} onPick={pick} />
 
         {/* Start time comes from clicking a seat; duration is the cafe's minimum (1 hr). Kept for the plain-form submit. */}
         <input type="hidden" name="startMinute" value={startValue} />

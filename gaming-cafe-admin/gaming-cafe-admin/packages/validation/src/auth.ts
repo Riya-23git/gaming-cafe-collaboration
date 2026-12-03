@@ -14,7 +14,14 @@ export const otpVerifySchema = z.object({
   referralCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/).optional().catch(undefined),
 });
 
-export const totpCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app') });
+/** Customer sign-in without OTP: name + mobile number (the cafe chose this; there is no code check). */
+export const customerQuickLoginSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your name').max(120),
+  phone: indianMobile,
+  referralCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/).optional().catch(undefined),
+});
+
+export const totpCodeSchema =z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app') });
 
 export const mfaVerifySchema = totpCodeSchema.extend({ mfaToken: z.string().min(20).max(2000) });
 

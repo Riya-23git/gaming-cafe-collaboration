@@ -11,10 +11,10 @@ import type { ExperienceContent, FaqContent, HeroContent, OffersContent } from '
 import type { Data } from './+data.js';
 
 /**
- * Home page in the GOG black & gold design: hero + facilities → setups → pricing → facilities → games → location &
- * contact, with a sticky "Book your gaming slot" bar on phones. Content comes from the cafe's admin data.
+ * Home page in the GOG black & gold design: hero + facility chips → popular games → setups → pricing → facilities,
+ * with a sticky "Book your gaming slot" bar on phones. Content comes from the cafe's admin data.
  * Blocks that only appear when the cafe has that content (offers, tournaments, events, gallery, reviews, blog, FAQ)
- * still show between the games and the location.
+ * show after the facilities.
  */
 export default function Page() {
   const d = useData<Data>();
@@ -31,11 +31,11 @@ export default function Page() {
     <main id="main" className="gog">
       <Meta image={heroImg} jsonLd={[...localBusinessJsonLd(d.origin, site.tenant.name, d.branches, d.reviews, heroImg), ...(faq?.items.length ? [faqJsonLd(faq)] : [])]} />
 
-      <GogHero hero={hero} cafeName={site.tenant.name} setups={d.stations.length} />
+      <GogHero hero={hero} cafeName={site.tenant.name} />
+      <GogGames games={d.games} stations={d.stations} />
       <GogSetups stations={d.stations} games={d.games} />
       <GogPricing data={d.pricing} />
       <GogFacilities />
-      <GogGames games={d.games} stations={d.stations} />
 
       {experience && experience.items.length > 0 && <ExperienceStory items={experience.items} title={d.locale === 'ta' ? 'அனுபவம்' : `Inside ${site.tenant.name}`} />}
 

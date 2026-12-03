@@ -36,7 +36,6 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
   const tel = telLink(contact.phone);
   const policies = POLICY_KEYS.filter(([k]) => site.content[k]);
   const socials = SOCIAL.filter(([k]) => social[k]);
-  const logo = site.branding?.logoUrl;
 
   return (
     <footer className="ft">
@@ -48,7 +47,7 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
           ))}
         </ul>
       </nav>
-      {/* Three columns: contact (left), logo + copyright (centre), address (right). */}
+      {/* Three columns: contact (left), brand text + copyright (centre), address (right). */}
       <div className="ft-inner ft-cols">
         <div className="ft-left">
           {(tel || wa || contact.email) && (
@@ -61,8 +60,9 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
         </div>
 
         <div className="ft-center">
-          <a href="/" className="ft-logo" aria-label={`${site.tenant.name} home`}>
-            {logo ? <img src={logo} alt={site.tenant.name} width={320} height={200} /> : <span className="ft-name">{site.tenant.name}</span>}
+          {/* Brand as styled text (silver → gold) in place of the logo image. */}
+          <a href="/" className="ft-brand" aria-label="God of Gamers home">
+            <span className="ft-brand-name">God of Gamers</span>
           </a>
           {about && <p className="ft-about">{about}</p>}
           <p className="ft-copy">{t('ft_rights', { y: new Date().getFullYear(), name: site.tenant.name })}</p>
