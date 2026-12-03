@@ -45,15 +45,16 @@ function splitHeadline(text: string): { lead: string; mid: string; gold: string 
  */
 type Facility = { label: string; short: string; href?: string; photo?: string; pattern?: 'frost' | 'signal' };
 const FACILITIES: Facility[] = [
-  { label: 'Air Conditioned', short: 'AC Environment', photo: '/images/facilities/ac-2.jpg' },
+  { label: 'Air Conditioned', short: 'AC Environment', photo: '/images/facilities/ac-3.jpg' },
   { label: 'Free Wi-Fi', short: 'Free Wi-Fi', photo: '/images/facilities/wifi-2.jpg' },
-  { label: 'Snacks Available', short: 'Snacks Available', href: '/menu', photo: '/images/facilities/snacks.jpg' },
-  { label: 'Premium Seating', short: 'Premium Seating', photo: '/images/facilities/seating.jpg' },
+  { label: 'Snacks Available', short: 'Snacks Available', href: '/menu', photo: '/images/facilities/snacks-5.jpg' },
+  { label: 'Premium Seating', short: 'Premium Seating', photo: '/images/facilities/seating-3.jpg' },
 ];
 
 /** Class + inline style that put a facility's photo (or pattern) behind a chip / card. */
 const bgProps = (f: Pick<Facility, 'photo' | 'pattern'>) => ({
-  className: f.photo ? 'gog-has-photo' : `gog-bg-${f.pattern ?? 'frost'}`,
+  // gog-ph-<file> lets one photo get its own crop (e.g. zoom on the AC unit).
+  className: f.photo ? `gog-has-photo gog-ph-${f.photo.split('/').pop()!.split('.')[0]}` : `gog-bg-${f.pattern ?? 'frost'}`,
   style: f.photo ? ({ ['--bg-img' as string]: `url("${f.photo}")` } as CSSProperties) : undefined,
 });
 
@@ -137,25 +138,6 @@ export function GogPricing({ data }: { data: PricingData }) {
     <section className="gog-section gog-wrap reveal" aria-labelledby="pricing-title" id="pricing">
       <GogTitle id="pricing-title" sub="Play more. Save more." action={<a href="/pricing" className="gog-link">Full pricing <IconArrow /></a>}>Pricing &amp; Packages</GogTitle>
       <PricingNeon data={data} />
-    </section>
-  );
-}
-
-export function GogFacilities() {
-  return (
-    <section className="gog-section gog-wrap reveal" aria-labelledby="facilities-title" id="facilities">
-      <GogTitle id="facilities-title" sub="More than just gaming">Our Facilities</GogTitle>
-      <ul className="gog-facilities">
-        {FACILITIES.map((f, i) => {
-          const b = bgProps(f);
-          const inner = <><span aria-hidden className={`gog-facility-art ${b.className}`} style={b.style} /><span className="gog-facility-label">{f.label}</span></>;
-          return (
-            <li key={f.label} className="gog-card gog-facility gog-reveal" style={{ animationDelay: `${i * 80}ms` }}>
-              {f.href ? <a href={f.href} className="gog-facility-in">{inner}</a> : <div className="gog-facility-in">{inner}</div>}
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }

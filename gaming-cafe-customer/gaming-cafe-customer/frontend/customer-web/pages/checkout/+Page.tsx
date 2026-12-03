@@ -12,7 +12,6 @@ import { newIdempotencyKey, openCheckout, type OnlineCheckout } from '../../src/
 import { mmss, useCountdown } from '../../src/lib/useCountdown.js';
 import type { Data } from './+data.js';
 import { clearCart, readCart, writeCart } from '../../src/lib/food-cart.js';
-import { themeKey, themePosterUrl, themeVideoUrl } from '../../src/lib/theme-video.js';
 
 type Phase = { kind: 'review' } | { kind: 'pay'; bookingId: string } | { kind: 'confirming'; bookingId: string };
 const errText = (e: unknown) => (e instanceof ApiClientError ? e.message : e instanceof Error ? e.message : 'Something went wrong');
@@ -165,10 +164,10 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
       </div>
       <div className="space-y-6">
         <section aria-labelledby="sess-title" className="co-mission rounded-[1.75rem] border border-line bg-card p-6">
-          {themeKey(quote.stationName) && <video className="co-mission-bg" src={themeVideoUrl(themeKey(quote.stationName)!)} poster={themePosterUrl(themeKey(quote.stationName)!)} autoPlay muted loop playsInline aria-hidden="true" />}
           <p className="co-kicker">● Mission briefing</p>
           <p className="co-console text-sm text-brand-2">{consoleLabel(quote.consoleType)}</p>
-          <h1 id="sess-title" className="mt-1 text-3xl font-bold">{quote.stationName}</h1>
+          {/* No game name / clip here: just the session (the station is assigned for the chosen time). */}
+          <h1 id="sess-title" className="mt-1 text-3xl font-bold">Your gaming session</h1>
           <p className="mt-3 text-lg">
             {fmtDateTime(quote.startAt, tz)} to {fmtTime(quote.endAt, tz)}
           </p>
@@ -176,7 +175,7 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
             {durationLabel(quote.durationMinutes)}, {quote.players} player{quote.players > 1 ? 's' : ''}
           </p>
           <a href={`/book?date=${data.slot.date}&startMinute=${data.slot.startMinute}&durationMinutes=${data.slot.durationMinutes}&players=${data.slot.players}`} className="mt-4 inline-block text-sm text-brand-2 hover:underline">
-            Change time or station
+            Change time
           </a>
           {/* Amount on the right of the briefing: game, food (when added) and the live total from the server quote. */}
           <div className="co-amt" aria-live="polite">
@@ -391,13 +390,12 @@ function Pay({ bookingId, opts, tz, brand, onConfirming }: { bookingId: string; 
   return (
     <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
       <section aria-labelledby="pay-title" className="co-pay">
-        {/* Booking banner over the game's clip, with the hold countdown as a game timer. */}
+        {/* Booking banner with the hold countdown as a game timer. */}
         <div className="co-mission co-pay-banner rounded-[1.75rem] border border-line p-6">
-          {themeKey(b.station.name) && <video className="co-mission-bg" src={themeVideoUrl(themeKey(b.station.name)!)} poster={themePosterUrl(themeKey(b.station.name)!)} autoPlay muted loop playsInline aria-hidden="true" />}
           <p className="co-kicker">● Final stage · payment</p>
           <h1 id="pay-title" className="co-pay-title">Pay for <span>{b.bookingNumber}</span></h1>
           <p className="mt-2 text-lg text-white/85">
-            {b.station.name} · {fmtDateTime(b.startAt, tz)} to {fmtTime(b.endAt, tz)}
+            {fmtDateTime(b.startAt, tz)} to {fmtTime(b.endAt, tz)}
           </p>
           {holding && left !== null && (
             <p className={`co-timer${left < 120 ? ' is-low' : ''}`} role="timer" aria-live="off">

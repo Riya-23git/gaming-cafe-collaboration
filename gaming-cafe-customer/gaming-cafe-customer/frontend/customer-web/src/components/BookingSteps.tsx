@@ -43,10 +43,15 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
   const [players, setPlayers] = useState(Math.min(4, Math.max(1, initial?.players ?? 1)));
   const options = startOptions(branches, branchId || undefined, date, today, nowMinute, duration, step);
   const [start, setStart] = useState<number>(initial?.startMinute ?? -1);
-  const startValue = options.includes(start) ? start : (options[0] ?? -1);
+  // Nothing is pre-selected: the customer's first tap picks the hour (a time from the link counts as picked).
+  const [picked, setPicked] = useState(initial?.startMinute != null && initial.startMinute >= 0);
+  const startValue = picked && options.includes(start) ? start : -1;
   const one = durations.find((d) => d >= 60) ?? durations[0] ?? 60;
   const fits = (s: number, len: number) => len <= rules.maxBookingMinutes && startOptions(branches, branchId || undefined, date, today, nowMinute, len, step).includes(s);
-  /** Seat click: one seat = 1 hour; a seat next to the selection adds an hour, its first/last seat removes one, any other seat starts again. */
+  /**
+   * Seat tap. First tap = that hour. Then a seat next to the selection adds an hour, its first/last seat removes one,
+   * tapping the only selected seat clears it, any other seat picks that hour instead.
+   */
   const pick = (m: number) => {
     const end = startValue + duration;
     if (startValue >= 0) {
@@ -54,11 +59,13 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
       if (m === startValue - one && fits(m, duration + one)) { setStart(m); return setDuration(duration + one); }
       if (duration > one && m === end - one) return setDuration(duration - one);
       if (duration > one && m === startValue) { setStart(m + one); return setDuration(duration - one); }
+      if (m === startValue) { setPicked(false); return setDuration(one); }
     }
     setStart(m);
     setDuration(one);
+    setPicked(true);
   };
-  const pickDate = (d: string) => { setDate(d); setDuration(one); };
+  const pickDate = (d: string) => { setDate(d); setDuration(one); setPicked(false); };
 
   const strip = useRef<HTMLDivElement>(null);
   const scrollDates = (dir: number) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: 'smooth' });
@@ -138,6 +145,7 @@ export function BookingSteps({ branches, rules, games, today, nowMinute, initial
 
       <div className="bk-submit">
         <button type="submit" disabled={startValue < 0 || finding}>{finding ? t('bk_finding') : <>▶ {t('book_find')}</>}</button>
+        {startValue < 0 && options.length > 0 && <p className="bk-closed">Tap a green seat to pick your time.</p>}
         {!options.length && <p className="bk-closed">{t('book_closed')}</p>}
       </div>
     </form>

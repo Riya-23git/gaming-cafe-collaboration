@@ -2,7 +2,7 @@ import { useData } from 'vike-react/useData';
 import { FaqBlock, faqJsonLd, localBusinessJsonLd, MembershipsBlock, OffersBlock, ReviewsBlock } from '../../src/components/blocks.js';
 import { EventCard, TournamentCard } from '../../src/components/cards.js';
 import { ExperienceStory } from '../../src/components/ExperienceStory.js';
-import { GogBookBar, GogFacilities, GogGames, GogHero, GogPricing, GogSetups, GogTitle } from '../../src/components/gog/HomeSections.js';
+import { GogBookBar, GogGames, GogHero, GogPricing, GogSetups, GogTitle } from '../../src/components/gog/HomeSections.js';
 import { Img } from '../../src/components/Img.js';
 import { Meta } from '../../src/components/Meta.js';
 import { fmtDate } from '../../src/lib/format.js';
@@ -11,10 +11,10 @@ import type { ExperienceContent, FaqContent, HeroContent, OffersContent } from '
 import type { Data } from './+data.js';
 
 /**
- * Home page in the GOG black & gold design: hero + facility chips → popular games → setups → pricing → facilities,
+ * Home page in the GOG black & gold design: hero + facility chips → popular games → setups → pricing,
  * with a sticky "Book your gaming slot" bar on phones. Content comes from the cafe's admin data.
  * Blocks that only appear when the cafe has that content (offers, tournaments, events, gallery, reviews, blog, FAQ)
- * show after the facilities.
+ * show after the pricing.
  */
 export default function Page() {
   const d = useData<Data>();
@@ -35,7 +35,6 @@ export default function Page() {
       <GogGames games={d.games} stations={d.stations} />
       <GogSetups stations={d.stations} games={d.games} />
       <GogPricing data={d.pricing} />
-      <GogFacilities />
 
       {experience && experience.items.length > 0 && <ExperienceStory items={experience.items} title={d.locale === 'ta' ? 'அனுபவம்' : `Inside ${site.tenant.name}`} />}
 
