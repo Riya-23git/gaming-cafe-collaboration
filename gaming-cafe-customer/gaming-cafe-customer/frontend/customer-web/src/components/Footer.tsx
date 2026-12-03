@@ -39,25 +39,15 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
 
   return (
     <footer className="ft">
-      {/* Menu: one row across the full width, above the three columns. */}
-      <nav aria-label="Footer" className="ft-navrow">
-        <ul className="ft-nav">
-          {navItems(site).map((i) => (
-            <li key={i.href}><a href={i.href}>{t(i.key)}</a></li>
-          ))}
-        </ul>
-      </nav>
-      {/* Three columns: contact (left), brand text + copyright (centre), address (right). */}
-      <div className="ft-inner ft-cols">
-        <div className="ft-left">
-          {(tel || wa || contact.email) && (
-            <ul className="ft-contact">
-              {wa && <li><a className="ft-btn ft-btn-wa" href={wa} target="_blank" rel="noopener">{t('whatsapp')}</a></li>}
-              {tel && <li><a className="ft-btn" href={tel}>{t('call')} {contact.phone ? prettyPhone(contact.phone) : ''}</a></li>}
-              {contact.email && <li><a className="ft-btn" href={`mailto:${contact.email}`}>{contact.email}</a></li>}
-            </ul>
-          )}
-        </div>
+      {/* Three columns: menu (left), brand text + copyright (centre), address + contact buttons (right). Phones stack them. */}
+      <div className="ft-inner ft-cols ft-cols-v3">
+        <nav aria-label="Footer" className="ft-left ft-navcol">
+          <ul className="ft-nav">
+            {navItems(site).map((i) => (
+              <li key={i.href}><a href={i.href}>{t(i.key)}</a></li>
+            ))}
+          </ul>
+        </nav>
 
         <div className="ft-center">
           {/* Brand as styled text (silver → gold) in place of the logo image. */}
@@ -82,6 +72,13 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
               ))}
             </span>
           </a>
+          {(tel || wa || contact.email) && (
+            <ul className="ft-contact">
+              {wa && <li><a className="ft-btn ft-btn-wa" href={wa} target="_blank" rel="noopener">{t('whatsapp')}</a></li>}
+              {tel && <li><a className="ft-btn" href={tel}>{t('call')} {contact.phone ? prettyPhone(contact.phone) : ''}</a></li>}
+              {contact.email && <li><a className="ft-btn" href={`mailto:${contact.email}`}>{contact.email}</a></li>}
+            </ul>
+          )}
           {socials.length > 0 && (
             <ul className="ft-social" aria-label={t('footer_follow')}>
               {socials.map(([k, label]) => (
