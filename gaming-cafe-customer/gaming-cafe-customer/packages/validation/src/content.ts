@@ -34,6 +34,10 @@ export const contentSchemas = {
     secondaryCta: cta,
     media: z.object({ type: z.enum(['image', 'video']), url: optUrl, posterUrl: optUrl.optional(), alt: text(150) }),
   }),
+  /** Homepage hero cards under the headline (AC, Wi-Fi, Snacks, Seating…): label, background photo, optional link. */
+  facilities: z.object({
+    items: z.array(z.object({ label: text(40).min(1), photoUrl: optUrl, href: optUrl })).max(6),
+  }),
   seo: z.object({ title: text(70).min(5), description: text(160).min(20), ogImageUrl: optUrl }),
   contact: z.object({ phone: text(20), whatsapp: text(20), email: z.string().trim().max(190), note: text(300) }),
   social: z.object({ instagram: optUrl, facebook: optUrl, youtube: optUrl, x: optUrl, discord: optUrl }),
@@ -44,7 +48,8 @@ export const contentSchemas = {
       .max(8),
   }),
   faq: z.object({ items: z.array(z.object({ q: text(200).min(3), a: text(1500).min(1) })).max(40) }),
-  footer: z.object({ about: text(400) }),
+  /** brandName: the big brand text in the middle of the footer (empty → the cafe name). */
+  footer: z.object({ about: text(400), brandName: text(60).optional().default('') }),
   policy: z.object({ title: text(120).min(2), body: text(30_000).min(10) }),
   offers: z.object({
     items: z
@@ -62,7 +67,7 @@ export const contentSchemas = {
   }),
 } as const;
 
-export const CONTENT_KEYS = ['branding', 'hero', 'seo', 'contact', 'social', 'stats', 'experience', 'offers', 'faq', 'footer', 'policies.privacy', 'policies.terms', 'policies.refund'] as const;
+export const CONTENT_KEYS = ['branding', 'hero', 'facilities', 'seo', 'contact', 'social', 'stats', 'experience', 'offers', 'faq', 'footer', 'policies.privacy', 'policies.terms', 'policies.refund'] as const;
 export type ContentKey = (typeof CONTENT_KEYS)[number];
 
 export function schemaForContentKey(key: string) {

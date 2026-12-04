@@ -37,6 +37,19 @@ const LAYOUTS: Record<string, Def[]> = {
     { name: 'media.url', label: 'Background image', kind: 'image' },
     { name: 'media.alt', label: 'Image description (for screen readers)', kind: 'text' },
   ],
+  facilities: [
+    {
+      name: 'items',
+      label: 'Cards under the homepage headline (e.g. AC Environment, Free Wi-Fi, Snacks Available, Premium Seating)',
+      kind: 'list',
+      max: 6,
+      item: [
+        { name: 'label', label: 'Label', kind: 'text' },
+        { name: 'photoUrl', label: 'Background photo', kind: 'image', purpose: 'hero' },
+        { name: 'href', label: 'Link (optional)', kind: 'text', hint: 'e.g. /menu' },
+      ],
+    },
+  ],
   seo: [
     { name: 'title', label: 'Page title (≤ 70 characters)', kind: 'text' },
     { name: 'description', label: 'Search description (≤ 160 characters)', kind: 'textarea' },
@@ -68,12 +81,15 @@ const LAYOUTS: Record<string, Def[]> = {
       ],
     },
   ],
-  footer: [{ name: 'about', label: 'About text', kind: 'textarea' }],
+  footer: [
+    { name: 'brandName', label: 'Brand name (big text in the middle of the footer)', kind: 'text', hint: 'Empty = cafe name' },
+    { name: 'about', label: 'About text', kind: 'textarea' },
+  ],
   policy: [{ name: 'title', label: 'Title', kind: 'text' }, { name: 'body', label: 'Policy text', kind: 'textarea' }],
 };
 
 const LABELS: Record<ContentKey, string> = {
-  branding: 'Brand colours & logo', hero: 'Homepage hero', seo: 'Search & sharing (SEO)', contact: 'Contact', social: 'Social links', stats: 'Statistics', experience: 'Gaming experiences', offers: 'Offers', faq: 'FAQ', footer: 'Footer', 'policies.privacy': 'Privacy policy', 'policies.terms': 'Terms', 'policies.refund': 'Refund policy',
+  branding: 'Brand colours & logo', hero: 'Homepage hero', facilities: 'Homepage facility cards', seo: 'Search & sharing (SEO)', contact: 'Contact', social: 'Social links', stats: 'Statistics', experience: 'Gaming experiences', offers: 'Offers', faq: 'FAQ', footer: 'Footer', 'policies.privacy': 'Privacy policy', 'policies.terms': 'Terms', 'policies.refund': 'Refund policy',
 };
 
 const layoutFor = (key: string) => LAYOUTS[key.startsWith('policies.') ? 'policy' : key]!;
@@ -182,7 +198,8 @@ export function WebsitePage() {
   const { can } = useAuth();
   const profile = useProfile();
   const [key, setKey] = useState<ContentKey>('hero');
-  const [locale, setLocale] = useState('en');
+  // Website is English only (Tamil removed), so content is always edited in English.
+  const locale = 'en';
   const keys = CONTENT_KEYS.filter((k) => (k === 'branding' ? can('branding:manage') : can('content:manage')));
   if (!keys.length) return <p className="text-muted">You do not have access to website content.</p>;
   const current = keys.includes(key) ? key : keys[0]!;
@@ -191,7 +208,7 @@ export function WebsitePage() {
       <PageHeader
         title="Website"
         description="Edit, save as draft, then publish. Visitors only see published content."
-        actions={<a className="text-sm text-brand-2 hover:underline" href={`/${locale === 'ta' ? '?lang=ta' : ''}`} target="_blank" rel="noreferrer">View {profile.tenant.name} site ↗</a>}
+        actions={<a className="text-sm text-brand-2 hover:underline" href="/" target="_blank" rel="noreferrer">View {profile.tenant.name} site ↗</a>}
       />
       <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="Website sections" className="flex gap-1 overflow-x-auto lg:block lg:space-y-1">
@@ -202,10 +219,6 @@ export function WebsitePage() {
         <Card className="p-6">
           <div className="mb-5 flex items-center justify-between gap-4">
             <h2 className="text-lg font-semibold">{LABELS[current]}</h2>
-            <Select aria-label="Language" className="max-w-40" value={locale} onChange={(e) => setLocale(e.target.value)}>
-              <option value="en">English</option>
-              <option value="ta">தமிழ்</option>
-            </Select>
           </div>
           <Editor key={`${current}-${locale}`} contentKey={current} locale={locale} />
         </Card>

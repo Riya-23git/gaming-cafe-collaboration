@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import express, { Router } from 'express';
 import sharp, { type Metadata } from 'sharp';
 import { z } from 'zod';
@@ -184,6 +186,72 @@ uploadsRouter.post(
   },
 );
 
+/**
+ * Clip uploads for games and stations (Games / Stations → Video): raw body, MP4 or WebM, max 40 MB.
+ * The type comes from the file's magic bytes (not Content-Type); the file is stored as sent (no re-encoding) and
+ * counts against the plan's storage quota like images.
+ */
+const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
+const VIDEO_PURPOSES = ['station', 'game'] as const;
+
+export function sniffVideo(buf: Buffer): 'mp4' | 'webm' | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'webm';
+  if (buf.toString('ascii', 4, 8) === 'ftyp') {
+    const brand = buf.toString('ascii', 8, 12);
+    // ISO base media: avif/heic are images, not clips.
+    if (['avif', 'avis', 'heic', 'heix', 'mif1', 'msf1'].includes(brand)) return null;
+    return 'mp4';
+  }
+  return null;
+}
+
+uploadsRouter.post(
+  '/uploads/video',
+  requirePermission('dashboard:view'),
+  rateLimit({ name: 'uploads-video', limit: 30, windowSeconds: 3600, key: () => 'tenant', onRedisError: 'open' }),
+  express.raw({ type: () => true, limit: MAX_VIDEO_BYTES }),
+  async (req, res) => {
+    const purpose = z.enum(VIDEO_PURPOSES).parse(req.query.purpose);
+    const body = req.body as unknown;
+    if (!Buffer.isBuffer(body) || body.length === 0) throw new AppError('BAD_REQUEST', 'Send the video as the request body');
+    const kind = sniffVideo(body);
+    if (!kind) throw new AppError('VALIDATION_FAILED', 'Only MP4 or WebM videos are allowed');
+
+    const db = tenantDb();
+    const limitMb = requireTenant().plan?.limits.storageLimitMb ?? 0;
+    const used = (await db.fileUpload.aggregate({ _sum: { sizeBytes: true } }))._sum.sizeBytes ?? 0;
+    if (used + body.length > limitMb * 1024 * 1024)
+      throw new AppError('PLAN_LIMIT_REACHED', `Storage limit of ${limitMb} MB reached. Delete unused files or upgrade your plan.`);
+
+    const mime = kind === 'mp4' ? 'video/mp4' : 'video/webm';
+    const key = tenantStorageKey(purpose, randomBytes(10).toString('hex'), kind);
+    try {
+      await storage().put(key, body, mime);
+    } catch (err) {
+      logger.error({ err }, 'video upload storage failed');
+      throw new AppError('SERVICE_UNAVAILABLE', 'Could not store the video. Please try again.');
+    }
+    const url = storage().publicUrl(key);
+    const row = await db.fileUpload.create({
+      data: {
+        tenantId: requireTenantId(),
+        storageKey: key,
+        originalName: String(req.query.name ?? `${purpose}.${kind}`).slice(0, 255),
+        mimeType: mime,
+        sizeBytes: body.length,
+        width: null,
+        height: null,
+        variants: [],
+        purpose,
+        uploadedById: currentStaff().staffId,
+      },
+    });
+    await audit({ action: 'file.uploaded', entityType: 'file_upload', entityId: row.id, after: { purpose, bytes: body.length, kind } });
+    sendOk(res, { id: row.id, url }, undefined, 201);
+  },
+);
+
 uploadsRouter.get('/uploads', requirePermission('dashboard:view'), async (req, res) => {
   const purpose = z.enum(PURPOSES).optional().parse(req.query.purpose);
   const db = tenantDb();
@@ -216,12 +284,41 @@ filesRouter.get(/^\/(tenants\/.+)$/, async (req, res, next) => {
   const local = localStorage();
   if (!local) return next();
   const key = (req.params as unknown as Record<string, string>)[0] ?? '';
+  // Clips: stream with HTTP Range support so browsers can play and seek (Safari requires ranges).
+  const video = /\.(mp4|webm)$/.exec(key)?.[1];
+  if (video) {
+    try {
+      const path = local.path(key);
+      const { size } = await stat(path);
+      res.setHeader('Content-Type', video === 'mp4' ? 'video/mp4' : 'video/webm');
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+      if (m && (m[1] || m[2])) {
+        const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+        const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+        if (start >= size || start > end) {
+          res.status(416).setHeader('Content-Range', `bytes */${size}`).end();
+          return;
+        }
+        res.status(206).setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        createReadStream(path, { start, end }).pipe(res);
+        return;
+      }
+      res.setHeader('Content-Length', String(size));
+      createReadStream(path).pipe(res);
+    } catch {
+      res.status(404).json({ ok: false, error: { code: 'NOT_FOUND', message: 'File not found' } });
+    }
+    return;
+  }
   try {
     const buf = await local.read(key);
-    res.setHeader(
-      'Content-Type',
-      key.endsWith('.webp') ? 'image/webp' : 'application/octet-stream',
-    );
+    const ext = key.slice(key.lastIndexOf('.') + 1);
+    const types: Record<string, string> = { webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', avif: 'image/avif' };
+    res.setHeader('Content-Type', types[ext] ?? 'application/octet-stream');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(buf);

@@ -16,7 +16,7 @@ export interface StorageDriver {
   publicUrl(key: string): string;
 }
 
-const SAFE_KEY = /^tenants\/[a-z0-9]+\/[a-z-]+\/\d{4}\/\d{2}\/[A-Za-z0-9_-]+\.(webp|jpg|jpeg|png|avif|pdf)$/;
+const SAFE_KEY = /^tenants\/[a-z0-9]+\/[a-z-]+\/\d{4}\/\d{2}\/[A-Za-z0-9_-]+\.(webp|jpg|jpeg|png|avif|pdf|mp4|webm)$/;
 
 export function assertSafeKey(key: string): void {
   if (!SAFE_KEY.test(key)) throw new RangeError('Invalid storage key');

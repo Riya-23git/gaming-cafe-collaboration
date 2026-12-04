@@ -824,6 +824,7 @@ model Station {
   features          Json
   specifications    Json
   images            Json
+  videoUrl          String?       @map("video_url") @db.VarChar(500)
   basePricePerHour  Decimal       @map("base_price_per_hour") @db.Decimal(12, 2)
   status            StationStatus @default(ACTIVE)
   isActive          Boolean       @default(true) @map("is_active")
@@ -1060,6 +1061,7 @@ model Game {
   genre             GameGenre
   supportedConsoles Json      @map("supported_consoles")
   coverImageUrl     String?   @map("cover_image_url") @db.VarChar(500)
+  videoUrl          String?   @map("video_url") @db.VarChar(500)
   description       String?   @db.Text
   minPlayers        Int       @default(1) @map("min_players") @db.TinyInt
   maxPlayers        Int       @default(1) @map("max_players") @db.TinyInt

@@ -9,7 +9,7 @@ import { stationSchema } from '@gcs/validation';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
-import { MultiImageUpload } from '../components/image-upload.js';
+import { MultiImageUpload, VideoUpload } from '../components/image-upload.js';
 import { errText, ResourcePage, SaveBar } from '../components/kit.js';
 import { CONSOLE_LABEL, type BranchRow, type StationRow } from '../types.js';
 
@@ -62,6 +62,8 @@ function StationForm({ initial, save, saving, error }: { initial: StationRow | n
       />
       <Controller control={control} name="images" render={({ field }) => <MultiImageUpload purpose="station" value={field.value ?? []} onChange={field.onChange} />} />
       {e.images && <p role="alert" className="text-xs text-danger">{e.images.message ?? 'One of the photos is invalid'}</p>}
+      <Controller control={control} name="videoUrl" render={({ field }) => <VideoUpload purpose="station" label="Station clip" value={field.value} onChange={field.onChange} />} />
+      {e.videoUrl && <p role="alert" className="text-xs text-danger">{e.videoUrl.message}</p>}
       <Checkbox label="Bookable (shown on the website)" {...register('isActive')} />
       <SaveBar saving={saving} error={error} invalid={Object.keys(formState.errors).length > 0} />
     </form>
@@ -123,7 +125,7 @@ export function StationsPage() {
           </Select>
         }
         columns={[
-          { header: 'Station', cell: (s) => <div className="flex items-center gap-3">{s.images[0] ? <img src={s.images[0]} alt="" className="h-10 w-14 rounded object-cover" /> : <div className="h-10 w-14 rounded bg-elevated" />}<div><p className="font-medium">{s.name}</p><p className="text-xs text-muted">{s.code} · {s.branch.name}</p></div></div> },
+          { header: 'Station', cell: (s) => <div className="flex items-center gap-3">{s.images[0] ? <img src={s.images[0]} alt="" className="h-10 w-14 rounded object-cover" /> : <div className="h-10 w-14 rounded bg-elevated" />}<div><p className="font-medium">{s.name}</p><p className="text-xs text-muted">{s.code} · {s.branch.name}{s.videoUrl ? ' · ▶ video' : ''}</p></div></div> },
           { header: 'Console', cell: (s) => CONSOLE_LABEL[s.consoleType] },
           { header: 'Players', cell: (s) => s.maxPlayers },
           { header: 'Price / hr', cell: (s) => formatINR(s.basePricePerHour) },

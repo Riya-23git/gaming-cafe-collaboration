@@ -3,7 +3,7 @@ import { requireTenant } from '../../tenancy/context.js';
 import { tenantDb } from '../../tenancy/tenant-db.js';
 
 /** Content keys exposed on the public site. Draft content is never returned. */
-const PUBLIC_CONTENT_KEYS = ['hero', 'stats', 'experience', 'offers', 'contact', 'social', 'seo', 'footer', 'faq', 'policies.privacy', 'policies.terms', 'policies.refund'];
+const PUBLIC_CONTENT_KEYS = ['hero', 'facilities', 'stats', 'experience', 'offers', 'contact', 'social', 'seo', 'footer', 'faq', 'policies.privacy', 'policies.terms', 'policies.refund'];
 
 export async function getSiteBootstrap(locale: string): Promise<PublicSiteBootstrap> {
   const tenant = requireTenant();
@@ -89,6 +89,7 @@ export async function listPublicStations(filter: { branchId?: string; consoleTyp
       controllerCount: true,
       features: true,
       images: true,
+      videoUrl: true,
       basePricePerHour: true,
       status: true,
     },
@@ -112,6 +113,7 @@ export async function listPublicGames(filter: { q?: string; genre?: string; feat
       genre: true,
       supportedConsoles: true,
       coverImageUrl: true,
+      videoUrl: true,
       description: true,
       minPlayers: true,
       maxPlayers: true,

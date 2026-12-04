@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { Film, ImagePlus, X } from 'lucide-react';
 import { Spinner } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { errText } from './kit.js';
@@ -39,6 +39,57 @@ export function ImageUpload({ purpose, value, onChange, label = 'Image' }: { pur
               setError(null);
               try {
                 const res = await api.upload<{ url: string }>(`/api/v1/admin/uploads?purpose=${purpose}&name=${encodeURIComponent(file.name)}`, file);
+                onChange(res.url);
+              } catch (err) {
+                setError(errText(err));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </label>
+      </div>
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * Looping clip for a game or station (MP4/WebM, up to 40 MB): uploads to /admin/uploads/video and returns the public
+ * URL. The customer website plays it on the game / station cards, muted and looped.
+ */
+export function VideoUpload({ purpose, value, onChange, label = 'Video' }: { purpose: 'station' | 'game'; value: string | null | undefined; onChange: (url: string | null) => void; label?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{label} <span className="font-normal text-muted">(MP4 or WebM, up to 40 MB, plays muted on loop)</span></p>
+      <div className="flex items-center gap-3">
+        {value ? (
+          <div className="relative">
+            <video src={value} muted loop autoPlay playsInline className="h-20 w-32 rounded-lg border border-line object-cover" />
+            <button type="button" aria-label="Remove video" onClick={() => onChange(null)} className="absolute -right-2 -top-2 rounded-full bg-danger p-1 text-white">
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ) : null}
+        <label className="flex h-20 w-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line text-xs text-muted hover:border-brand-2 hover:text-ink">
+          {busy ? <Spinner /> : <Film className="h-5 w-5" aria-hidden />}
+          {busy ? 'Uploading' : value ? 'Replace video' : 'Upload video'}
+          <input
+            type="file"
+            accept="video/mp4,video/webm"
+            className="sr-only"
+            disabled={busy}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              if (file.size > 40 * 1024 * 1024) return setError('Videos must be under 40 MB');
+              setBusy(true);
+              setError(null);
+              try {
+                const res = await api.upload<{ url: string }>(`/api/v1/admin/uploads/video?purpose=${purpose}&name=${encodeURIComponent(file.name)}`, file);
                 onChange(res.url);
               } catch (err) {
                 setError(errText(err));

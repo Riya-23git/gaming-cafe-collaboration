@@ -16,6 +16,12 @@ const imageUrl = z
   .trim()
   .max(500)
   .refine((u) => /^\/api\/files\/tenants\/(?!.*\.\.)[A-Za-z0-9/_.-]+$/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u), 'Use an uploaded image or an https URL');
+/** Uploaded clip (MP4/WebM under /api/files/…) or an https link. */
+const videoUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((u) => /^\/api\/files\/tenants\/(?!.*\.\.)[A-Za-z0-9/_.-]+\.(mp4|webm)$/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u), 'Use an uploaded video or an https URL');
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24h)');
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -59,6 +65,7 @@ export const stationSchema = z.object({
   features: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   specifications: z.record(z.string().max(60), z.string().max(200)).default({}),
   images: z.array(imageUrl).max(10).default([]),
+  videoUrl: videoUrl.nullable().optional(),
   basePricePerHour: money,
   isActive: z.boolean().default(true),
   floorX: z.number().int().min(0).max(100).nullable().optional(),
@@ -83,6 +90,7 @@ export const gameSchema = z
     genre: z.enum(GAME_GENRES),
     supportedConsoles: z.array(z.enum(CONSOLE_TYPES)).min(1),
     coverImageUrl: imageUrl.nullable().optional(),
+    videoUrl: videoUrl.nullable().optional(),
     description: nullableText(4000),
     minPlayers: z.number().int().min(1).max(64),
     maxPlayers: z.number().int().min(1).max(64),

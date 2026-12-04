@@ -68,7 +68,7 @@ catalogueRouter.use(
     archive: true,
     beforeCreate: async () => assertWithinLimit('maxStations', await tenantDb().station.count({ where: { isActive: true } })),
     beforeWrite: async (input) => assertOwned(tenantDb(), 'branch', [input.branchId]),
-    toData: (i) => ({ ...i, screenSizeInches: i.screenSizeInches ?? null }),
+    toData: (i) => ({ ...i, screenSizeInches: i.screenSizeInches ?? null, videoUrl: i.videoUrl ?? null }),
   }),
 );
 
@@ -138,7 +138,7 @@ catalogueRouter.use(
     include: { stationGames: { select: { stationId: true } } },
     archive: true,
     beforeWrite: async (i) => assertOwned(tenantDb(), 'station', i.stationIds ?? []),
-    toData: ({ stationIds: _s, ...rest }) => ({ ...rest, coverImageUrl: rest.coverImageUrl ?? null }),
+    toData: ({ stationIds: _s, ...rest }) => ({ ...rest, coverImageUrl: rest.coverImageUrl ?? null, videoUrl: rest.videoUrl ?? null }),
     afterWrite: async (row, input) => {
       if (!input.stationIds) return;
       const tenantId = requireTenantId();

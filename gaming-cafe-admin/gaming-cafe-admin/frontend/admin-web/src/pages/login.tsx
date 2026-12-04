@@ -71,12 +71,19 @@ export function LoginPage() {
   if (state.status === 'signedIn') return <Navigate to="/" replace />;
 
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4 text-ink">
+    <main className="adm-login relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4 py-8 text-ink">
       <AmbientBackground />
-      <GlassPanel className="relative w-full max-w-md p-8">
-        <CafeLogo name="Cafe logo" className="mb-5 h-16 w-auto max-w-[14rem] object-contain" />
-        <p className="font-stat text-xs uppercase tracking-[0.3em] text-brand-2">Cafe Admin</p>
-        <h1 className="mt-2 text-2xl font-bold">{step.kind === 'mfa' ? 'Two-factor verification' : 'Sign in'}</h1>
+      {/* Same black & gold split card as the customer sign-in: game art left, form right. */}
+      <div className="adm-login-shell">
+      <aside className="adm-login-art" aria-hidden="true">
+        <img src={`${import.meta.env.BASE_URL}images/login-art.jpg`} alt="" />
+        <span className="adm-login-tag">● Cafe Admin</span>
+      </aside>
+      <GlassPanel className="adm-login-card relative w-full p-8">
+        <CafeLogo name="Cafe logo" className="mx-auto mb-4 h-12 w-auto max-w-[12rem] object-contain" />
+        <p className="adm-login-kicker">Staff only</p>
+        <h1 className="adm-login-title">{step.kind === 'mfa' ? 'Two-factor verification' : 'Welcome back'}</h1>
+        <p className="adm-login-sub">{step.kind === 'mfa' ? 'One more step to unlock the dashboard' : 'Sign in to run the cafe'}</p>
 
         {error && <Alert className="mt-5">{error}</Alert>}
 
@@ -115,6 +122,7 @@ export function LoginPage() {
           </form>
         )}
       </GlassPanel>
+      </div>
     </main>
   );
 }

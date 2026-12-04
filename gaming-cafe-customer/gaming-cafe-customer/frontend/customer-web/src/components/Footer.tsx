@@ -29,7 +29,10 @@ const prettyPhone = (p: string) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8
  */
 export function Footer({ site }: { site: PublicSiteBootstrap }) {
   const t = useT();
-  const about = (site.content.footer as { about?: string } | undefined)?.about;
+  const footer = site.content.footer as { about?: string; brandName?: string } | undefined;
+  const about = footer?.about;
+  // Website → Footer → Brand name in the admin; the built-in brand when it is not set.
+  const brand = footer?.brandName?.trim() || 'God of Gamers';
   const social = (site.content.social ?? {}) as SocialContent;
   const contact = contactOf(site);
   const wa = whatsappLink(contact.whatsapp, `Hi ${site.tenant.name}!`);
@@ -51,8 +54,8 @@ export function Footer({ site }: { site: PublicSiteBootstrap }) {
 
         <div className="ft-center">
           {/* Brand as styled text (silver → gold) in place of the logo image. */}
-          <a href="/" className="ft-brand" aria-label="God of Gamers home">
-            <span className="ft-brand-name">God of Gamers</span>
+          <a href="/" className="ft-brand" aria-label={`${brand} home`}>
+            <span className="ft-brand-name">{brand}</span>
           </a>
           {about && <p className="ft-about">{about}</p>}
           <p className="ft-copy">{t('ft_rights', { y: new Date().getFullYear(), name: site.tenant.name })}</p>

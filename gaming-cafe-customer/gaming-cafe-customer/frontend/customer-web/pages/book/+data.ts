@@ -32,6 +32,9 @@ export async function data(pageContext: PageContextServer) {
   const games = ((d.games ?? []) as Game[]).map((g) => g.title);
   // Each station is set up for one game and named after it, so a chosen game narrows the free stations to that one.
   const game = s.game && games.includes(s.game) ? s.game : null;
+  // Hero clip for the chosen game: uploaded in the admin (game, else its station); null → the bundled theme clip.
+  const same = (a: string) => game !== null && a.trim().toLowerCase() === game.toLowerCase();
+  const gameClip = game ? (((d.games ?? []) as Game[]).find((g) => same(g.title))?.videoUrl ?? stations.find((x) => same(x.name))?.videoUrl ?? null) : null;
   if (result && game) result = { ...result, available: result.available.filter((x) => x.name.trim().toLowerCase() === game.toLowerCase()) };
   return {
     ...d,
@@ -40,6 +43,7 @@ export async function data(pageContext: PageContextServer) {
     consoles: [...new Set(stations.map((x) => x.consoleType))] as ConsoleType[],
     games,
     game,
+    gameClip,
     query: { ...query, startMinute: Number(query.startMinute ?? -1), durationMinutes: Number(query.durationMinutes ?? 0), players: Number(query.players) || 1 },
     result,
     error,

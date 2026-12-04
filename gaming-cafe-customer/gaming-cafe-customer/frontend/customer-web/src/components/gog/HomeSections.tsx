@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { consoleLabel, inr } from '../../lib/format.js';
 import { themeKey, themePosterUrl, themeVideoUrl } from '../../lib/theme-video.js';
-import type { Game, HeroContent, PricingData, Station } from '../../lib/types.js';
+import type { FacilitiesContent, Game, HeroContent, PricingData, Station } from '../../lib/types.js';
 import { Img } from '../Img.js';
 import { PricingNeon } from '../PricingNeon.js';
 import { InViewVideo } from './InViewVideo.js';
@@ -58,8 +58,27 @@ const bgProps = (f: Pick<Facility, 'photo' | 'pattern'>) => ({
   style: f.photo ? ({ ['--bg-img' as string]: `url("${f.photo}")` } as CSSProperties) : undefined,
 });
 
-export function GogHero({ hero, cafeName }: { hero: HeroContent; cafeName: string }) {
+/**
+ * Facility cards from Website → Homepage facility cards (admin), else the built-in four. A card whose label matches a
+ * built-in one keeps that card's crop rules (gog-ph-<file> in styles.css) even with an uploaded photo.
+ */
+function facilityCards(items: FacilitiesContent['items'] | undefined): Array<Facility & { crop?: string }> {
+  if (!items?.length) return FACILITIES;
+  return items.map((i) => {
+    const builtIn = FACILITIES.find((f) => f.short.toLowerCase() === i.label.trim().toLowerCase());
+    return {
+      label: i.label,
+      short: i.label,
+      ...(i.href ? { href: i.href } : {}),
+      ...(i.photoUrl ? { photo: i.photoUrl } : {}),
+      ...(builtIn?.photo ? { crop: builtIn.photo.split('/').pop()!.split('.')[0] } : {}),
+    };
+  });
+}
+
+export function GogHero({ hero, facilities, cafeName }: { hero: HeroContent; facilities?: FacilitiesContent; cafeName: string }) {
   const h = splitHeadline(hero.headline || 'Enter the game. Experience the legend.');
+  const cards = facilityCards(facilities?.items);
   const media = hero.media?.url ? hero.media : null;
   return (
     <section className="gog-hero" aria-labelledby="hero-title">
@@ -82,9 +101,14 @@ export function GogHero({ hero, cafeName }: { hero: HeroContent; cafeName: strin
           {hero.subheadline?.trim() && <p className="gog-hero-sub">{hero.subheadline}</p>}
         </div>
         <ul className="gog-chips" aria-label="Facilities">
-          {FACILITIES.map((f) => {
+          {cards.map((f) => {
             const b = bgProps(f);
-            return <li key={f.short} className={`gog-chip ${b.className}`} style={b.style}><span>{f.short}</span></li>;
+            const cls = `gog-chip ${b.className}${f.crop ? ` gog-ph-${f.crop}` : ''}`;
+            return f.href ? (
+              <li key={f.short} className={cls} style={b.style}><a href={f.href} className="contents"><span>{f.short}</span></a></li>
+            ) : (
+              <li key={f.short} className={cls} style={b.style}><span>{f.short}</span></li>
+            );
           })}
         </ul>
       </div>
@@ -151,13 +175,16 @@ export function GogGames({ games, stations }: { games: Game[]; stations: Station
       <ul className="gog-games">
         {games.slice(0, 10).map((g, i) => {
           const key = themeKey(g.title);
-          // Game clip (public/videos/live-<key>.mp4) when the game has one; otherwise the cover / station photo as before.
-          const img = g.coverImageUrl ?? stations.find((s) => same(s.name, g.title))?.images?.[0] ?? (key ? themePosterUrl(key) : null);
+          const station = stations.find((s) => same(s.name, g.title));
+          // Clip uploaded in the admin (game, else its station), else the bundled clip (public/videos/live-<key>.mp4);
+          // otherwise the cover / station photo as before.
+          const img = g.coverImageUrl ?? station?.images?.[0] ?? (key ? themePosterUrl(key) : null);
+          const clip = g.videoUrl ?? station?.videoUrl ?? (key ? themeVideoUrl(key) : null);
           return (
             <li key={g.id} className="gog-game gog-reveal" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
               <a href={`/book?game=${encodeURIComponent(g.title)}`} aria-label={`Book ${g.title}`}>
-                {key ? (
-                  <InViewVideo src={themeVideoUrl(key)} poster={themePosterUrl(key)} className="h-full w-full object-cover" />
+                {clip ? (
+                  <InViewVideo src={clip} poster={(key ? themePosterUrl(key) : img) ?? undefined} className="h-full w-full object-cover" />
                 ) : img ? (
                   <Img src={img} alt="" sizes="(min-width:1024px) 18vw, 30vw" className="h-full w-full object-cover" />
                 ) : (

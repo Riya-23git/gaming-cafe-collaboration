@@ -75,3 +75,83 @@ dialog::backdrop { background: rgb(0 0 0 / 0.75); }
 [role="status"].animate-spin { color: var(--gold); }
 
 @media (prefers-reduced-motion: reduce) { aside nav a { transition: none; } }
+
+/* =====================================================================================================================
+   New booking (Bookings → New booking): Details → Review → Confirmed, same look as the customer checkout
+   (game stages, mission briefing card, "Your total" loot card, gold Confirm booking button).
+   ===================================================================================================================== */
+.nb-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; width: fit-content; padding: 0.8rem 1rem; border-radius: 1.1rem; border: 1px solid rgb(246 196 83 / 0.3); background: rgb(0 0 0 / 0.45); }
+.nb-steps li { display: flex; align-items: center; gap: 0.7rem; }
+.nb-step-no { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 999px; font-family: var(--font-stat); font-weight: 700; color: var(--color-muted); border: 1px solid var(--color-line); }
+.nb-steps li.is-done .nb-step-no { border: 0; color: #1d1404; background: var(--gold-lo); }
+.nb-steps li[aria-current="step"] .nb-step-no { border: 0; color: #1d1404; background: linear-gradient(135deg, #e0a526, #f6c453); box-shadow: 0 0 16px rgb(246 196 83 / 0.75); animation: nb-pulse 1.8s ease-in-out infinite; }
+.nb-step-label { display: flex; flex-direction: column; line-height: 1.1; font-family: var(--font-stat); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.85rem; color: var(--color-muted); }
+.nb-steps li[aria-current="step"] .nb-step-label { color: #fff; }
+.nb-step-label small { font-size: 0.6rem; letter-spacing: 0.2em; color: var(--gold-hi); }
+.nb-step-line { width: 2rem; height: 1px; background: var(--color-line); }
+.nb-steps li.is-done .nb-step-line { background: var(--gold-lo); }
+@keyframes nb-pulse { 0%, 100% { box-shadow: 0 0 16px rgb(246 196 83 / 0.75); } 50% { box-shadow: 0 0 4px rgb(246 196 83 / 0.4), 0 0 0 5px rgb(246 196 83 / 0.15); } }
+
+/* Mission briefing: session details, amount panel on the right (stacked below on narrow screens). */
+.nb-mission { position: relative; overflow: hidden; padding: 1.4rem; border-radius: 1.6rem; border: 1px solid rgb(246 196 83 / 0.5); background: #070605; box-shadow: 0 0 50px -18px rgb(246 196 83 / 0.7); }
+.nb-mission::before { content: ""; position: absolute; left: 1.5rem; right: 1.5rem; top: 0; height: 2px; background: linear-gradient(90deg, transparent, #e0a526, #f6c453, #e0a526, transparent); }
+.nb-kicker { font-family: var(--font-stat); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: #facc15; text-shadow: 0 0 10px rgb(250 204 21 / 0.5); }
+.nb-console { display: inline-block; margin-top: 0.6rem; padding: 0.15rem 0.55rem; border-radius: 0.35rem; font-family: var(--font-stat); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.12em; color: #1d1404; background: linear-gradient(90deg, #e0a526, #f6c453); }
+dialog .nb-title, .nb-title { margin-top: 0.3rem; font-family: var(--font-stat); font-weight: 900; font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em;
+  background-image: linear-gradient(90deg, #fff, #ffe39a 60%, #f9d276); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgb(246 196 83 / 0.4)); }
+.nb-link { font-size: 0.9rem; font-weight: 600; color: var(--gold-hi); }
+.nb-link:hover { text-decoration: underline; }
+.nb-amt { margin-top: 1.1rem; padding: 0.9rem 1.1rem; border-radius: 1rem; border: 1px solid rgb(246 196 83 / 0.45); background: rgb(6 5 4 / 0.72); box-shadow: 0 0 26px -8px rgb(246 196 83 / 0.7); }
+@media (min-width: 640px) { .nb-amt { position: absolute; right: 1.4rem; bottom: 1.4rem; margin-top: 0; min-width: 11.5rem; } }
+.nb-amt-row { display: flex; justify-content: space-between; gap: 1.5rem; font-size: 0.85rem; color: #d8d1c3; }
+.nb-amt-row strong { color: #fff; }
+.nb-amt-total { margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed rgb(255 255 255 / 0.18); display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; }
+.nb-amt-total span, .nb-total-label { font-family: var(--font-stat); font-weight: 800; font-size: 0.75rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-hi); }
+.nb-amt-total strong, .nb-total { font-family: var(--font-stat); font-weight: 900; font-size: 2rem; line-height: 1;
+  background-image: linear-gradient(90deg, #c88a14, #ffe39a 60%, #f6c453); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgb(246 196 83 / 0.5)); }
+
+/* Your total: loot card. */
+.nb-price { position: relative; overflow: hidden; padding: 1.3rem 1.4rem; border-radius: 1.6rem; border: 1px solid rgb(246 196 83 / 0.5); background: linear-gradient(170deg, #140f09, #0a0805 55%); box-shadow: 0 0 50px -16px rgb(246 196 83 / 0.65); }
+.nb-price::before { content: ""; position: absolute; left: 1.2rem; right: 1.2rem; top: 0; height: 2px; background: linear-gradient(90deg, transparent, #c88a14, #f6c453, transparent); }
+.nb-h { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-stat); font-weight: 800; font-size: 1.15rem; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+.nb-price-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px dashed rgb(255 255 255 / 0.08); color: #d8d1c3; }
+.nb-price-row dd { color: #fff; }
+.nb-total-row { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid rgb(255 255 255 / 0.1); display: flex; align-items: baseline; justify-content: space-between; }
+.nb-total { font-size: 2.6rem; }
+
+/* Confirm booking: big gold pill. */
+.nb-cta { display: block; width: 100%; padding: 1rem 1.5rem; border-radius: 999px; font-family: var(--font-stat); font-weight: 800; font-size: 1.05rem; letter-spacing: 0.12em; text-transform: uppercase; color: #1d1404;
+  background: linear-gradient(90deg, #e0a526, #f6c453, #e0a526); background-size: 200% 100%; box-shadow: 0 12px 30px -10px rgb(246 196 83 / 0.9); animation: nb-cta 2.4s ease-in-out infinite; transition: background-position 0.5s ease, transform 0.2s ease; }
+.nb-cta:hover:not(:disabled) { background-position: 100% 0; transform: translateY(-2px); }
+.nb-cta:disabled { opacity: 0.6; cursor: wait; }
+@keyframes nb-cta { 0%, 100% { box-shadow: 0 12px 30px -10px rgb(246 196 83 / 0.9); } 50% { box-shadow: 0 12px 34px -6px rgb(246 196 83 / 1), 0 0 0 4px rgb(246 196 83 / 0.15); } }
+
+/* Confirmed. */
+.nb-done { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem 1rem; border-radius: 1.6rem; border: 1px solid rgb(246 196 83 / 0.5); background: linear-gradient(170deg, #140f09, #0a0805 55%); box-shadow: 0 0 50px -16px rgb(246 196 83 / 0.65); }
+.nb-done-tick { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; margin-bottom: 0.6rem; border-radius: 999px; font-size: 1.8rem; font-weight: 900; color: #1d1404; background: linear-gradient(135deg, #e0a526, #f6c453); box-shadow: 0 0 26px rgb(246 196 83 / 0.8); }
+.nb-done-no { margin-top: 0.3rem; font-family: var(--font-stat); font-weight: 800; font-size: 1.2rem; letter-spacing: 0.1em; color: var(--gold-hi); }
+@media (prefers-reduced-motion: reduce) { .nb-steps li[aria-current="step"] .nb-step-no, .nb-cta { animation: none; } }
+
+/* ── Sign-in: black & gold split card, same look as the customer sign-in (game art left, form right). ── */
+.adm-login-shell { position: relative; z-index: 1; display: grid; width: 100%; max-width: 54rem; border-radius: 2rem; overflow: hidden; background: #15110b;
+  border: 1px solid rgb(246 196 83 / 0.35); box-shadow: 0 0 0 1px rgb(246 196 83 / 0.08), 0 0 70px -20px rgb(246 196 83 / 0.6), 0 40px 90px -40px rgb(0 0 0 / 0.95); }
+@media (min-width: 860px) { .adm-login-shell { grid-template-columns: 1.15fr 1fr; min-height: 30rem; } }
+.adm-login-art { position: relative; overflow: hidden; min-height: 12rem; margin: 0.5rem 0.5rem 0; border-radius: 1.6rem; background: #050507; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06); }
+@media (min-width: 860px) { .adm-login-art { margin: 0.75rem 0 0.75rem 0.75rem; } }
+.adm-login-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.adm-login-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 60%, rgb(0 0 0 / 0.55)); }
+.adm-login-tag { position: absolute; z-index: 1; left: 1.4rem; bottom: 1.2rem; font-family: var(--font-stat); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / 0.9); }
+.adm-login .adm-login-card { max-width: none; border: 0; border-radius: 0; box-shadow: none; background: #15110b; display: flex; flex-direction: column; justify-content: center; }
+@media (min-width: 860px) { .adm-login .adm-login-card { padding: 2rem 2.25rem; } }
+.adm-login-kicker { text-align: center; font-family: var(--font-stat); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: #facc15; text-shadow: 0 0 10px rgb(250 204 21 / 0.45); }
+.adm-login-title { margin-top: 0.5rem; text-align: center; font-size: 1.5rem; font-weight: 800; color: #fff; }
+.adm-login-sub { margin-top: 0.3rem; text-align: center; font-size: 0.82rem; color: #a1a1aa; }
+.adm-login-card label { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #d8c7a0; }
+.adm-login-card input { height: 3rem; border-radius: 0.75rem; font-size: 0.98rem; font-weight: 600; color: #fff; background: rgb(246 196 83 / 0.1); border: 1px solid rgb(246 196 83 / 0.35); }
+.adm-login-card input:focus { border-color: #f6c453; box-shadow: 0 0 0 3px rgb(246 196 83 / 0.22), 0 0 18px -4px rgb(246 196 83 / 0.6); }
+.adm-login-card button[type="submit"] { height: 3rem; border-radius: 0.75rem; font-family: var(--font-stat); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #1d1404;
+  background: linear-gradient(90deg, #e0a526, #f6c453); box-shadow: 0 12px 30px -10px rgb(246 196 83 / 0.9); transition: transform 0.2s ease, filter 0.2s ease; }
+.adm-login-card button[type="submit"]:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.adm-login-card button[type="submit"]:disabled { opacity: 0.55; }
+.adm-login-title::after { margin-left: auto; margin-right: auto; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.adm-login-shell, .adm-login-card { min-width: 0; }

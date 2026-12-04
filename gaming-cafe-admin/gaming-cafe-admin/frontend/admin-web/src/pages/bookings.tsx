@@ -312,10 +312,41 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
   );
 }
 
+type NewBookingForm = { stationId: string; date: string; startTime: string; durationMinutes: number; players: number; customerPhone: string; customerName: string; couponCode: string; notes: string };
+interface PricePreview { subtotal: string; segments: Array<{ from: string; to: string; minutes: number; hourlyRate: string; ruleName: string; amount: string }> }
+
+/** "1 hr", "1 hr 30 min", "45 min". */
+const durLabel = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return [h ? `${h} hr` : '', m ? `${m} min` : ''].filter(Boolean).join(' '); };
+const clockLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+/** Details → Review → Confirmed, styled like the customer checkout's game stages. */
+function NbSteps({ idx }: { idx: number }) {
+  const steps = ['Details', 'Review', 'Confirmed'];
+  return (
+    <ol className="nb-steps" aria-label="Booking progress">
+      {steps.map((s, i) => (
+        <li key={s} aria-current={i === idx ? 'step' : undefined} className={i < idx ? 'is-done' : undefined}>
+          <span className="nb-step-no">{i < idx ? '✓' : i + 1}</span>
+          <span className="nb-step-label"><small>Stage {i + 1}</small>{s}</span>
+          {i < steps.length - 1 && <span aria-hidden className="nb-step-line" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * Staff booking for walk-in and phone customers: fill the details, review the session and the price (from the pricing
+ * engine, same as the customer checkout), then confirm. The booking is confirmed at once and paid at the cafe.
+ */
 function NewBooking({ onDone }: { onDone: (id: string) => void }) {
   const stations = useQuery({ queryKey: ['stations-all'], queryFn: () => api.get<StationRow[]>('/api/v1/admin/stations?pageSize=100') });
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<{ booking: { slotIncrementMinutes: number; minBookingMinutes: number; maxBookingMinutes: number } }>('/api/v1/admin/settings') });
-  const { register, handleSubmit, setValue } = useForm({ defaultValues: { stationId: '', date: localDate(), startTime: '', durationMinutes: 60, players: 1, customerPhone: '', customerName: '', couponCode: '', notes: '' } });
+  const { register, handleSubmit, setValue, getValues } = useForm<NewBookingForm>({ defaultValues: { stationId: '', date: localDate(), startTime: '', durationMinutes: 60, players: 1, customerPhone: '', customerName: '', couponCode: '', notes: '' } });
+  const [phase, setPhase] = useState<'details' | 'review' | 'done'>('details');
+  const [quote, setQuote] = useState<PricePreview | null>(null);
+  const [needStation, setNeedStation] = useState(false);
+  const [created, setCreated] = useState<{ id: string; bookingNumber?: string; total?: string } | null>(null);
   useEffect(() => {
     const d = new Date();
     const step = settings.data?.booking.slotIncrementMinutes ?? 30;
@@ -323,43 +354,123 @@ function NewBooking({ onDone }: { onDone: (id: string) => void }) {
     setValue('startTime', minutesToHhmm(Math.min(m, 1410)));
     if (settings.data) setValue('durationMinutes', Math.max(settings.data.booking.minBookingMinutes, 60));
   }, [settings.data, setValue]);
+
+  const slot = (v: NewBookingForm) => {
+    const [h, mm] = v.startTime.split(':').map(Number);
+    return { stationId: v.stationId, date: v.date, startMinute: (h ?? 0) * 60 + (mm ?? 0), durationMinutes: Number(v.durationMinutes), players: Number(v.players) };
+  };
+  const preview = useMutation({
+    mutationFn: (v: NewBookingForm) => api.post<PricePreview>('/api/v1/admin/pricing/preview', slot(v)),
+    onSuccess: (q) => { setQuote(q); setPhase('review'); },
+  });
   const m = useMutation({
-    mutationFn: (v: { stationId: string; date: string; startTime: string; durationMinutes: number; players: number; customerPhone: string; customerName: string; couponCode: string; notes: string }) => {
-      const [h, mm] = v.startTime.split(':').map(Number);
-      return api.post<{ id: string }>('/api/v1/admin/bookings', {
-        stationId: v.stationId,
-        date: v.date,
-        startMinute: (h ?? 0) * 60 + (mm ?? 0),
-        durationMinutes: Number(v.durationMinutes),
-        players: Number(v.players),
+    mutationFn: (v: NewBookingForm) =>
+      api.post<{ id: string; bookingNumber?: string; total?: string }>('/api/v1/admin/bookings', {
+        ...slot(v),
         customerPhone: v.customerPhone,
         ...(v.customerName ? { customerName: v.customerName } : {}),
         ...(v.couponCode ? { couponCode: v.couponCode } : {}),
         ...(v.notes ? { notes: v.notes } : {}),
-      });
-    },
-    onSuccess: (r) => onDone(r.id),
+      }),
+    onSuccess: (r) => { setCreated(r); setPhase('done'); },
   });
-  const fe = apiFieldErrors(m.error);
+  // A field error from the server (phone, coupon, time…) belongs to the form: go back to Details to fix it.
+  const fe = apiFieldErrors(m.error ?? preview.error);
+  useEffect(() => { if (m.error && Object.keys(apiFieldErrors(m.error)).length) setPhase('details'); }, [m.error]);
+
   const step = settings.data?.booking.slotIncrementMinutes ?? 30;
   const durations: number[] = [];
   for (let d = settings.data?.booking.minBookingMinutes ?? 60; d <= Math.min(settings.data?.booking.maxBookingMinutes ?? 480, 480); d += step) durations.push(d);
+
+  const v = getValues();
+  const station = stations.data?.find((s) => s.id === v.stationId);
+  const first = quote?.segments[0];
+  const last = quote?.segments[quote.segments.length - 1];
+
   return (
-    <form className="max-h-[75vh] space-y-4 overflow-y-auto pr-1" onSubmit={handleSubmit((v) => m.mutate(v))} noValidate>
-      <p className="text-sm text-muted">For walk-in and phone customers. The booking is confirmed at once and paid at the cafe.</p>
-      <Field label="Station" error={fe.stationId}>{(ids) => <Select {...ids} {...register('stationId')}><option value="">Choose…</option>{stations.data?.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.name} ({CONSOLE_LABEL[s.consoleType] ?? s.consoleType}, {s.branch.name})</option>)}</Select>}</Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" {...register('date')} />}</Field>
-        <Field label="Start time" error={fe.startMinute}>{(ids) => <Input {...ids} type="time" step={step * 60} {...register('startTime')} />}</Field>
-        <Field label="Duration" error={fe.durationMinutes}>{(ids) => <Select {...ids} {...register('durationMinutes', { valueAsNumber: true })}>{durations.map((d) => <option key={d} value={d}>{d} min</option>)}</Select>}</Field>
-        <Field label="Players" error={fe.players}>{(ids) => <Input {...ids} type="number" min={1} max={16} {...register('players', { valueAsNumber: true })} />}</Field>
-        <Field label="Customer mobile" error={fe.customerPhone}>{(ids) => <Input {...ids} type="tel" placeholder="98765 43210" {...register('customerPhone')} />}</Field>
-        <Field label="Customer name (optional)" error={fe.customerName}>{(ids) => <Input {...ids} {...register('customerName')} />}</Field>
-        <Field label="Coupon (optional)" error={fe.couponCode}>{(ids) => <Input {...ids} {...register('couponCode')} />}</Field>
-      </div>
-      <Field label="Notes" error={fe.notes}>{(ids) => <Textarea {...ids} rows={2} {...register('notes')} />}</Field>
-      <SaveBar saving={m.isPending} error={m.error} label="Create booking" />
-    </form>
+    <div className="nb max-h-[75vh] overflow-y-auto pr-1">
+      <NbSteps idx={phase === 'details' ? 0 : phase === 'review' ? 1 : 2} />
+
+      {/* Stage 1: details (kept mounted so Change details keeps what was typed) */}
+      <form
+        className={`mt-5 space-y-4 ${phase === 'details' ? '' : 'hidden'}`}
+        onSubmit={handleSubmit((val) => { setNeedStation(!val.stationId); if (val.stationId) { m.reset(); preview.mutate(val); } })}
+        noValidate
+      >
+        <p className="text-sm text-muted">For walk-in and phone customers. The booking is confirmed at once and paid at the cafe.</p>
+        <Field label="Station" error={fe.stationId ?? (needStation ? 'Choose a station' : undefined)}>{(ids) => <Select {...ids} {...register('stationId')}><option value="">Choose…</option>{stations.data?.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.name} ({CONSOLE_LABEL[s.consoleType] ?? s.consoleType}, {s.branch.name})</option>)}</Select>}</Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" {...register('date')} />}</Field>
+          <Field label="Start time" error={fe.startMinute}>{(ids) => <Input {...ids} type="time" step={step * 60} {...register('startTime')} />}</Field>
+          <Field label="Duration" error={fe.durationMinutes}>{(ids) => <Select {...ids} {...register('durationMinutes', { valueAsNumber: true })}>{durations.map((d) => <option key={d} value={d}>{durLabel(d)}</option>)}</Select>}</Field>
+          <Field label="Players" error={fe.players}>{(ids) => <Input {...ids} type="number" min={1} max={16} {...register('players', { valueAsNumber: true })} />}</Field>
+          <Field label="Customer mobile" error={fe.customerPhone}>{(ids) => <Input {...ids} type="tel" placeholder="98765 43210" {...register('customerPhone')} />}</Field>
+          <Field label="Customer name (optional)" error={fe.customerName}>{(ids) => <Input {...ids} {...register('customerName')} />}</Field>
+          <Field label="Coupon (optional)" error={fe.couponCode}>{(ids) => <Input {...ids} {...register('couponCode')} />}</Field>
+        </div>
+        <Field label="Notes" error={fe.notes}>{(ids) => <Textarea {...ids} rows={2} {...register('notes')} />}</Field>
+        {(preview.error || m.error) && !Object.keys(fe).length && <Alert>{errText(preview.error ?? m.error)}</Alert>}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={preview.isPending}>{preview.isPending ? 'Checking price…' : 'Review booking'}</Button>
+        </div>
+      </form>
+
+      {/* Stage 2: review — mission briefing + your total + confirm */}
+      {phase === 'review' && quote && first && last && (
+        <div className="mt-5 space-y-4">
+          <section className="nb-mission" aria-labelledby="nb-title">
+            <p className="nb-kicker">● Mission briefing</p>
+            {station && <p className="nb-console">{CONSOLE_LABEL[station.consoleType] ?? station.consoleType}</p>}
+            <h3 id="nb-title" className="nb-title">Your gaming session</h3>
+            <p className="mt-2 text-lg text-ink">{when(first.from)} to {clockLabel(last.to)}</p>
+            <p className="text-muted">{durLabel(Number(v.durationMinutes))}, {v.players} player{Number(v.players) > 1 ? 's' : ''}</p>
+            <p className="mt-1 text-sm text-muted">
+              {station ? `${station.name} · ${station.branch.name}` : ''}
+              {v.customerName || v.customerPhone ? ` · ${[v.customerName, v.customerPhone].filter(Boolean).join(', ')}` : ''}
+            </p>
+            <button type="button" className="nb-link mt-3" onClick={() => setPhase('details')}>Change details</button>
+            <div className="nb-amt" aria-live="polite">
+              <p className="nb-amt-row"><span>Game</span><strong>{rupees(quote.subtotal)}</strong></p>
+              <p className="nb-amt-total"><span>Total</span><strong>{rupees(quote.subtotal)}</strong></p>
+            </div>
+          </section>
+
+          <section className="nb-price" aria-labelledby="nb-total-title">
+            <h3 id="nb-total-title" className="nb-h"><span aria-hidden>🎮</span>Your total</h3>
+            <dl className="mt-3">
+              {quote.segments.map((s) => (
+                <div key={s.from} className="nb-price-row">
+                  <dt>{durLabel(s.minutes)} at {rupees(s.hourlyRate)}/hr{s.ruleName !== 'Base price' ? ` · ${s.ruleName}` : ''}</dt>
+                  <dd>{rupees(s.amount)}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="nb-total-row">
+              <span className="nb-total-label">Total</span>
+              <strong className="nb-total">{rupees(quote.subtotal)}</strong>
+            </div>
+            {v.couponCode && <p className="mt-2 text-xs text-muted">Coupon {v.couponCode.toUpperCase()} is applied when you confirm.</p>}
+          </section>
+
+          {m.error && <Alert>{errText(m.error)}</Alert>}
+          <button type="button" className="nb-cta" disabled={m.isPending} onClick={() => m.mutate(getValues())}>
+            ▶ {m.isPending ? 'Confirming…' : 'Confirm booking'}
+          </button>
+          <p className="text-center text-sm text-muted">Pay at the cafe. The booking is confirmed straight away.</p>
+        </div>
+      )}
+
+      {/* Stage 3: confirmed */}
+      {phase === 'done' && created && (
+        <div className="nb-done mt-6">
+          <span className="nb-done-tick" aria-hidden>✓</span>
+          <h3 className="nb-title">Booking confirmed</h3>
+          {created.bookingNumber && <p className="nb-done-no">{created.bookingNumber}</p>}
+          {quote && first && last && <p className="mt-2 text-muted">{when(first.from)} to {clockLabel(last.to)} · {rupees(created.total ?? quote.subtotal)}</p>}
+          <Button className="mt-5" onClick={() => onDone(created.id)}>Open booking</Button>
+        </div>
+      )}
+    </div>
   );
 }
 

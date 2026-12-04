@@ -7,7 +7,7 @@ import { GAME_GENRES, gameSchema } from '@gcs/validation';
 import { Badge, Checkbox, Field, Input, Select, Textarea } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
-import { ImageUpload } from '../components/image-upload.js';
+import { ImageUpload, VideoUpload } from '../components/image-upload.js';
 import { ResourcePage, SaveBar } from '../components/kit.js';
 import { CONSOLE_LABEL, type GameRow, type StationRow } from '../types.js';
 
@@ -39,7 +39,11 @@ function GameForm({ initial, save, saving, error }: { initial: GameRow | null; s
         {e.supportedConsoles && <p className="mt-1 text-xs text-danger">{e.supportedConsoles.message ?? 'Choose at least one'}</p>}
       </fieldset>
       <Field label="Description" error={e.description?.message}>{(ids) => <Textarea {...ids} {...register('description')} />}</Field>
-      <Controller control={control} name="coverImageUrl" render={({ field }) => <ImageUpload purpose="game" label="Cover image" value={field.value} onChange={field.onChange} />} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Controller control={control} name="coverImageUrl" render={({ field }) => <ImageUpload purpose="game" label="Cover image" value={field.value} onChange={field.onChange} />} />
+        <Controller control={control} name="videoUrl" render={({ field }) => <VideoUpload purpose="game" label="Game clip" value={field.value} onChange={field.onChange} />} />
+      </div>
+      {e.videoUrl && <p role="alert" className="text-xs text-danger">{e.videoUrl.message}</p>}
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Installed on stations</legend>
         <div className="grid max-h-40 grid-cols-2 gap-2 overflow-y-auto">{stations.data?.map((s) => <Checkbox key={s.id} label={`${s.name} (${s.code})`} value={s.id} {...register('stationIds')} />)}</div>
@@ -67,7 +71,7 @@ export function GamesPage() {
         { header: 'Consoles', cell: (g) => g.supportedConsoles.map((c) => CONSOLE_LABEL[c]).join(', ') },
         { header: 'Players', cell: (g) => (g.minPlayers === g.maxPlayers ? g.minPlayers : `${g.minPlayers}–${g.maxPlayers}`) },
         { header: 'Stations', cell: (g) => g.stationGames.length },
-        { header: '', cell: (g) => <div className="flex gap-1">{g.isFeatured && <Badge tone="brand">featured</Badge>}{!g.isActive && <Badge>hidden</Badge>}</div> },
+        { header: '', cell: (g) => <div className="flex gap-1">{g.videoUrl && <Badge tone="brand">▶ video</Badge>}{g.isFeatured && <Badge tone="brand">featured</Badge>}{!g.isActive && <Badge>hidden</Badge>}</div> },
       ]}
       renderForm={(p) => <GameForm {...p} />}
     />

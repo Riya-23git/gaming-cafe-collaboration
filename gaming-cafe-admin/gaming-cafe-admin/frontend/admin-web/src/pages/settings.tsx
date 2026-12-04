@@ -56,7 +56,7 @@ export function SettingsPage() {
       {save.isSuccess && !formState.isDirty && <Alert tone="success" className="mt-4">Settings saved. Your website is already using them.</Alert>}
       {save.error && <Alert className="mt-4">{save.error instanceof ApiClientError ? save.error.message : 'Could not save'}</Alert>}
 
-      <form onSubmit={handleSubmit((v) => save.mutate(v))} className="mt-6 space-y-6" noValidate>
+      <form onSubmit={handleSubmit((v) => save.mutate({ ...v, defaultLocale: 'en', supportedLocales: ['en'] }))} className="mt-6 space-y-6" noValidate>
         <Card className="space-y-4 p-6">
           <h2 className="font-semibold">Business</h2>
           <Field label="Cafe name" error={err(errors, 'name')}>
@@ -70,22 +70,7 @@ export function SettingsPage() {
               {(ids) => <Input {...ids} disabled={!editable} {...register('gstin', { setValueAs: (v: string) => v || null })} />}
             </Field>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Default language" error={err(errors, 'defaultLocale')}>
-              {(ids) => (
-                <Select {...ids} disabled={!editable} {...register('defaultLocale')}>
-                  <option value="en">English</option>
-                  <option value="ta">தமிழ் (Tamil)</option>
-                </Select>
-              )}
-            </Field>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Website languages</legend>
-              <Checkbox label="English" value="en" disabled={!editable} {...register('supportedLocales')} />
-              <Checkbox label="தமிழ் (Tamil)" value="ta" disabled={!editable} {...register('supportedLocales')} />
-              {err(errors, 'supportedLocales') && <p className="text-xs text-danger">{err(errors, 'supportedLocales')}</p>}
-            </fieldset>
-          </div>
+          {/* The website is English only (Tamil removed): no language options here; save always sends English. */}
         </Card>
 
         <Card className="space-y-4 p-6">

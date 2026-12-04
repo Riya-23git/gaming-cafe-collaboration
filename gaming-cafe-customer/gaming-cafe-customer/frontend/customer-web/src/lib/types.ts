@@ -14,6 +14,8 @@ export interface Station {
   controllerCount: number;
   features: string[] | null;
   images: string[] | null;
+  /** Clip uploaded in the admin (Stations → Station clip); null → the bundled theme clip, if any. */
+  videoUrl?: string | null;
   basePricePerHour: string;
   status: string;
 }
@@ -28,6 +30,8 @@ export interface Game {
   genre: string;
   supportedConsoles: ConsoleType[];
   coverImageUrl: string | null;
+  /** Clip uploaded in the admin (Games → Game clip); null → the bundled theme clip, if any. */
+  videoUrl?: string | null;
   description: string | null;
   minPlayers: number;
   maxPlayers: number;
@@ -171,6 +175,11 @@ export interface AvailabilityResult {
 }
 
 /** CMS blocks (published content from Cafe Admin → Website). */
+/** Website → Homepage facility cards (admin). */
+export interface FacilitiesContent {
+  items: Array<{ label: string; photoUrl: string | null; href: string | null }>;
+}
+
 export interface HeroContent {
   eyebrow?: string;
   headline?: string;

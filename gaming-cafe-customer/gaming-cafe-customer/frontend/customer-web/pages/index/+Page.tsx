@@ -7,7 +7,7 @@ import { Img } from '../../src/components/Img.js';
 import { Meta } from '../../src/components/Meta.js';
 import { fmtDate } from '../../src/lib/format.js';
 import { useT } from '../../src/lib/i18n.js';
-import type { ExperienceContent, FaqContent, HeroContent, OffersContent } from '../../src/lib/types.js';
+import type { ExperienceContent, FacilitiesContent, FaqContent, HeroContent, OffersContent } from '../../src/lib/types.js';
 import type { Data } from './+data.js';
 
 /**
@@ -31,7 +31,7 @@ export default function Page() {
     <main id="main" className="gog">
       <Meta image={heroImg} jsonLd={[...localBusinessJsonLd(d.origin, site.tenant.name, d.branches, d.reviews, heroImg), ...(faq?.items.length ? [faqJsonLd(faq)] : [])]} />
 
-      <GogHero hero={hero} cafeName={site.tenant.name} />
+      <GogHero hero={hero} facilities={site.content.facilities as FacilitiesContent | undefined} cafeName={site.tenant.name} />
       <GogGames games={d.games} stations={d.stations} />
       <GogSetups stations={d.stations} games={d.games} />
       <GogPricing data={d.pricing} />
