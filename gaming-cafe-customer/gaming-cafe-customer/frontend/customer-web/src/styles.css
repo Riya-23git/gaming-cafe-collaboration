@@ -2479,6 +2479,9 @@ a.gog-facility-in:hover .gog-facility-label { color: var(--gog-gold-hi); }
 /* Gaming chair on white, like the Wi-Fi / coffee cards: the whole chair centred, white fills the rest. */
 .gog-has-photo.gog-ph-seating-3::before { background-size: auto 92%; background-position: 50% 20%; background-color: #fff; }
 .gog-facility-art.gog-has-photo.gog-ph-seating-3::before { background-size: auto 100%; background-position: 50% 50%; }
+/* Popcorn bucket and bean bag photos: fill the chip, subject kept above the label. */
+.gog-has-photo.gog-ph-snacks-popcorn::before { background-position: 50% 30%; }
+.gog-has-photo.gog-ph-seating-beanbag::before { background-position: 45% 35%; }
 
 
 /* Hero facility cards a little taller (all views). */

@@ -47,8 +47,8 @@ type Facility = { label: string; short: string; href?: string; photo?: string; p
 const FACILITIES: Facility[] = [
   { label: 'Air Conditioned', short: 'AC Environment', photo: '/images/facilities/ac-3.jpg' },
   { label: 'Free Wi-Fi', short: 'Free Wi-Fi', photo: '/images/facilities/wifi-2.jpg' },
-  { label: 'Snacks Available', short: 'Snacks Available', href: '/menu', photo: '/images/facilities/snacks-5.jpg' },
-  { label: 'Premium Seating', short: 'Premium Seating', photo: '/images/facilities/seating-3.jpg' },
+  { label: 'Snacks Available', short: 'Snacks Available', href: '/menu', photo: '/images/facilities/snacks-popcorn.jpg' },
+  { label: 'Premium Seating', short: 'Premium Seating', photo: '/images/facilities/seating-beanbag.jpg' },
 ];
 
 /** Class + inline style that put a facility's photo (or pattern) behind a chip / card. */
