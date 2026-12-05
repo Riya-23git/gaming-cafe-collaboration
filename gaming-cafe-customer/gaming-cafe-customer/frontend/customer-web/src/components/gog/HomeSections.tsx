@@ -4,7 +4,7 @@ import { themeKey, themePosterUrl, themeVideoUrl } from '../../lib/theme-video.j
 import type { FacilitiesContent, Game, HeroContent, PricingData, Station } from '../../lib/types.js';
 import { Img } from '../Img.js';
 import { PricingNeon } from '../PricingNeon.js';
-import { InViewVideo } from './InViewVideo.js';
+import { GamesCarousel3D } from './GamesCarousel3D.js';
 import {
   IconArrow, IconGamepad,
 } from './icons.js';
@@ -168,34 +168,10 @@ export function GogPricing({ data }: { data: PricingData }) {
 
 export function GogGames({ games, stations }: { games: Game[]; stations: Station[] }) {
   if (!games.length) return null;
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   return (
-    <section className="gog-section gog-wrap reveal" aria-labelledby="games-title" id="games">
+    <section className="gog-section gog-wrap reveal gog-games-3d" aria-labelledby="games-title" id="games">
       <GogTitle id="games-title" sub="Play your favourite titles" action={<a href="/games" className="gog-link">View all <IconArrow /></a>}>Popular Games</GogTitle>
-      <ul className="gog-games">
-        {games.slice(0, 10).map((g, i) => {
-          const key = themeKey(g.title);
-          const station = stations.find((s) => same(s.name, g.title));
-          // Clip uploaded in the admin (game, else its station), else the bundled clip (public/videos/live-<key>.mp4);
-          // otherwise the cover / station photo as before.
-          const img = g.coverImageUrl ?? station?.images?.[0] ?? (key ? themePosterUrl(key) : null);
-          const clip = g.videoUrl ?? station?.videoUrl ?? (key ? themeVideoUrl(key) : null);
-          return (
-            <li key={g.id} className="gog-game gog-reveal" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
-              <a href={`/book?game=${encodeURIComponent(g.title)}`} aria-label={`Book ${g.title}`}>
-                {clip ? (
-                  <InViewVideo src={clip} poster={(key ? themePosterUrl(key) : img) ?? undefined} className="h-full w-full object-cover" />
-                ) : img ? (
-                  <Img src={img} alt="" sizes="(min-width:1024px) 18vw, 30vw" className="h-full w-full object-cover" />
-                ) : (
-                  <span className="gog-game-ph"><IconGamepad /></span>
-                )}
-                <span className="gog-game-name">{g.title}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      <GamesCarousel3D games={games} stations={stations} />
     </section>
   );
 }

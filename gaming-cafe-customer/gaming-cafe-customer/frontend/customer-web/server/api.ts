@@ -31,7 +31,24 @@ export function visitorIp(headers: Record<string, string | string[] | undefined>
   return ip && /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : undefined;
 }
 
+/** `--mode demo` (pnpm demo / pnpm build:demo): answer from the bundled demo data, no backend needed. */
+// Vite/Vike replace `import.meta.env.MODE` at build/dev time; under plain Node (the production server) it is undefined.
+export const DEMO = (() => {
+  try {
+    return import.meta.env.MODE === 'demo';
+  } catch {
+    return false;
+  }
+})();
+
 export function apiGet<T>(path: string, host: string, timeoutMs = 4_000, clientIp?: string): Promise<T> {
+  if (DEMO) {
+    return import('../src/demo/fixtures.js').then(({ demoResponse }) => {
+      const r = demoResponse(path);
+      if (r.body.ok) return r.body.data as T;
+      throw new ApiError(r.status, r.body.error.code, r.body.error.message);
+    });
+  }
   const url = new URL(path, API_BASE);
   const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise<T>((resolve, reject) => {

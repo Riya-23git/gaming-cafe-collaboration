@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import type React from 'react';
 import { usePageContext } from 'vike-react/usePageContext';
 import type { PublicSiteBootstrap } from '@gcs/types';
 import { useT, type MsgKey } from '../lib/i18n.js';
 import { IconCalendar } from './gog/icons.js';
+import { can3D, getViewMode, setViewMode, type ViewMode } from '../lib/view-mode.js';
 
 interface NavItem {
   href: string;
@@ -41,6 +43,9 @@ function setCookie(name: string, value: string) {
   document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
+/** Language switcher (English / தமிழ்) is hidden: the site is English only. Set to true to bring it back. */
+const SHOW_TAMIL = false;
+
 export function Header({ site }: { site: PublicSiteBootstrap }) {
   const t = useT();
   const { urlPathname } = usePageContext();
@@ -48,6 +53,63 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
   const [open, setOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLUListElement>(null);
+  // 3D View / Classic View switch (shown only where the 3D world can run; decided in the browser)
+  const [view, setView] = useState<{ mode: ViewMode; ok: boolean } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('view');
+    const mode: ViewMode = q === '3d' ? '3d' : q === 'classic' ? 'classic' : getViewMode();
+    try {
+      if (q === '3d' || q === 'classic') window.localStorage.setItem('gcs-world', q);
+    } catch {
+      /* ignore */
+    }
+    if (q) {
+      // the choice is saved: show a clean address again
+      const u = new URL(window.location.href);
+      u.searchParams.delete('view');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+    setView({ mode, ok: can3D() });
+  }, []);
+  const viewBtn = view?.ok ? (
+    <button
+      type="button"
+      className={`view-toggle${view.mode === '3d' ? ' is-3d' : ''}`}
+      onClick={() => setViewMode(view.mode === '3d' ? 'classic' : '3d')}
+      aria-label={view.mode === '3d' ? 'Switch to the classic design' : 'Switch to the 3D design'}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="view-toggle-icon">
+        {view.mode === '3d' ? (
+          <path d="M4 5h16v4H4zM4 11h7v8H4zM13 11h7v8h-7z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        ) : (
+          <path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4zM12 12l8-4.6M12 12 4 7.4M12 12v9.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        )}
+      </svg>
+      <span>{view.mode === '3d' ? 'Classic View' : '3D View'}</span>
+    </button>
+  ) : null;
+  const pillRef = useRef<HTMLLIElement>(null);
+  /** Gold highlight that glides under the hovered link and rests on the current page's link. */
+  const placePill = (target: HTMLElement | null) => {
+    const pill = pillRef.current;
+    const nav = navRef.current;
+    if (!pill || !nav) return;
+    const el = target ?? nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!el) {
+      pill.style.opacity = '0';
+      return;
+    }
+    pill.style.opacity = '1';
+    pill.style.width = `${el.offsetWidth}px`;
+    pill.style.transform = `translateX(${el.offsetLeft}px)`;
+  };
+  // rest on the current page after each navigation (and once fonts have settled)
+  useEffect(() => {
+    placePill(null);
+    const t = window.setTimeout(() => placePill(null), 400);
+    return () => window.clearTimeout(t);
+  });
   const items = navItems(site);
   const primary = items.filter((i) => i.primary);
   const logo = site.branding?.logoUrl;
@@ -150,13 +212,16 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
         </div>
 
         <nav aria-label="Main" className="ml-auto hidden lg:block">
-          <ul className="flex items-center gap-1 text-sm">
+          <ul ref={navRef} className="nav-track flex items-center gap-1 text-sm" onMouseLeave={() => placePill(null)}>
+            <li aria-hidden className="nav-pill" ref={pillRef} />
             {primary.map((i) => (
               <li key={i.href}>
                 <a
                   href={i.href}
                   aria-current={isActive(i.href) ? 'page' : undefined}
                   className={`rounded-full px-3 py-2 transition-colors hover:text-ink ${isActive(i.href) ? 'text-ink' : 'text-muted'}`}
+                  onMouseEnter={(e) => placePill(e.currentTarget)}
+                  onFocus={(e) => placePill(e.currentTarget)}
                 >
                   {t(i.key)}
                 </a>
@@ -166,7 +231,8 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
         </nav>
 
         <div className="gog-header-actions ml-auto flex items-center gap-2 lg:ml-0">
-          {site.tenant.supportedLocales.includes('ta') && (
+          {viewBtn}
+          {SHOW_TAMIL && (
             <button
               type="button"
               onClick={() => switchLang(t.locale === 'ta' ? 'en' : 'ta')}
@@ -222,8 +288,8 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
           className="drawer-in h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-bg px-5 pb-10 pt-4 lg:hidden"
         >
           <ul className="divide-y divide-line/60">
-            {items.map((i) => (
-              <li key={i.href}>
+            {items.map((i, n) => (
+              <li key={i.href} style={{ ['--n' as string]: n } as React.CSSProperties}>
                 <a
                   href={i.href}
                   aria-current={isActive(i.href) ? 'page' : undefined}
@@ -239,10 +305,11 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
               </a>
             </li>
           </ul>
+          {viewBtn && <div className="drawer-view">{viewBtn}</div>}
           <a href="/book" className="drawer-book mt-8 flex w-full items-center justify-center rounded-full bg-brand-action px-6 py-4 font-semibold text-on-brand">
             {t('nav_book')}
           </a>
-          {site.tenant.supportedLocales.includes('ta') && (
+          {SHOW_TAMIL && (
             <div className="mt-6 flex gap-2" role="group" aria-label={t('language')}>
               {(['en', 'ta'] as const).map((l) => (
                 <button

@@ -3,9 +3,13 @@ import { FaqBlock, faqJsonLd, localBusinessJsonLd, MembershipsBlock, OffersBlock
 import { EventCard, TournamentCard } from '../../src/components/cards.js';
 import { ExperienceStory } from '../../src/components/ExperienceStory.js';
 import { GogBookBar, GogGames, GogHero, GogPricing, GogSetups, GogTitle } from '../../src/components/gog/HomeSections.js';
+import { Arena3D, Ribbons3D } from '../../src/components/gog/Arena3D.js';
+import { GameWorld, type WorldStation } from '../../src/components/gog/GameWorld.js';
+import { GoldScene3D } from '../../src/components/gog/GoldScene3D.js';
 import { Img } from '../../src/components/Img.js';
 import { Meta } from '../../src/components/Meta.js';
-import { fmtDate } from '../../src/lib/format.js';
+import { consoleLabel, fmtDate, inr } from '../../src/lib/format.js';
+import { themeKey, themePosterUrl, themeVideoUrl } from '../../src/lib/theme-video.js';
 import { useT } from '../../src/lib/i18n.js';
 import type { ExperienceContent, FacilitiesContent, FaqContent, HeroContent, OffersContent } from '../../src/lib/types.js';
 import type { Data } from './+data.js';
@@ -25,14 +29,41 @@ export default function Page() {
   const experience = site.content.experience as ExperienceContent | undefined;
   const faq = site.content.faq as FaqContent | undefined;
   const offers = site.content.offers as OffersContent | undefined;
+  // Words for the 3D ribbons and captions for the arena, all from the cafe's own stations and games.
+  const consoles = [...new Set(d.stations.map((s) => consoleLabel(s.consoleType)))];
+  const ribbonWords = [...consoles, ...d.games.slice(0, 6).map((g) => g.title), 'Book now'];
+  const arenaCaptions = [
+    ...(consoles.length ? [{ kicker: 'Next-gen setups', title: consoles.join(' · ') }] : []),
+    ...(d.games.length ? [{ kicker: 'Your favourite titles', title: d.games.slice(0, 3).map((g) => g.title).join(' · ') }] : []),
+    { kicker: 'Ready when you are', title: 'Book in seconds. Play for hours.' },
+  ];
+  // 3D game world: one pod per station (its own photo, or the matching game clip / poster).
+  const worldStations: WorldStation[] = d.stations.slice(0, 8).map((s) => {
+    const own = themeKey(s.name);
+    const k = own ?? d.games.map((g) => themeKey(g.title)).find(Boolean) ?? null;
+    // pod monitor: the station's video uploaded in the admin, else the bundled clip for its game
+    const video = s.videoUrl ?? (own ? themeVideoUrl(own) : null);
+    return { id: s.id, name: s.name, console: consoleLabel(s.consoleType), price: inr(s.basePricePerHour), video, poster: s.images?.[0] ?? (k ? themePosterUrl(k) : null) };
+  });
+  const worldMenu = [
+    { label: 'Stations', href: '/stations' },
+    ...(d.games.length ? [{ label: 'Games', href: '/games' }] : []),
+    { label: 'Pricing', href: '/pricing' },
+    { label: 'Contact', href: '/contact' },
+  ];
   const heroImg = hero.media?.type === 'image' ? hero.media.url : (hero.media?.posterUrl ?? null);
 
   return (
+    <GameWorld stations={worldStations} eyebrow={site.tenant.name} ctaTitle="Your seat is ready" menu={worldMenu}>
     <main id="main" className="gog">
       <Meta image={heroImg} jsonLd={[...localBusinessJsonLd(d.origin, site.tenant.name, d.branches, d.reviews, heroImg), ...(faq?.items.length ? [faqJsonLd(faq)] : [])]} />
 
       <GogHero hero={hero} facilities={site.content.facilities as FacilitiesContent | undefined} cafeName={site.tenant.name} />
+      {/* Fixed WebGL layer: above the hero video, below every section's content (see "3D layer" in styles.css). */}
+      <GoldScene3D />
+      <Ribbons3D words={ribbonWords} />
       <GogGames games={d.games} stations={d.stations} />
+      <Arena3D captions={arenaCaptions} />
       <GogSetups stations={d.stations} games={d.games} />
       <GogPricing data={d.pricing} />
 
@@ -110,5 +141,6 @@ export default function Page() {
 
       <GogBookBar />
     </main>
+    </GameWorld>
   );
 }

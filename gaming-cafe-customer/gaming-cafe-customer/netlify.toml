@@ -1,0 +1,7 @@
+# Design preview (no backend): Netlify builds the static demo site from this repo.
+[build]
+  command = "pnpm install --filter @gcs/customer-web... && pnpm build:demo"
+  publish = "frontend/customer-web/dist/client"
+
+[build.environment]
+  NODE_VERSION = "22"

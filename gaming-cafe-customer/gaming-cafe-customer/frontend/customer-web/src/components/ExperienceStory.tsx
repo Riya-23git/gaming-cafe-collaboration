@@ -12,6 +12,7 @@ export function ExperienceStory({ items, title }: { items: ExperienceContent['it
   useEffect(() => {
     const el = root.current;
     if (!el || items.length < 2) return;
+    if (document.documentElement.dataset.world) return; // inside the 3D game world it is a holo-panel, not a pinned story
     const mq = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
     let cleanup: (() => void) | undefined;
     let cancelled = false;

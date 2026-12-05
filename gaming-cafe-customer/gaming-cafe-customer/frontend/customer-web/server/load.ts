@@ -1,7 +1,7 @@
 import { render } from 'vike/abort';
 import type { PageContextServer } from 'vike/types';
 import type { PublicSiteBootstrap } from '@gcs/types';
-import { ApiError, apiGet, visitorIp } from './api.js';
+import { ApiError, apiGet, DEMO, visitorIp } from './api.js';
 
 export type Locale = 'en' | 'ta';
 
@@ -35,7 +35,8 @@ export async function loadPage<R extends Record<string, string>>(
   pageContext: PageContextServer,
   resources: R,
 ): Promise<{ site: PublicSiteBootstrap; host: string; origin: string; locale: Locale; path: string } & { [K in keyof R]: unknown }> {
-  const host = pageContext.headers?.host;
+  // Pre-rendering the demo build has no visitor request (no Host header): use a placeholder host.
+  const host = pageContext.headers?.host ?? (DEMO ? 'demo.local' : undefined);
   if (!host) throw render(404, 'This gaming cafe could not be found.');
   const q = pageContext.urlParsed.search.lang;
   const locale: Locale = q === 'ta' || q === 'en' ? q : cookie(pageContext.headers?.cookie, 'gcs_lang') === 'ta' ? 'ta' : 'en';

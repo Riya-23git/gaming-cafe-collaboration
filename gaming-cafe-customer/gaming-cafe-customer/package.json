@@ -11,6 +11,9 @@
   },
   "scripts": {
     "dev": "pnpm -r --parallel --filter \"./backend/*\" --filter \"./frontend/*\" dev",
+    "demo": "pnpm --filter @gcs/customer-web demo",
+    "build:demo": "pnpm --filter @gcs/customer-web build:demo",
+    "preview:demo": "pnpm --filter @gcs/customer-web preview:demo",
     "dev:backend": "pnpm --filter @gcs/api dev",
     "dev:frontend": "pnpm -r --parallel --filter \"./frontend/*\" dev",
     "build": "pnpm -r --filter \"./packages/*\" build && pnpm build:backend && pnpm build:frontend",
