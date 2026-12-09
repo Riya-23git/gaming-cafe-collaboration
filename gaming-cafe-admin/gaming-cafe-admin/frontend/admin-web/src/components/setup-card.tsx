@@ -6,13 +6,15 @@ import { SETUP_TYPE_LABEL, type StationRow } from '../types.js';
  * players", description. Setup management shows it with View bookings / Edit; the New booking wizard shows the
  * same card as a selectable option.
  */
-export function SetupCard({ setup: s, branchName, actions, selected, onSelect }: {
+export function SetupCard({ setup: s, branchName, actions, selected, onSelect, availability }: {
   setup: StationRow;
   branchName?: string;
   actions?: ReactNode;
   /** Selectable mode (New booking): the whole card is one button. */
   selected?: boolean;
   onSelect?: () => void;
+  /** Availability for the chosen day, e.g. { text: '5 slots free', tone: 'is-free' }. */
+  availability?: { text: string; tone: string; title?: string };
 }) {
   const status = !s.isActive ? ['Inactive', 'is-off'] : s.status === 'ACTIVE' ? ['Active', 'is-on'] : [s.status === 'MAINTENANCE' ? 'Maintenance' : 'Offline', 'is-warn'];
   const inner = (
@@ -32,6 +34,7 @@ export function SetupCard({ setup: s, branchName, actions, selected, onSelect }:
           <span>⏱ 1 hour</span>
           <span>👥 {s.maxPlayers > 1 ? `1 to ${s.maxPlayers} players` : '1 player'}</span>
         </span>
+        {availability && <span className={`setup-avail ${availability.tone}`} title={availability.title}><i aria-hidden />{availability.text}</span>}
         {s.description && <span className="setup-card-desc">{s.description}</span>}
         {branchName && <span className="setup-card-desc">{branchName}</span>}
         {onSelect ? <span className="setup-card-pick">{selected ? 'Selected · continue ›' : 'Select this setup ›'}</span> : actions && <span className="setup-card-actions">{actions}</span>}

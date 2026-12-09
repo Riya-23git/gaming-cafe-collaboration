@@ -430,7 +430,7 @@ interface OfficeQuote {
   gamingAmount: string;
   snacksAmount: string;
 }
-interface OfficeResult { id: string; bookingNumber: string; total: string; collected: string; change: string; paymentError: string | null; bookings: Array<{ id: string; bookingNumber: string; stationName: string; total: string; paid: string; outstanding: string; paymentStatus: string }> }
+interface OfficeResult { id: string; bookingNumber: string; total: string; collected: string; change: string; paymentError: string | null; bookings: Array<{ id: string; bookingNumber: string; stationName: string; startAt?: string; endAt?: string; total: string; paid: string; outstanding: string; paymentStatus: string }> }
 interface DeskCustomer { id: string; name: string | null; phone: string; status: string }
 type Verify = { result: 'FOUND' | 'NOT_FOUND' | 'NAME_MISMATCH' | 'BLOCKED'; customer: DeskCustomer | null };
 /** The customer the booking is for, chosen in the first step (kept for the whole booking). */
@@ -546,7 +546,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const stations = useQuery({ queryKey: ['stations-all'], queryFn: () => api.get<StationRow[]>('/api/v1/admin/stations?pageSize=100') });
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<{ booking: { slotIncrementMinutes: number; minBookingMinutes: number; maxBookingMinutes: number } }>('/api/v1/admin/settings') });
   const today = localDate();
-  const [f, setF] = useState({ phone: readBookingDraft()?.customer.phone ?? '', name: readBookingDraft()?.customer.name ?? '', date: today, startTime: '', durationMinutes: 60, players: 1, couponCode: '', notes: '' });
+  const [f, setF] = useState({ phone: readBookingDraft()?.customer.phone ?? '', name: readBookingDraft()?.customer.name ?? '', date: ((d) => (d && d >= today ? d : today))(readBookingDraft()?.date), startTime: '', durationMinutes: 60, players: 1, couponCode: '', notes: '' });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   // Back from Setup management ("Book this setup"): the customer and setup chosen there, used once.
   const [draft] = useState(() => { const d = readBookingDraft(); return d?.setupId ? d : null; });
@@ -559,6 +559,8 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const [picked, setPicked] = useState<string[]>(draft?.setupId ? [draft.setupId] : []);
   const [more, setMore] = useState(false);
   const [stage, setStage] = useState<WizStage>('when');
+  /** More sessions for the same customer on the same setup and day (the first one is f.startTime / f.durationMinutes). */
+  const [extra, setExtra] = useState<Win[]>([]);
   // Same day plan as the seat map (shared cache, refreshed live): used to block durations that overlap a booking.
   const sched = useQuery({ queryKey: ['desk-schedule', f.date], queryFn: () => api.get<DaySchedule>(`/api/v1/public/schedule?date=${f.date}`), enabled: /^\d{4}-\d{2}-\d{2}$/.test(f.date), refetchInterval: 30_000, retry: false });
   /** Tapped a booked seat: that hour and the other setups free then. */
@@ -591,7 +593,8 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const startMinute = hhmmToMinutes(f.startTime || '00:00');
   const slot = { date: f.date, startMinute, durationMinutes: f.durationMinutes, players: f.players };
   // Live price: re-quoted (debounced) whenever games, time, players, coupon, discount or customer change.
-  const quoteBody = picked.length && f.startTime ? JSON.stringify({ ...slot, stationIds: picked, ...(f.couponCode.trim() ? { couponCode: f.couponCode.trim() } : {}), ...(isMobile(f.phone) ? { customerPhone: f.phone } : {}), discount, ...(food.length ? { food } : {}) }) : null;
+  const extraWindows = extra.map((w) => ({ startMinute: w.start, durationMinutes: w.duration }));
+  const quoteBody = picked.length && f.startTime ? JSON.stringify({ ...slot, ...(extra.length ? { extraWindows } : {}), stationIds: picked, ...(f.couponCode.trim() ? { couponCode: f.couponCode.trim() } : {}), ...(isMobile(f.phone) ? { customerPhone: f.phone } : {}), discount, ...(food.length ? { food } : {}) }) : null;
   const [quoteKey, setQuoteKey] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setQuoteKey(quoteBody), 350);
@@ -613,6 +616,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         {
           stationId: picked[0],
           ...slot,
+          ...(extra.length ? { extraWindows } : {}),
           extraStationIds: picked.slice(1),
           customerPhone: f.phone,
           ...(customer ? { customerId: customer.id } : {}),
@@ -665,7 +669,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         <ul className="mx-auto mt-3 max-w-md space-y-1 text-left text-sm">
           {created.bookings.map((b) => (
             <li key={b.id} className="flex items-center justify-between gap-2">
-              <span><strong>{b.bookingNumber}</strong> · {b.stationName} · {rupees(b.total)}</span>
+              <span><strong>{b.bookingNumber}</strong> · {b.stationName}{b.startAt ? ` · ${clockLabel(b.startAt)}–${clockLabel(b.endAt!)}` : ''} · {rupees(b.total)}</span>
               <PaymentStatusBadge status={b.paymentStatus} />
             </li>
           ))}
@@ -683,20 +687,30 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
 
   const setup = primary;
   const startMin = f.startTime ? hhmmToMinutes(f.startTime) : null;
-  const endLabel = (len: number) => (startMin === null ? '' : to12h(minutesToHhmm((startMin + len) % 1440)));
   const liveSetup = sched.data?.stations.find((s) => s.id === picked[0]);
   /** The whole window [from, from+len) is free on the chosen setup: open hours, no booking, no maintenance. */
   const fits = (from: number, len: number) => !liveSetup || (liveSetup.operational
     && liveSetup.hours.some((h) => from >= h.open && from + len <= h.close)
     && !liveSetup.busy.some((b) => b < from + len && b + 15 > from)
     && !liveSetup.maintenance.some((x) => x.from < from + len && x.to > from));
-  const durationOk = (d: number) => startMin === null || fits(startMin, d);
-  /** Pick a start; keep the chosen length if it still fits there, otherwise the longest that does (shortest first). */
-  const pickStart = (mm: number) => {
-    setTaken(null);
-    const keep = fits(mm, f.durationMinutes) ? f.durationMinutes : durations.find((d) => fits(mm, d)) ?? f.durationMinutes;
-    setF((x) => ({ ...x, startTime: minutesToHhmm(mm), durationMinutes: keep }));
+  /** Every selected session, earliest first (one customer can take several separate times on this setup). */
+  const wins: Win[] = sortWins([...(startMin === null ? [] : [{ start: startMin, duration: f.durationMinutes }]), ...extra]);
+  const applyWins = (ws: Win[]) => {
+    const sorted = sortWins(ws);
+    const [first, ...rest] = sorted;
+    setF((x) => ({ ...x, startTime: first ? minutesToHhmm(first.start) : '', durationMinutes: first ? first.duration : x.durationMinutes }));
+    setExtra(rest);
   };
+  const minLen = settings.data?.booking.minBookingMinutes ?? 60;
+  /** Tap a seat: free → add that hour (joined to a session next to it); selected → take that hour out. */
+  const tapSeat = (mm: number) => { setTaken(null); applyWins(toggleSeat(wins, mm, minLen)); };
+  /** A length for session i: free on the setup and not running into the next selected session. */
+  const lenOk = (i: number, d: number) => { const w = wins[i]!; const nextW = wins[i + 1]; return fits(w.start, d) && (!nextW || w.start + d <= nextW.start); };
+  const setLen = (i: number, d: number) => applyWins(wins.map((w, j) => (j === i ? { ...w, duration: d } : w)));
+  const removeWin = (i: number) => applyWins(wins.filter((_, j) => j !== i));
+  const allLensOk = wins.length > 0 && wins.every((w, i) => lenOk(i, w.duration));
+  const winLabel = (w: Win) => `${to12h(minutesToHhmm(w.start % 1440))} – ${to12h(minutesToHhmm((w.start + w.duration) % 1440))}`;
+  const totalMinutes = wins.reduce((n, w) => n + w.duration, 0);
 
   const quoteError = quoteQ.error && quoteKey === quoteBody ? quoteQ.error : null;
   const collecting = cashMode ? totalPaise / 100 : payTenders ? paySum : 0;
@@ -706,8 +720,8 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
 
   const canGo: Record<WizStage, boolean> = {
     setup: Boolean(setup),
-    when: Boolean(setup && f.startTime),
-    duration: Boolean(setup && f.startTime && quote && !pricing && !quoteError && durationOk(f.durationMinutes)),
+    when: Boolean(setup && wins.length),
+    duration: Boolean(setup && wins.length && quote && !pricing && !quoteError && allLensOk),
     pay: Boolean(quote && !pricing && !payProblem),
     review: Boolean(ready),
   };
@@ -747,53 +761,71 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
           <section aria-label="Date and time" className="space-y-3">
             <h3 className="nbw-h">{setup.name} · date &amp; start time <button type="button" className="ml-2 text-xs font-semibold normal-case tracking-normal text-gold-300 underline-offset-4 hover:underline" onClick={() => go('setup')}>Change setup</button></h3>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-              <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value && e.target.value >= today) { setTaken(null); setF((x) => ({ ...x, date: e.target.value, startTime: '' })); } }} />}</Field>
+              <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value && e.target.value >= today) { setTaken(null); setF((x) => ({ ...x, date: e.target.value, startTime: '' })); setExtra([]); } }} />}</Field>
               <PlayerPicker label="Players" value={f.players} max={maxPlayers} error={fe.players} onChange={(n) => set('players', n)} />
             </div>
             <p className="text-sm font-medium">
-              Start time{' '}
-              {f.startTime ? <span className="text-violet-300">· {to12h(f.startTime)}</span> : <span className="font-normal text-muted">· tap a green seat</span>}
+              Time slots{' '}
+              <span className="font-normal text-muted">· tap one or more green seats (tap again to remove). Seats next to each other join into one session.</span>
             </p>
-            <SlotSeats date={f.date} stationIds={picked} start={startMin} duration={f.durationMinutes} onPick={pickStart} onBooked={(minute, options) => setTaken({ minute, options })} />
+            <SlotSeats date={f.date} stationIds={picked} start={null} duration={0} windows={wins} onPick={tapSeat} onBooked={(minute, options) => setTaken({ minute, options })} />
+            {wins.length > 0 && (
+              <div className="nbw-wins" aria-live="polite">
+                <span className="nbw-wins-title">{wins.length === 1 ? '1 session' : `${wins.length} sessions`} · {durLabel(totalMinutes)}</span>
+                {wins.map((w, i) => (
+                  <span key={w.start} className="nbw-win">{winLabel(w)}<button type="button" aria-label={`Remove ${winLabel(w)}`} onClick={() => removeWin(i)}>✕</button></span>
+                ))}
+              </div>
+            )}
             {taken && (
               <div className="nb-taken" role="alert">
                 <p>{taken.options.length ? `This time slot is already booked. Please select another setup (${taken.options.slice(0, 3).map((o) => o.name).join(' or ')}).` : 'This time slot is already booked. No other setups are available for the selected time. Please choose another time.'}</p>
                 {taken.options.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {taken.options.map((o) => (
-                      <button key={o.id} type="button" className={pill(false)} onClick={() => { setPicked([o.id]); setTaken(null); setF((x) => ({ ...x, startTime: minutesToHhmm(taken.minute), durationMinutes: durations[0] ?? x.durationMinutes })); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
+                      <button key={o.id} type="button" className={pill(false)} onClick={() => { setPicked([o.id]); setTaken(null); applyWins([{ start: taken.minute, duration: durations[0] ?? 60 }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
                     ))}
                   </div>
                 )}
               </div>
             )}
-            {(fe.startMinute || (tried && !f.startTime)) && <p className="text-sm text-danger">{fe.startMinute ?? 'Tap a green seat to pick the start time'}</p>}
+            {(fe.startMinute || (tried && !f.startTime)) && <p className="text-sm text-danger">{fe.startMinute ?? 'Tap a green seat to pick a time'}</p>}
           </section>
         )}
 
-        {stage === 'duration' && setup && startMin !== null && (
+        {stage === 'duration' && setup && wins.length > 0 && (
           <section aria-label="Duration" className="space-y-4">
-            <h3 className="nbw-h">How long?</h3>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Duration">
-              {durations.map((d) => {
-                const ok = durationOk(d);
-                return <button key={d} type="button" role="radio" aria-checked={f.durationMinutes === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot or closing time'} className={`${pill(f.durationMinutes === d)} disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through`} onClick={() => set('durationMinutes', d)}>{durLabel(d)}</button>;
-              })}
-            </div>
+            <h3 className="nbw-h">How long?{wins.length > 1 && <span className="ml-2 text-xs font-normal normal-case tracking-normal text-muted">· set each session</span>}</h3>
+            {wins.map((w, i) => (
+              <div key={w.start} className="nbw-sess">
+                <div className="nbw-sess-head">
+                  <strong>{wins.length > 1 ? `Session ${i + 1}` : 'Session'}</strong>
+                  <span>{winLabel(w)} · {durLabel(w.duration)}</span>
+                  {wins.length > 1 && <button type="button" onClick={() => removeWin(i)}>Remove</button>}
+                </div>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Duration of session ${i + 1}`}>
+                  {durations.map((d) => {
+                    const ok = lenOk(i, d);
+                    return <button key={d} type="button" role="radio" aria-checked={w.duration === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot, another session or closing time'} className={`${pill(w.duration === d)} disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through`} onClick={() => setLen(i, d)}>{durLabel(d)}</button>;
+                  })}
+                </div>
+              </div>
+            ))}
             {fe.durationMinutes && <p className="text-sm text-danger">{fe.durationMinutes}</p>}
+            {fe.extraWindows && <p className="text-sm text-danger">{fe.extraWindows}</p>}
             <div className="nbw-time">
-              <div><span>Start</span><strong>{to12h(f.startTime)}</strong></div>
-              <span aria-hidden>→</span>
-              <div><span>End</span><strong>{endLabel(f.durationMinutes)}</strong></div>
-              <div><span>Duration</span><strong>{durLabel(f.durationMinutes)}</strong></div>
+              <div><span>Sessions</span><strong>{wins.length}</strong></div>
+              <div><span>First start</span><strong>{to12h(minutesToHhmm(wins[0]!.start))}</strong></div>
+              <div><span>Last end</span><strong>{to12h(minutesToHhmm((wins[wins.length - 1]!.start + wins[wins.length - 1]!.duration) % 1440))}</strong></div>
+              <div><span>Total time</span><strong>{durLabel(totalMinutes)}</strong></div>
             </div>
             <div aria-live="polite">
               {quoteError ? (
                 <Alert>{errText(quoteError)}</Alert>
               ) : !quote || pricing ? (
-                <p className="text-sm text-muted"><Spinner /> Checking {setup.name} is free for the whole time…</p>
+                <p className="text-sm text-muted"><Spinner /> Checking {setup.name} is free for every session…</p>
               ) : (
-                <p className="nbw-ok">✓ {setup.name} is free {to12h(f.startTime)} – {endLabel(f.durationMinutes)} · {rupees(quote.gamingAmount)}</p>
+                <p className="nbw-ok">✓ {setup.name} is free for {wins.length === 1 ? winLabel(wins[0]!) : `all ${wins.length} sessions`} · {rupees(quote.gamingAmount)}</p>
               )}
             </div>
           </section>
@@ -858,14 +890,16 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
               <div><dt>Customer</dt><dd>{customer?.name} · {customer?.phone}</dd></div>
               <div><dt>Setup</dt><dd>{setup.name} · {SETUP_TYPE_LABEL[setup.consoleType] ?? setup.consoleType}</dd></div>
               <div><dt>Date</dt><dd>{new Date(`${f.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
-              <div><dt>Time</dt><dd>{to12h(f.startTime)} – {endLabel(f.durationMinutes)} ({durLabel(f.durationMinutes)})</dd></div>
+              <div><dt>{wins.length > 1 ? `Time (${wins.length} sessions)` : 'Time'}</dt><dd>{wins.map((w) => <span key={w.start} className="block">{winLabel(w)} ({durLabel(w.duration)})</span>)}</dd></div>
               <div><dt>Players</dt><dd>{f.players}</dd></div>
               <div><dt>Payment</dt><dd>{payMethodLabel}{collecting > 0 ? ` · ${rupees(collecting)} now` : ''}</dd></div>
               <div><dt>Payment status</dt><dd>{payStatus ? payStatusLabel[payStatus] : '…'}</dd></div>
             </dl>
             {quote && (
               <div className="nb-sum-amt mt-4">
-                <p><span>Gaming ({rupees(setup.basePricePerHour)}/hr pricing)</span><strong>{rupees(quote.gamingAmount)}</strong></p>
+                {quote.lines.length > 1
+                  ? quote.lines.map((l) => <p key={l.startAt}><span>{clockLabel(l.startAt)} – {clockLabel(l.endAt)}</span><strong>{rupees(l.total)}</strong></p>)
+                  : <p><span>Gaming ({rupees(setup.basePricePerHour)}/hr pricing)</span><strong>{rupees(quote.gamingAmount)}</strong></p>}
                 {Number(quote.snacksAmount) > 0 && <p><span>Snacks ({quote.food.reduce((a, x) => a + x.quantity, 0)})</span><strong>{rupees(quote.snacksAmount)}</strong></p>}
                 {Number(quote.discount) > 0 && <p><span>Discount</span><strong>−{rupees(quote.discount)}</strong></p>}
                 <p className="nb-sum-total"><span>Total</span><strong>{rupees(quote.total)}</strong></p>
@@ -896,6 +930,32 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
       </div>
     </form>
   );
+}
+
+/** One selected session: minutes from local midnight. */
+interface Win { start: number; duration: number }
+const sortWins = (ws: Win[]) => [...ws].sort((a, b) => a.start - b.start);
+/** Joins sessions that touch or overlap (2–3 PM + 3–4 PM → 2–4 PM). */
+function mergeWins(ws: Win[]): Win[] {
+  const out: Win[] = [];
+  for (const w of sortWins(ws)) {
+    const last = out[out.length - 1];
+    if (last && last.start + last.duration >= w.start) last.duration = Math.max(last.duration, w.start + w.duration - last.start);
+    else out.push({ ...w });
+  }
+  return out;
+}
+const SEAT = 60;
+/** Seat tap: a selected hour comes out of its session (splitting it if needed); a free hour is added and joined. */
+function toggleSeat(ws: Win[], m: number, minLen: number): Win[] {
+  const hit = ws.find((w) => w.start < m + SEAT && w.start + w.duration > m);
+  if (!hit) return ws.length >= 6 ? ws : mergeWins([...ws, { start: m, duration: SEAT }]);
+  const end = hit.start + hit.duration;
+  const parts = [
+    { start: hit.start, duration: m - hit.start },
+    { start: m + SEAT, duration: end - (m + SEAT) },
+  ].filter((p) => p.duration >= Math.min(minLen, SEAT) && p.duration > 0);
+  return sortWins([...ws.filter((w) => w !== hit), ...parts]);
 }
 
 type WizStage = 'setup' | 'when' | 'duration' | 'pay' | 'review';

@@ -10,6 +10,31 @@ export interface DaySchedule {
 }
 
 const CELL = 60; // one seat = one hour
+
+type SchedStation = DaySchedule['stations'][number];
+/** True when the setup can take a booking from `from` to `to` (same rule as the customer website). */
+export function setupFreeFor(s: SchedStation, from: number, to: number, nowMinute: number): boolean {
+  if (!s.operational || from < nowMinute) return false;
+  if (!s.hours.some((h) => from >= h.open && to <= h.close)) return false;
+  if (s.busy.some((b) => b < to && b + 15 > from)) return false;
+  return !s.maintenance.some((x) => x.from < to && x.to > from);
+}
+/** Free 1-hour slots a setup still has that day: -1 = not taking bookings (switched off / maintenance / not listed). */
+export function freeHours(d: DaySchedule | undefined, id: string): number | null {
+  if (!d) return null;
+  const s = d.stations.find((x) => x.id === id);
+  if (!s || !s.operational) return -1;
+  let n = 0;
+  for (const h of s.hours) for (let m = Math.ceil(h.open / 60) * 60; m + 60 <= h.close; m += 60) if (setupFreeFor(s, m, m + 60, d.nowMinute)) n++;
+  return n;
+}
+/** Badge text + tone for a free-hours count (same words as the customer website). */
+export function availabilityBadge(free: number | null): { text: string; tone: 'is-free' | 'is-full' | '' } {
+  if (free === null) return { text: 'Checking…', tone: '' };
+  if (free < 0) return { text: 'Not available', tone: 'is-full' };
+  if (free === 0) return { text: 'Fully booked', tone: 'is-full' };
+  return { text: `${free} ${free === 1 ? 'slot' : 'slots'} free`, tone: 'is-free' };
+}
 const ROW = 360; // six seats per row
 type State = 'free' | 'booked' | 'closed' | 'past';
 
@@ -45,12 +70,14 @@ function Seat() {
  * Green = free on every picked game (or on any game when none is picked yet), red = booked, grey = closed or past,
  * purple = the selected time (start + duration). Tapping a green seat sets the start time.
  */
-export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked }: {
+export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked, windows }: {
   date: string;
   stationIds: string[];
   start: number | null;
   duration: number;
   onPick: (minute: number) => void;
+  /** Several selected sessions (one customer, separate times); drawn like start/duration. */
+  windows?: Array<{ start: number; duration: number }>;
   /** A booked seat was tapped: the other setups that are free for that hour (empty = none). */
   onBooked?: (minute: number, freeSetups: Array<{ id: string; name: string }>) => void;
 }) {
@@ -80,7 +107,7 @@ export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked 
   const rows: number[] = [];
   for (let r = 0; r < 1440; r += ROW) if (Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).some((m) => stateOf(m) !== 'closed')) rows.push(r);
   if (!rows.length) return <p className="text-sm text-muted">The cafe is closed on this day.</p>;
-  const inPick = (m: number) => start !== null && m < start + duration && m + CELL > start;
+  const inPick = (m: number) => (start !== null && m < start + duration && m + CELL > start) || Boolean(windows?.some((w) => m < w.start + w.duration && m + CELL > w.start));
 
   return (
     <div className="rounded-2xl border border-line bg-black/20 p-3 sm:p-4">

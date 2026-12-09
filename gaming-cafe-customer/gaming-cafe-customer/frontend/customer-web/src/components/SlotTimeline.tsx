@@ -14,12 +14,14 @@ type CellState = 'free' | 'booked' | 'closed' | 'past';
  * own slots, so only the chosen setup's bookings colour the seats. Free seats pick the time; a booked seat is
  * tappable too and asks the page to suggest the other setups free at that time; closed and past seats do nothing.
  */
-export function SlotTimeline({ data, error, stationId, start, duration, onPick, onBooked }: {
+export function SlotTimeline({ data, error, stationId, start, duration, windows, onPick, onBooked }: {
   data: DaySchedule | null;
   error: boolean;
   stationId: string;
   start: number;
   duration: number;
+  /** Several selected sessions (one customer, separate times), drawn like start/duration. */
+  windows?: Array<{ start: number; duration: number }>;
   onPick: (minute: number) => void;
   onBooked: (minute: number) => void;
 }) {
@@ -43,7 +45,8 @@ export function SlotTimeline({ data, error, stationId, start, duration, onPick, 
   }
   if (!rows.length) return <p className="tl-msg">{t('tl_closed_day')}</p>;
   // Any seat the picked window touches (a 4:30 start lights the 4:00 seat too).
-  const inPick = (m: number) => start >= 0 && m < start + duration && m + CELL > start;
+  const inPick = (m: number) => (start >= 0 && m < start + duration && m + CELL > start) || Boolean(windows?.some((w) => m < w.start + w.duration && m + CELL > w.start));
+  const isStart = (m: number) => (start >= 0 && m <= start && start < m + CELL) || Boolean(windows?.some((w) => m <= w.start && w.start < m + CELL));
 
   return (
     <div className="tl">
@@ -58,7 +61,7 @@ export function SlotTimeline({ data, error, stationId, start, duration, onPick, 
                 <button
                   key={m}
                   type="button"
-                  className={`tl-cell is-${st}${pick ? ' is-pick' : ''}${pick && m <= start && start < m + CELL ? ' is-start' : ''}`}
+                  className={`tl-cell is-${st}${pick ? ' is-pick' : ''}${pick && isStart(m) ? ' is-start' : ''}`}
                   disabled={st === 'closed' || st === 'past'}
                   aria-pressed={pick}
                   aria-label={`${station.name} ${minuteLabel(m)}: ${st === 'free' ? 'available' : st}`}

@@ -7,10 +7,24 @@ import { themeKey, themePosterUrl } from '../lib/theme-video.js';
 const GENRE: Record<string, string> = { ACTION: 'Action', ADVENTURE: 'Adventure', RACING: 'Racing', SPORTS: 'Sports', FIGHTING: 'Fighting', MULTIPLAYER: 'Multiplayer', SIMULATION: 'Simulation', SHOOTING: 'Shooter', OTHER: 'Other' };
 export const genreLabel = (g: string) => GENRE[g] ?? g;
 
+/** Setup type names shown on cards ("PS5 Gaming"), same as the admin Setup management cards. */
+export const SETUP_TYPE: Record<string, string> = { PS4: 'PS4 Gaming', PS5: 'PS5 Gaming', PS5_PRO: 'PS5 Pro Gaming', PC: 'PC Gaming', VR: 'VR Gaming', RACING_SIM: 'Racing Simulator' };
+
+/** 🎮 PS5 Gaming · ⏱ 1 hour · 👥 1 to 4 players — the same three tags as the admin setup cards. */
+export function SetupTags({ consoleType, maxPlayers, className = '' }: { consoleType: string; maxPlayers: number; className?: string }) {
+  return (
+    <span className={`setup-tags ${className}`}>
+      <span>🎮 {SETUP_TYPE[consoleType] ?? consoleLabel(consoleType)}</span>
+      <span>⏱ 1 hour</span>
+      <span>👥 {maxPlayers > 1 ? `1 to ${maxPlayers} players` : '1 player'}</span>
+    </span>
+  );
+}
+
 export function StationCard({ s, live, className = '', priority }: { s: Station; live?: 'FREE' | 'IN_USE' | 'MAINTENANCE'; className?: string; priority?: boolean }) {
   const t = useT();
   const img = s.images?.[0] ?? '/images/default-station.webp';
-  const spec = [s.screenSizeInches && `${Number(s.screenSizeInches)}″ ${s.screenType ?? ''}`.trim(), `${s.maxPlayers} ${s.maxPlayers > 1 ? t('players') : t('player')}`].filter(Boolean).join(', ');
+  const screen = s.screenSizeInches ? `${Number(s.screenSizeInches)}″ ${s.screenType ?? ''}`.trim() : '';
   return (
     <a href={`/stations/${s.id}`} className={`group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-line bg-card transition-[border-color,transform] duration-300 hover:-translate-y-1 hover:border-brand/70 focus-visible:-translate-y-1 ${className}`}>
       <div className="relative aspect-[4/3] overflow-hidden bg-elevated">
@@ -26,7 +40,8 @@ export function StationCard({ s, live, className = '', priority }: { s: Station;
       </div>
       <div className="flex flex-1 flex-col p-5">
         <h3 className="text-lg font-semibold">{s.name}</h3>
-        <p className="mt-1 text-sm text-muted">{spec}</p>
+        <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} className="mt-3" />
+        {screen && <p className="mt-2 text-sm text-muted">{screen}</p>}
         <p className="mt-auto pt-5 font-stat text-3xl font-bold leading-none">
           {inr(s.basePricePerHour)}
           <span className="ml-1 font-body text-sm font-normal text-muted">{t('per_hour')}</span>

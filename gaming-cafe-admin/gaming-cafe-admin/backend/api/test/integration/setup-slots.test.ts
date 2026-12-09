@@ -28,7 +28,7 @@ let port = 0;
 const tok: Record<string, string> = {};
 const day = (offset: number) => addDaysIso(localIsoDate(new Date(), TZ), offset);
 const PM = (h: number, m = 0) => (12 + h) * 60 + m;
-const CUSTOMERS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'] as const;
+const CUSTOMERS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'] as const;
 
 const me = (who: string, method: 'get' | 'post', path: string, body?: object) => {
   const r = request(app)[method](`/api/v1/me${path}`).set('Host', A.host).set('Authorization', `Bearer ${tok[who]}`);
@@ -181,6 +181,65 @@ describe('10. simultaneous requests cannot create duplicates', () => {
     // The other setups are untouched.
     expect(await busyOf(D, 2)).toEqual([]);
     expect(await busyOf(D, 3)).toEqual([]);
+  });
+});
+
+describe('one customer, several separate slots on one setup', () => {
+  const D = () => day(11);
+  const win = (startMinute: number, durationMinutes = 60) => ({ startMinute, durationMinutes });
+
+  let held: string[] = [];
+  it('customer holds 2-4 PM and 6-7 PM on Setup 1 in one go: two bookings, both slots busy', async () => {
+    const r = await me('c7', 'post', '/bookings/batch', { ...slot(1, D(), PM(2), 120), extraWindows: [win(PM(6))] }).expect(201);
+    const list = r.body.data.bookings as Array<{ id: string; bookingNumber: string; startAt: string }>;
+    expect(list).toHaveLength(2);
+    expect(new Set(list.map((b) => b.bookingNumber)).size).toBe(2);
+    held = list.map((b) => b.id);
+    const busy = await busyOf(D(), 1);
+    expect(busy).toContain(PM(2));
+    expect(busy).toContain(PM(3, 45));
+    expect(busy).toContain(PM(6));
+    expect(busy).not.toContain(PM(4));
+    expect(busy).not.toContain(PM(5));
+  });
+
+  it('all or nothing: if one of the times is taken, no hold is kept and the 409 names that time', async () => {
+    const before = await busyOf(D(), 1);
+    const r = await me('c8', 'post', '/bookings/batch', { ...slot(1, D(), PM(4)), extraWindows: [win(PM(6))] }).expect(409);
+    expect(r.body.error.message).toMatch(/6:00 PM/);
+    expect(r.body.error.message).toMatch(/already booked/);
+    expect(await busyOf(D(), 1)).toEqual(before); // the 4 PM hold was released again
+    // c8 holds nothing now: the rolled-back hold does not count against the open-hold limit.
+    await me('c8', 'post', '/bookings/batch', { ...slot(3, D(), PM(4)), extraWindows: [win(PM(6)), win(PM(8))] }).expect(201);
+  });
+
+  it('cancelling one of the sessions frees only that time', async () => {
+    await me('c7', 'post', `/bookings/${held[1]}/cancel`, { reason: 'Only need the first' }).expect(200);
+    const busy = await busyOf(D(), 1);
+    expect(busy).toContain(PM(2));
+    expect(busy).not.toContain(PM(6));
+    await me('c7', 'post', `/bookings/${held[0]}/cancel`, {}).expect(200);
+  });
+
+  it('overlapping times in one request are rejected', async () => {
+    await me('c7', 'post', '/bookings/batch', { ...slot(2, D(), PM(2), 120), extraWindows: [win(PM(3))] }).expect(422);
+  });
+
+  it('desk books 9-10 AM and 11 AM-12 PM on Setup 2 with one cash payment split over both', async () => {
+    const quote = await admin('post', '/bookings/office-quote', { stationIds: [setup(2)], date: D(), startMinute: 9 * 60, durationMinutes: 60, players: 1, extraWindows: [win(11 * 60)] }).expect(200);
+    expect(quote.body.data.lines).toHaveLength(2);
+    const r = await adminBook({ stationId: setup(2), date: D(), startMinute: 9 * 60, durationMinutes: 60, players: 1, extraWindows: [win(11 * 60)] }).expect(201);
+    expect(r.body.data.bookings).toHaveLength(2);
+    const busy = await busyOf(D(), 2);
+    expect(busy).toContain(9 * 60);
+    expect(busy).toContain(11 * 60);
+    expect(busy).not.toContain(10 * 60);
+  });
+
+  it('desk: one taken time rejects the whole request and creates nothing', async () => {
+    const before = await busyOf(D(), 2);
+    await adminBook({ stationId: setup(2), date: D(), startMinute: 10 * 60, durationMinutes: 60, players: 1, extraWindows: [win(11 * 60)] }).expect(409);
+    expect(await busyOf(D(), 2)).toEqual(before);
   });
 });
 

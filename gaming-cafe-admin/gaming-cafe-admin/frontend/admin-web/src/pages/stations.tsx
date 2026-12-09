@@ -15,6 +15,9 @@ import { errText, ResourcePage, SaveBar } from '../components/kit.js';
 import { SETUP_TYPE_LABEL, type BranchRow, type StationRow } from '../types.js';
 import { SetupCard } from '../components/setup-card.js';
 import { clearBookingDraft, readBookingDraft, saveBookingDraft } from '../components/booking-draft.js';
+import { availabilityBadge, freeHours, type DaySchedule } from '../components/slot-seats.js';
+import { localDate } from '../components/admin-ui.js';
+import { useLiveQueries } from '../services/live.js';
 
 type V = z.input<typeof stationSchema>;
 
@@ -133,7 +136,13 @@ export function StationsPage() {
   // New booking, step 2: Bookings sends the chosen customer here (?book=1) to pick a setup.
   const [search, setSearch] = useSearchParams();
   const draft = search.get('book') === '1' ? readBookingDraft() : null;
-  const bookIt = (setupId: string) => { if (draft) { saveBookingDraft({ customer: draft.customer, setupId }); navigate('/bookings?new=1'); } };
+  // Availability for one day (default today): the same schedule and rule the customer website uses.
+  const today = localDate();
+  const [day, setDay] = useState(() => (draft?.date && draft.date >= today ? draft.date : today));
+  const sched = useQuery({ queryKey: ['desk-schedule', day], queryFn: () => api.get<DaySchedule>(`/api/v1/public/schedule?date=${day}`), enabled: /^\d{4}-\d{2}-\d{2}$/.test(day), refetchInterval: 30_000, retry: false });
+  useLiveQueries(['booking', 'session', 'floor'], [['desk-schedule', day]]);
+  const dayLabel = day === today ? 'today' : new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const bookIt = (setupId: string) => { if (draft) { saveBookingDraft({ customer: draft.customer, setupId, date: day }); navigate('/bookings?new=1'); } };
   const cancelBooking = () => { clearBookingDraft(); const n = new URLSearchParams(search); n.delete('book'); setSearch(n, { replace: true }); };
   return (
     <>
@@ -155,7 +164,11 @@ export function StationsPage() {
             )}
             <div className="setup-grid-head">
               <h2>All gaming setups</h2>
-              {rows && <span>{rows.length} {rows.length === 1 ? 'setup' : 'setups'}</span>}
+              <label className="setup-day">
+                <span>Availability for</span>
+                <input type="date" min={today} value={day} onChange={(e) => { if (e.target.value && e.target.value >= today) setDay(e.target.value); }} aria-label="Availability date" />
+              </label>
+              {rows && <span className="setup-count">{rows.length} {rows.length === 1 ? 'setup' : 'setups'}</span>}
             </div>
             {loading ? (
               <div className="setup-grid" aria-busy="true">{Array.from({ length: 3 }, (_, i) => <div key={i} className="setup-card is-skel" />)}</div>
@@ -163,21 +176,29 @@ export function StationsPage() {
               <p className="setup-empty">No setups yet. Use “Add setup” to create Setup 1.</p>
             ) : (
               <div className="setup-grid">
-                {rows.map((s) => (
+                {rows.map((s) => {
+                  const free = s.isActive ? freeHours(sched.data, s.id) : -1;
+                  const badge = sched.isError ? { text: 'Could not check', tone: '' as const } : availabilityBadge(free);
+                  const full = free !== null && free <= 0;
+                  return (
                   <SetupCard
                     key={s.id}
                     setup={s}
+                    availability={{ ...badge, text: `${badge.text} · ${dayLabel}`, title: full ? `No free 1-hour slot on ${dayLabel}. Pick another date or setup.` : undefined }}
                     branchName={branches.data && branches.data.length > 1 ? s.branch.name : undefined}
                     actions={
                       <>
-                        {draft && s.isActive && s.status === 'ACTIVE' && <button type="button" className="is-primary" onClick={() => bookIt(s.id)}>Book this setup ›</button>}
+                        {draft && s.isActive && s.status === 'ACTIVE' && (full
+                          ? <button type="button" className="is-primary" disabled title="No free slot on this date">{free === 0 ? 'Fully booked' : 'Not available'}</button>
+                          : <button type="button" className="is-primary" onClick={() => bookIt(s.id)}>Book this setup ›</button>)}
                         <button type="button" onClick={() => navigate(`/bookings?setup=${s.id}`)}>{s.isActive ? 'View bookings' : 'View history'}</button>
                         {edit && <button type="button" onClick={() => edit(s)}>Edit</button>}
                         {can('station:manage') && s.isActive && <button type="button" className="is-soft" onClick={() => setMaint(s)}>{s.status === 'MAINTENANCE' ? 'Mark fixed' : 'Maintenance'}</button>}
                       </>
                     }
                   />
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

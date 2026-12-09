@@ -12,6 +12,18 @@ const slotFields = {
   players: z.coerce.number().int().min(1).max(16).default(1),
 };
 
+/**
+ * More sessions on the same setup and day in one booking request (one customer, several separate times, e.g.
+ * 2–4 PM and 6–7 PM). Each window becomes its own booking; they must not overlap each other or the main window.
+ */
+export const extraWindowSchema = z.object({ startMinute: slotFields.startMinute, durationMinutes: slotFields.durationMinutes });
+export const extraWindowsField = z.array(extraWindowSchema).max(5).default([]);
+/** True when no two windows (main + extra) overlap. */
+export function windowsDisjoint(ws: Array<{ startMinute: number; durationMinutes: number }>): boolean {
+  const s = [...ws].sort((a, b) => a.startMinute - b.startMinute);
+  return s.every((w, i) => i === 0 || s[i - 1]!.startMinute + s[i - 1]!.durationMinutes <= w.startMinute);
+}
+
 export const foodLineSchema = z.object({ menuItemId: cuidId, quantity: z.number().int().min(1).max(20) });
 
 export const bookingQuoteSchema = z.object({
@@ -32,6 +44,11 @@ export type BookingQuoteInput = z.infer<typeof bookingQuoteSchema>;
 
 /** Reserve = quote + hold. Same fields; the server recomputes everything. */
 export const bookingCreateSchema = bookingQuoteSchema.extend({ notes: z.string().trim().max(500).optional() });
+/** Several sessions on one setup in one go (see extraWindowSchema); all are held together or none. */
+export const bookingBatchCreateSchema = bookingCreateSchema
+  .extend({ extraWindows: extraWindowsField })
+  .refine((v) => windowsDisjoint([v, ...v.extraWindows]), { message: 'The selected times overlap', path: ['extraWindows'] });
+export type BookingBatchCreateInput = z.infer<typeof bookingBatchCreateSchema>;
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
 
 export const bookingPaySchema = z.object({

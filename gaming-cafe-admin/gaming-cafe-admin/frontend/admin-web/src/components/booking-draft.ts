@@ -5,6 +5,8 @@
 export interface BookingDraft {
   customer: { id: string; name: string; phone: string; isNew: boolean };
   setupId?: string;
+  /** Day picked on Setup management (YYYY-MM-DD); the wizard opens on it. */
+  date?: string;
 }
 
 const KEY = 'gcs.newBookingDraft';

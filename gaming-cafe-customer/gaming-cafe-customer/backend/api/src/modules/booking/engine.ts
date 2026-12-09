@@ -24,7 +24,7 @@ import { afterConfirmed, applyTransition, formatSlot, nextNumber, pointsLedger, 
  */
 
 const db = () => tenantDb();
-const MAX_OPEN_HOLDS_PER_CUSTOMER = 3;
+export const MAX_OPEN_HOLDS_PER_CUSTOMER = 3;
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 type Hours = Record<string, Array<{ open: string; close: string }>>;
 
@@ -36,12 +36,14 @@ export interface ReserveOptions {
   confirmImmediately?: boolean;
   customerName?: string | null;
   now?: Date;
+  /** The caller already checked the open-hold limit for the whole request (multi-slot booking). */
+  holdLimitChecked?: boolean;
 }
 
 export async function reserveBooking(input: BookingCreateInput, opts: ReserveOptions): Promise<{ bookingId: string; status: string; quote: BookingQuote }> {
   const now = opts.now ?? new Date();
   const tenant = requireTenant();
-  if (opts.source === 'ONLINE') {
+  if (opts.source === 'ONLINE' && !opts.holdLimitChecked) {
     const open = await db().booking.count({ where: { userId: opts.userId, status: { in: ['HELD', 'PENDING_PAYMENT'] }, holdExpiresAt: { gt: now } } });
     if (open >= MAX_OPEN_HOLDS_PER_CUSTOMER) throw new AppError('CONFLICT', 'You already have slots on hold. Pay for or cancel them first.');
   }

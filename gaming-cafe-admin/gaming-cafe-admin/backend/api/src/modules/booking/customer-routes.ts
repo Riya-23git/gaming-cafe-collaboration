@@ -2,8 +2,9 @@ import { Router } from 'express';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { MAX_LOYALTY_REDEMPTION_PERCENT, remainingSeconds, subtractMoney } from '@gcs/shared';
-import { addFoodSchema, bookingCancelSchema, bookingCreateSchema, bookingExtendSchema, bookingPaySchema, bookingQuoteSchema, cuidId, paymentVerifySchema, walletTopupSchema } from '@gcs/validation';
+import { addFoodSchema, bookingBatchCreateSchema, bookingCancelSchema, bookingCreateSchema, bookingExtendSchema, bookingPaySchema, bookingQuoteSchema, cuidId, paymentVerifySchema, walletTopupSchema } from '@gcs/validation';
 import { AppError } from '../../lib/errors.js';
+import { logger } from '../../lib/logger.js';
 import { idempotencyKeyOf, idempotent } from '../../http/middleware/idempotency.js';
 import { rateLimit } from '../../http/middleware/rate-limit.js';
 import { sendOk } from '../../http/response.js';
@@ -13,7 +14,7 @@ import { plain } from '../admin/crud.js';
 import { currentCustomer } from '../auth/middleware.js';
 import { balanceDue, startBookingPayment, startWalletTopup, verifyCheckout } from '../payments/engine.js';
 import { razorpayCredentials } from '../payments/razorpay.js';
-import { cancelBooking, cancellationPreview, extendBooking, reserveBooking } from './engine.js';
+import { cancelBooking, cancellationPreview, extendBooking, MAX_OPEN_HOLDS_PER_CUSTOMER, reserveBooking } from './engine.js';
 import { buildQuote } from './quote.js';
 import { addFoodToBooking } from '../ops/pos.js';
 import { customerEndSession, customerLive, extensionOptions, markAlertSeen } from '../ops/live-sessions.js';
@@ -51,6 +52,51 @@ customerBookingRouter.post('/bookings', rateLimit({ name: 'reserve', limit: 10, 
   const r = await reserveBooking(body, { userId: me(), actor: actor(), source: 'ONLINE' });
   const b = await db().booking.findFirstOrThrow({ where: { id: r.bookingId }, select: { id: true, bookingNumber: true, status: true, holdExpiresAt: true, total: true, advanceRequired: true } });
   sendOk(res, { ...b, total: b.total.toFixed(2), advanceRequired: b.advanceRequired.toFixed(2), holdExpiresAt: b.holdExpiresAt?.toISOString() ?? null }, undefined, 201);
+});
+
+/** 870 → "2:30 PM". */
+const clock = (m: number) => { const h = Math.floor((m % 1440) / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
+/**
+ * Several sessions on one setup in one go (e.g. 2–4 PM and 6–7 PM): every window is held as its own booking, all
+ * or nothing. If a later window is taken at the last moment, the holds already made are released again and the
+ * 409 names that time and the setups free for it. Coupon, points, membership hours and food go on the first one.
+ */
+customerBookingRouter.post('/bookings/batch', rateLimit({ name: 'reserve', limit: 10, windowSeconds: 300, onRedisError: 'closed', key: byCustomer }), async (req, res) => {
+  const body = bookingBatchCreateSchema.parse(req.body);
+  const windows = [{ startMinute: body.startMinute, durationMinutes: body.durationMinutes }, ...body.extraWindows].sort((a, b) => a.startMinute - b.startMinute);
+  const several = windows.length > 1;
+  // One hold limit for the whole request: a customer with no other unpaid holds may take all its sessions at once.
+  const open = await db().booking.count({ where: { userId: me(), status: { in: ['HELD', 'PENDING_PAYMENT'] }, holdExpiresAt: { gt: new Date() } } });
+  if (open > 0 && open + windows.length > Math.max(MAX_OPEN_HOLDS_PER_CUSTOMER, windows.length)) throw new AppError('CONFLICT', 'You already have slots on hold. Pay for or cancel them first.');
+  const created: string[] = [];
+  try {
+    for (const [i, w] of windows.entries()) {
+      const first = i === 0;
+      try {
+        const r = await reserveBooking(
+          {
+            stationId: body.stationId, date: body.date, players: body.players, startMinute: w.startMinute, durationMinutes: w.durationMinutes,
+            couponCode: first ? body.couponCode : undefined, redeemPoints: first ? body.redeemPoints : 0, useMembershipHours: first && body.useMembershipHours, food: first ? body.food : [],
+            ...(body.notes || several ? { notes: [body.notes, several ? `Multi-slot booking (${windows.length} sessions)` : null].filter(Boolean).join(' · ') } : {}),
+          },
+          { userId: me(), actor: actor(), source: 'ONLINE', holdLimitChecked: true },
+        );
+        created.push(r.bookingId);
+      } catch (err) {
+        if (several && err instanceof AppError && err.code === 'CONFLICT') {
+          throw new AppError('CONFLICT', `${clock(w.startMinute)} – ${clock(w.startMinute + w.durationMinutes)}: ${err.message}`, err.details);
+        }
+        throw err;
+      }
+    }
+  } catch (err) {
+    for (const id of created) await cancelBooking(id, actor(), { reason: 'Multi-slot booking could not be completed', userId: me() }).catch((e: unknown) => logger.warn({ err: (e as Error).message }, 'multi-slot rollback failed'));
+    throw err;
+  }
+  const rows = await db().booking.findMany({ where: { id: { in: created } }, select: { id: true, bookingNumber: true, status: true, holdExpiresAt: true, total: true, advanceRequired: true, startAt: true, endAt: true } });
+  const ordered = created.map((id) => rows.find((r) => r.id === id)!);
+  sendOk(res, { bookings: ordered.map((b) => ({ ...b, total: b.total.toFixed(2), advanceRequired: b.advanceRequired.toFixed(2), holdExpiresAt: b.holdExpiresAt?.toISOString() ?? null, startAt: b.startAt.toISOString(), endAt: b.endAt.toISOString() })) }, undefined, 201);
 });
 
 const listQuery = z.object({ scope: z.enum(['upcoming', 'past', 'all']).default('all'), page: z.coerce.number().int().min(1).default(1) });

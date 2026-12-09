@@ -18,5 +18,12 @@ export async function data(pageContext: PageContextServer) {
       durationMinutes: Number(s.durationMinutes ?? 0),
       players: Math.max(1, Number(s.players ?? 1) || 1),
     },
+    /** More sessions on the same setup and day (?slots=870-60,1080-120 → start-duration in minutes). */
+    extra: String(s.slots ?? '')
+      .split(',')
+      .map((p) => p.split('-').map(Number))
+      .filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a! >= 0 && a! < 1440 && b! >= 15 && b! <= 1440)
+      .slice(0, 5)
+      .map(([a, b]) => ({ startMinute: a!, durationMinutes: b! })),
   };
 }

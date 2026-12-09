@@ -13,7 +13,7 @@ import { mmss, useCountdown } from '../../src/lib/useCountdown.js';
 import type { Data } from './+data.js';
 import { clearCart, readCart, writeCart } from '../../src/lib/food-cart.js';
 
-type Phase = { kind: 'review' } | { kind: 'pay'; bookingId: string } | { kind: 'confirming'; bookingId: string };
+type Phase = { kind: 'review' } | { kind: 'pay'; bookingIds: string[] } | { kind: 'confirming'; bookingId: string; multi?: boolean };
 const errText = (e: unknown) => (e instanceof ApiClientError ? e.message : e instanceof Error ? e.message : 'Something went wrong');
 
 /**
@@ -33,7 +33,7 @@ export default function Page() {
     if (!profile) return;
     void api.get<CheckoutOptions>('/api/v1/me/checkout-options').then(setOpts, (e) => setError(errText(e)));
     const resume = new URLSearchParams(window.location.search).get('booking');
-    if (resume) setPhase({ kind: 'pay', bookingId: resume });
+    if (resume) setPhase({ kind: 'pay', bookingIds: [resume] });
   }, [profile]);
 
   if (!profile || !opts) return <Loading label="Loading checkout" />;
@@ -42,9 +42,9 @@ export default function Page() {
       <Meta title="Checkout" noindex />
       <Progress phase={phase.kind} noPay={opts.advancePercent === 0} />
       {error && <Alert className="mt-6">{error}</Alert>}
-      {phase.kind === 'review' && <Review data={d} opts={opts} onReserved={(id, status) => (status === 'CONFIRMED' ? void navigate(`/account/bookings/${id}?confirmed=1`) : setPhase({ kind: 'pay', bookingId: id }))} />}
-      {phase.kind === 'pay' && <Pay bookingId={phase.bookingId} opts={opts} tz={tz} brand={d.site.branding?.primaryColor ?? '#8B5CF6'} onConfirming={() => setPhase({ kind: 'confirming', bookingId: phase.bookingId })} />}
-      {phase.kind === 'confirming' && <Confirming bookingId={phase.bookingId} />}
+      {phase.kind === 'review' && <Review data={d} opts={opts} onReserved={(ids, status) => (status === 'CONFIRMED' && ids.length === 1 ? void navigate(`/account/bookings/${ids[0]}?confirmed=1`) : setPhase({ kind: 'pay', bookingIds: ids }))} />}
+      {phase.kind === 'pay' && <MultiPay bookingIds={phase.bookingIds} opts={opts} tz={tz} brand={d.site.branding?.primaryColor ?? '#8B5CF6'} onDone={(last) => setPhase({ kind: 'confirming', bookingId: last, multi: phase.bookingIds.length > 1 })} />}
+      {phase.kind === 'confirming' && <Confirming bookingId={phase.bookingId} multi={phase.multi} />}
     </main>
   );
 }
@@ -66,7 +66,7 @@ function Progress({ phase, noPay }: { phase: Phase['kind']; noPay: boolean }) {
   );
 }
 
-function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions; onReserved: (id: string, status: string) => void }) {
+function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions; onReserved: (ids: string[], status: string) => void }) {
   const tz = data.site.tenant.timezone;
   // Food picked on the menu page (food cart) is pre-filled here and kept in sync.
   const [food, setFood] = useState<Record<string, number>>({});
@@ -84,6 +84,10 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
   const [loading, setLoading] = useState(true);
   const [reserving, setReserving] = useState(false);
   const [booked, setBooked] = useState<{ number: string; open: boolean } | null>(null);
+  // Extra sessions on the same setup (multi-slot booking): priced as plain sessions; offers go on the first one.
+  const extra = data.extra;
+  const [extraQuotes, setExtraQuotes] = useState<QuoteResponse[] | null>(extra.length ? null : []);
+  const slotsParam = extra.map((w) => `${w.startMinute}-${w.durationMinutes}`).join(',');
   // The setup was booked by someone else meanwhile: the server names the setups still free for this exact time.
   const [alternatives, setAlternatives] = useState<Array<{ id: string; name: string }> | null>(null);
   const seq = useRef(0);
@@ -97,10 +101,14 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
     const n = ++seq.current;
     setLoading(true);
     const t = setTimeout(() => {
-      api.post<QuoteResponse>('/api/v1/me/bookings/quote', body()).then(
-        (q) => {
+      Promise.all([
+        api.post<QuoteResponse>('/api/v1/me/bookings/quote', body()),
+        ...extra.map((w) => api.post<QuoteResponse>('/api/v1/me/bookings/quote', { stationId: data.slot.stationId, date: data.slot.date, players: data.slot.players, startMinute: w.startMinute, durationMinutes: w.durationMinutes })),
+      ]).then(
+        ([q, ...rest]) => {
           if (n !== seq.current) return;
-          setQuote(q);
+          setQuote(q!);
+          setExtraQuotes(rest);
           setError(null);
           setLoading(false);
         },
@@ -112,12 +120,25 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
       );
     }, 250);
     return () => clearTimeout(t);
-  }, [body]);
+  }, [body, extra, data.slot.stationId, data.slot.date, data.slot.players]);
 
   const reserve = async () => {
     setReserving(true);
     setError(null);
     try {
+      if (extra.length) {
+        // Every session held together (all or nothing on the server).
+        const r = await api.post<{ bookings: Array<{ id: string; status: string; bookingNumber: string }> }>('/api/v1/me/bookings/batch', { ...body(), extraWindows: extra });
+        clearCart();
+        const list = r.bookings;
+        if (list.every((b) => b.status === 'CONFIRMED')) {
+          setBooked({ number: list.map((b) => b.bookingNumber).join(', '), open: true });
+          setReserving(false);
+          return;
+        }
+        onReserved(list.filter((b) => b.status !== 'CONFIRMED').map((b) => b.id), 'HELD');
+        return;
+      }
       const r = await api.post<{ id: string; status: string; bookingNumber: string }>('/api/v1/me/bookings', body());
       clearCart(); // the food is now part of this booking
       // Confirmed at once (no advance to pay): stay on this page and show a "booking confirmed" message.
@@ -126,7 +147,7 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
         setReserving(false);
         return;
       }
-      onReserved(r.id, r.status);
+      onReserved([r.id], r.status);
     } catch (e) {
       setError(errText(e));
       const alts = e instanceof ApiClientError && e.status === 409 ? (e.details as Array<{ alternatives?: Array<{ id: string; name: string }> }> | undefined)?.[0]?.alternatives : undefined;
@@ -137,11 +158,11 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
   const switchSetup = (id: string) => {
     setAlternatives(null);
     setError(null);
-    void navigate(`/checkout?${new URLSearchParams({ stationId: id, date: data.slot.date, startMinute: String(data.slot.startMinute), durationMinutes: String(data.slot.durationMinutes), players: String(data.slot.players) })}`);
+    void navigate(`/checkout?${new URLSearchParams({ stationId: id, date: data.slot.date, startMinute: String(data.slot.startMinute), durationMinutes: String(data.slot.durationMinutes), players: String(data.slot.players), ...(slotsParam ? { slots: slotsParam } : {}) })}`);
   };
 
-  if (!quote && loading) return <Loading label="Calculating your price" />;
-  if (!quote) {
+  if ((!quote || !extraQuotes) && loading) return <Loading label="Calculating your price" />;
+  if (!quote || !extraQuotes) {
     return (
       <div className="mt-10 max-w-xl">
         <Alert>{error ?? 'This slot cannot be booked.'}</Alert>
@@ -150,8 +171,14 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
     );
   }
 
+  // All sessions together: grand total and the advance due now.
+  const sum = (pick: (q: QuoteResponse) => string) => [quote, ...extraQuotes].reduce((n, q) => n + Number(pick(q)), 0).toFixed(2);
+  const grandTotal = sum((q) => q.total);
+  const grandAdvance = sum((q) => q.advanceRequired);
+  const sessions = [quote, ...extraQuotes].sort((a, b) => a.startAt.localeCompare(b.startAt));
   const blocked = Boolean(booked) || reserving || loading || quote.coupon.status === 'INVALID';
-  const cta = booked ? `Booked · ${booked.number}` : reserving ? 'Holding your slot…' :compareMoney(quote.advanceRequired, '0.00') === 0 ? 'Confirm booking' : `Hold slot and pay ${inr(quote.advanceRequired)}`;
+  const many = extraQuotes.length > 0;
+  const cta = booked ? `Booked · ${booked.number}` : reserving ? (many ? 'Holding your slots…' : 'Holding your slot…') : compareMoney(grandAdvance, '0.00') === 0 ? (many ? `Confirm ${sessions.length} bookings` : 'Confirm booking') : `Hold ${many ? 'slots' : 'slot'} and pay ${inr(grandAdvance)}`;
   const qty = (id: string) => food[id] ?? 0;
   const setQty = (id: string, n: number) => setFood((f) => {
     const next = { ...f, [id]: Math.max(0, Math.min(20, n)) };
@@ -165,7 +192,7 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-line bg-bg/95 px-5 py-3 backdrop-blur-xl lg:hidden">
         <div className="min-w-0">
           <p className="text-xs text-muted">Total</p>
-          <p key={quote.total} className="price-flash font-stat text-2xl font-bold leading-none">{inr(quote.total)}</p>
+          <p key={grandTotal} className="price-flash font-stat text-2xl font-bold leading-none">{inr(grandTotal)}</p>
         </div>
         <button type="button" onClick={reserve} disabled={blocked} className="co-cta ml-auto rounded-xl bg-brand-action px-5 py-3 text-sm font-semibold text-on-brand disabled:opacity-60">
           ▶ {cta}
@@ -176,21 +203,25 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
           <p className="co-kicker">● Mission briefing</p>
           <p className="co-console text-sm text-brand-2">{consoleLabel(quote.consoleType)}</p>
           {/* No game name / clip here: just the session (the station is assigned for the chosen time). */}
-          <h1 id="sess-title" className="mt-1 text-3xl font-bold">Your gaming session</h1>
-          <p className="mt-3 text-lg">
-            {fmtDateTime(quote.startAt, tz)} to {fmtTime(quote.endAt, tz)}
-          </p>
+          <h1 id="sess-title" className="mt-1 text-3xl font-bold">{many ? `Your ${sessions.length} gaming sessions` : 'Your gaming session'}</h1>
+          {sessions.map((q) => (
+            <p key={q.startAt} className="mt-3 text-lg">
+              {fmtDateTime(q.startAt, tz)} to {fmtTime(q.endAt, tz)}
+              {many && <span className="ml-2 text-sm text-muted">({durationLabel(q.durationMinutes)} · {inr(q.total)})</span>}
+            </p>
+          ))}
           <p className="text-muted">
-            {durationLabel(quote.durationMinutes)}, {quote.players} player{quote.players > 1 ? 's' : ''}
+            {many ? `${durationLabel(sessions.reduce((n, q) => n + q.durationMinutes, 0))} in all` : durationLabel(quote.durationMinutes)}, {quote.players} player{quote.players > 1 ? 's' : ''}
           </p>
-          <a href={`/book?date=${data.slot.date}&startMinute=${data.slot.startMinute}&durationMinutes=${data.slot.durationMinutes}&players=${data.slot.players}`} className="mt-4 inline-block text-sm text-brand-2 hover:underline">
+          <a href={`/book?${new URLSearchParams({ setup: data.slot.stationId, date: data.slot.date, players: String(data.slot.players) })}`} className="mt-4 inline-block text-sm text-brand-2 hover:underline">
             Change time
           </a>
           {/* Amount on the right of the briefing: game, food (when added) and the live total from the server quote. */}
           <div className="co-amt" aria-live="polite">
             <p className="co-amt-row"><span>Game</span><strong>{inr(quote.sessionSubtotal)}</strong></p>
             {compareMoney(quote.foodSubtotal, '0.00') > 0 && <p className="co-amt-row"><span>Food</span><strong>{inr(quote.foodSubtotal)}</strong></p>}
-            <p className="co-amt-total"><span>Total</span><strong key={quote.total} className="price-flash">{inr(quote.total)}</strong></p>
+            {many && <p className="co-amt-row"><span>Other sessions ({extraQuotes.length})</span><strong>{inr(sum((q) => (q === quote ? '0' : q.total)))}</strong></p>}
+            <p className="co-amt-total"><span>Total</span><strong key={grandTotal} className="price-flash">{inr(grandTotal)}</strong></p>
           </div>
         </section>
 
@@ -222,7 +253,7 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
               <p className="mt-4 text-sm text-muted">No snacks added yet.</p>
             )}
             {/* Browse the full menu with photos; its Next button brings the visitor back here with the picks. */}
-            <a href={`/menu?${new URLSearchParams({ return: `/checkout?${new URLSearchParams({ stationId: quote.stationId, date: data.slot.date, startMinute: String(data.slot.startMinute), durationMinutes: String(data.slot.durationMinutes), players: String(data.slot.players) })}` })}`} className="co-menu-link">
+            <a href={`/menu?${new URLSearchParams({ return: `/checkout?${new URLSearchParams({ stationId: quote.stationId, date: data.slot.date, startMinute: String(data.slot.startMinute), durationMinutes: String(data.slot.durationMinutes), players: String(data.slot.players), ...(slotsParam ? { slots: slotsParam } : {}) })}` })}`} className="co-menu-link">
               <span aria-hidden>🍔</span> Add food & snacks from the menu →
             </a>
           </section>
@@ -272,7 +303,7 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
       </div>
 
       <aside className="co-aside lg:sticky lg:top-24 lg:self-start">
-        <PriceCard quote={quote} loading={loading} />
+        <PriceCard quote={quote} loading={loading} extras={extraQuotes} tz={tz} />
         {error && <Alert className="mt-4">{error}</Alert>}
         {alternatives && (
           <div className="co-alts mt-3">
@@ -286,9 +317,9 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
           ▶ {cta}
         </button>
         <p className="mt-3 text-center text-xs text-muted">
-          {compareMoney(quote.advanceRequired, '0.00') === 0
+          {compareMoney(grandAdvance, '0.00') === 0
             ? 'Pay at the cafe.'
-            : `The slot is held for ${opts.holdMinutes} minutes while you pay.`}{' '}
+            : `The ${many ? 'slots are' : 'slot is'} held for ${opts.holdMinutes} minutes while you pay.`}{' '}
           Free cancellation up to {durationLabel(opts.cancellation.cutoffMinutes) || 'the start'} before{opts.cancellation.refundPercent < 100 ? ` (${opts.cancellation.refundPercent}% refund)` : ''}.
         </p>
       </aside>
@@ -298,10 +329,10 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
         <div className="co-done-backdrop" role="presentation" onClick={() => setBooked({ ...booked, open: false })}>
           <div className="co-done" role="alertdialog" aria-modal="true" aria-labelledby="co-done-title" onClick={(e) => e.stopPropagation()}>
             <p className="co-done-icon" aria-hidden>✓</p>
-            <h2 id="co-done-title" className="co-done-title">Booking confirmed!</h2>
+            <h2 id="co-done-title" className="co-done-title">{many ? `${sessions.length} bookings confirmed!` : 'Booking confirmed!'}</h2>
             <p className="co-done-num">{booked.number}</p>
-            <p className="co-done-when">{fmtDateTime(quote.startAt, tz)} to {fmtTime(quote.endAt, tz)}</p>
-            <p className="co-done-note">Show this booking number at the counter. Pay {inr(quote.total)} at the cafe.</p>
+            {sessions.map((q) => <p key={q.startAt} className="co-done-when">{fmtDateTime(q.startAt, tz)} to {fmtTime(q.endAt, tz)}</p>)}
+            <p className="co-done-note">Show {many ? 'these booking numbers' : 'this booking number'} at the counter. Pay {inr(grandTotal)} at the cafe.</p>
             <button type="button" className="co-done-ok" autoFocus onClick={() => setBooked({ ...booked, open: false })}>OK</button>
           </div>
         </div>
@@ -310,7 +341,10 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
   );
 }
 
-function PriceCard({ quote, loading }: { quote: QuoteResponse; loading: boolean }) {
+function PriceCard({ quote, loading, extras = [], tz }: { quote: QuoteResponse; loading: boolean; extras?: QuoteResponse[]; tz: string }) {
+  const grand = [quote, ...extras].reduce((n, q) => n + Number(q.total), 0).toFixed(2);
+  const grandAdvance = [quote, ...extras].reduce((n, q) => n + Number(q.advanceRequired), 0).toFixed(2);
+  const grandAtCafe = [quote, ...extras].reduce((n, q) => n + Number(q.payAtCafe), 0).toFixed(2);
   const rows: Array<[string, string, boolean?]> = [
     ...quote.session.segments.map((s) => [`${durationLabel(s.minutes)} at ${inr(s.hourlyRate)}/hr${s.ruleName && s.ruleName !== 'Base price' ? `, ${s.ruleName}` : ''}`, s.amount] as [string, string]),
     ...quote.food.map((f) => [`${f.quantity} × ${f.name}`, f.lineTotal] as [string, string]),
@@ -320,7 +354,7 @@ function PriceCard({ quote, loading }: { quote: QuoteResponse; loading: boolean 
     ...(quote.loyalty.redeemed > 0 ? [[`${quote.loyalty.redeemed} points`, `-${quote.loyalty.discount}`, true] as [string, string, boolean]] : []),
   ];
   // Split (pay now + pay at the cafe) only when there is an advance to pay now.
-  const partial = compareMoney(quote.payAtCafe, '0.00') > 0 && compareMoney(quote.advanceRequired, '0.00') > 0;
+  const partial = compareMoney(grandAtCafe, '0.00') > 0 && compareMoney(grandAdvance, '0.00') > 0;
   return (
     <section aria-labelledby="price-title" aria-busy={loading} className="co-price rounded-[1.75rem] border border-line bg-bg-2 p-6">
       <h2 id="price-title" className="co-h flex items-center justify-between text-lg font-semibold">
@@ -333,22 +367,73 @@ function PriceCard({ quote, loading }: { quote: QuoteResponse; loading: boolean 
             <dd className={discount ? 'text-brand-3' : ''}>{discount ? `−${inr(amount.slice(1))}` : inr(amount)}</dd>
           </div>
         ))}
+        {extras.map((q) => (
+          <div key={q.startAt} className="flex justify-between gap-4">
+            <dt className="text-muted">Session {fmtTime(q.startAt, tz)} – {fmtTime(q.endAt, tz)}</dt>
+            <dd>{inr(q.total)}</dd>
+          </div>
+        ))}
       </dl>
       <div className="mt-5 flex items-baseline justify-between border-t border-line pt-5">
-        <span className="co-total-label text-muted">Total</span>
-        <span key={quote.total} className="co-total price-flash font-stat text-5xl font-bold leading-none">{inr(quote.total)}</span>
+        <span className="co-total-label text-muted">{extras.length ? `Total · ${extras.length + 1} sessions` : 'Total'}</span>
+        <span key={grand} className="co-total price-flash font-stat text-5xl font-bold leading-none">{inr(grand)}</span>
       </div>
       {partial && (
         <dl className="mt-4 space-y-1 text-sm">
-          <div className="flex justify-between"><dt>Pay now ({quote.advancePercent}%)</dt><dd className="font-semibold">{inr(quote.advanceRequired)}</dd></div>
-          <div className="flex justify-between text-muted"><dt>Pay at the cafe</dt><dd>{inr(quote.payAtCafe)}</dd></div>
+          <div className="flex justify-between"><dt>Pay now ({quote.advancePercent}%)</dt><dd className="font-semibold">{inr(grandAdvance)}</dd></div>
+          <div className="flex justify-between text-muted"><dt>Pay at the cafe</dt><dd>{inr(grandAtCafe)}</dd></div>
         </dl>
       )}
     </section>
   );
 }
 
-function Pay({ bookingId, opts, tz, brand, onConfirming }: { bookingId: string; opts: CheckoutOptions; tz: string; brand: string; onConfirming: () => void }) {
+/**
+ * Several sessions held together: pay them one after another (each booking has its own payment), or all at once
+ * from the wallet when the balance covers every one. One booking → the usual payment screen.
+ */
+function MultiPay({ bookingIds, opts, tz, brand, onDone }: { bookingIds: string[]; opts: CheckoutOptions; tz: string; brand: string; onDone: (lastId: string) => void }) {
+  const [idx, setIdx] = useState(0);
+  const [dues, setDues] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const many = bookingIds.length > 1;
+  useEffect(() => {
+    if (!many) return;
+    void Promise.all(bookingIds.map((id) => api.get<BookingDetail>(`/api/v1/me/bookings/${id}`))).then(
+      (list) => setDues(list.map((b) => Math.max(0, Number(b.advanceRequired) - Number(b.netPaid)).toFixed(2))),
+      () => setDues(null),
+    );
+  }, [bookingIds, many]);
+  const next = () => (idx < bookingIds.length - 1 ? setIdx(idx + 1) : onDone(bookingIds[bookingIds.length - 1]!));
+  const left = dues ? dues.slice(idx).reduce((n, d) => n + Number(d), 0).toFixed(2) : null;
+  const walletAll = many && left !== null && compareMoney(left, '0.00') > 0 && compareMoney(opts.wallet.balance, left) >= 0;
+  const payAllWallet = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      for (const id of bookingIds.slice(idx)) await api.post(`/api/v1/me/bookings/${id}/pay`, { method: 'WALLET', payFull: false }, { 'Idempotency-Key': newIdempotencyKey() });
+      onDone(bookingIds[bookingIds.length - 1]!);
+    } catch (e) {
+      setError(errText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {many && (
+        <div className="co-multipay mt-8" role="status">
+          <p><strong>Payment {idx + 1} of {bookingIds.length}</strong> · each session is its own booking{left !== null ? ` · ${inr(left)} due now in all` : ''}.</p>
+          {walletAll && <button type="button" disabled={busy} onClick={() => void payAllWallet()}>{busy ? 'Paying…' : `Pay all ${inr(left!)} from wallet`}</button>}
+          {error && <Alert className="mt-3">{error}</Alert>}
+        </div>
+      )}
+      <Pay key={bookingIds[idx]} bookingId={bookingIds[idx]!} opts={opts} tz={tz} brand={brand} onConfirming={next} stayOnConfirm={many} />
+    </>
+  );
+}
+
+function Pay({ bookingId, opts, tz, brand, onConfirming, stayOnConfirm = false }: { bookingId: string; opts: CheckoutOptions; tz: string; brand: string; onConfirming: () => void; stayOnConfirm?: boolean }) {
   const [b, setB] = useState<BookingDetail | null>(null);
   const [payFull, setPayFull] = useState(false);
   const [busy, setBusy] = useState<'ONLINE' | 'WALLET' | null>(null);
@@ -358,7 +443,11 @@ function Pay({ bookingId, opts, tz, brand, onConfirming }: { bookingId: string; 
   const load = useCallback(() => api.get<BookingDetail>(`/api/v1/me/bookings/${bookingId}`).then(setB, (e) => setError(errText(e))), [bookingId]);
   useEffect(() => void load(), [load]);
   useEffect(() => {
-    if (b && (b.status === 'CONFIRMED' || b.status === 'CHECKED_IN')) void navigate(`/account/bookings/${b.id}?confirmed=1`);
+    if (b && (b.status === 'CONFIRMED' || b.status === 'CHECKED_IN')) {
+      if (stayOnConfirm) onConfirming(); // already paid: go on to the next session
+      else void navigate(`/account/bookings/${b.id}?confirmed=1`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to the loaded booking only
   }, [b]);
 
   if (!b) return error ? <Alert className="mt-8">{error}</Alert> : <Loading />;
@@ -473,7 +562,7 @@ function Pay({ bookingId, opts, tz, brand, onConfirming }: { bookingId: string; 
   );
 }
 
-function Confirming({ bookingId }: { bookingId: string }) {
+function Confirming({ bookingId, multi = false }: { bookingId: string; multi?: boolean }) {
   const [msg, setMsg] = useState('Confirming your payment with the bank…');
   useEffect(() => {
     let stopped = false;
@@ -481,7 +570,7 @@ function Confirming({ bookingId }: { bookingId: string }) {
     const poll = async () => {
       try {
         const s = await api.get<{ status: string }>(`/api/v1/me/bookings/${bookingId}/status`);
-        if (s.status === 'CONFIRMED' || s.status === 'CHECKED_IN') return void navigate(`/account/bookings/${bookingId}?confirmed=1`);
+        if (s.status === 'CONFIRMED' || s.status === 'CHECKED_IN') return void navigate(multi ? '/account/bookings?confirmed=1' : `/account/bookings/${bookingId}?confirmed=1`);
         if (s.status === 'EXPIRED' || s.status === 'CANCELLED') return void navigate(`/account/bookings/${bookingId}`);
       } catch {
         /* keep polling */
@@ -493,7 +582,7 @@ function Confirming({ bookingId }: { bookingId: string }) {
     return () => {
       stopped = true;
     };
-  }, [bookingId]);
+  }, [bookingId, multi]);
   return (
     <div className="mt-16 grid place-items-center text-center" role="status" aria-live="polite">
       <Spinner className="h-8 w-8" label="Confirming" />

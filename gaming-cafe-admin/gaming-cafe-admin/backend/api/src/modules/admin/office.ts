@@ -29,6 +29,9 @@ import { idParam, plain } from './crud.js';
  */
 export const officeRouter: Router = Router();
 
+/** 870 → "2:30 PM" (minutes from local midnight). */
+const clock = (m: number) => { const h = Math.floor((m % 1440) / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
 const ACTIVE_FOR_COLLECTION = ['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED'] as const;
 
 /** Splits a discount over several bills in proportion to their totals (the last bill takes the rounding). */
@@ -76,17 +79,34 @@ interface Priced {
   total: string;
 }
 
-/** Prices every station for the slot (the coupon and membership hours apply to the first station only). */
+type Window = { startMinute: number; durationMinutes: number };
+/** One booking to create: a station for one window. */
+export interface Line { stationId: string; startMinute: number; durationMinutes: number }
+
+/** Every (window × station) pair, main window first: the order bookings are priced, created and paid in. */
+export function bookingLines(stationIds: string[], main: Window, extra: Window[] = []): Line[] {
+  const windows = [main, ...extra].sort((a, b) => a.startMinute - b.startMinute);
+  for (let i = 1; i < windows.length; i++) {
+    if (windows[i - 1]!.startMinute + windows[i - 1]!.durationMinutes > windows[i]!.startMinute) throw new AppError('VALIDATION_FAILED', 'The selected times overlap', [{ path: 'extraWindows', message: 'Overlap' }]);
+  }
+  return windows.flatMap((w) => stationIds.map((stationId) => ({ stationId, startMinute: w.startMinute, durationMinutes: w.durationMinutes })));
+}
+
+/**
+ * Prices every line: each station for each selected time (one customer can take several separate times on one
+ * setup, or several setups at one time). The coupon, membership hours and snacks apply to the first line only.
+ */
 async function priceGroup(
-  input: { stationIds: string[]; date: string; startMinute: number; durationMinutes: number; players: number; couponCode?: string | undefined; useMembershipHours?: boolean; discount: OfficeBookingInput['discount']; food?: OfficeBookingInput['food'] },
+  input: { stationIds: string[]; date: string; startMinute: number; durationMinutes: number; extraWindows?: Window[]; players: number; couponCode?: string | undefined; useMembershipHours?: boolean; discount: OfficeBookingInput['discount']; food?: OfficeBookingInput['food'] },
   userId: string | null,
 ): Promise<Priced> {
   const now = new Date();
+  const lines = bookingLines(input.stationIds, input, input.extraWindows);
   const quotes: BookingQuote[] = [];
-  for (const [i, stationId] of input.stationIds.entries()) {
+  for (const [i, line] of lines.entries()) {
     const q = await buildQuote(
       db(),
-      { stationId, date: input.date, startMinute: input.startMinute, durationMinutes: input.durationMinutes, players: input.players, couponCode: i === 0 ? input.couponCode : undefined, redeemPoints: 0, useMembershipHours: i === 0 && Boolean(input.useMembershipHours), food: i === 0 ? (input.food ?? []) : [] },
+      { stationId: line.stationId, date: input.date, startMinute: line.startMinute, durationMinutes: line.durationMinutes, players: input.players, couponCode: i === 0 ? input.couponCode : undefined, redeemPoints: 0, useMembershipHours: i === 0 && Boolean(input.useMembershipHours), food: i === 0 ? (input.food ?? []) : [] },
       userId,
       now,
       { staff: true },
@@ -95,18 +115,16 @@ async function priceGroup(
     if (quotes[0] && quotes[0].branchId !== q.branchId) throw new AppError('VALIDATION_FAILED', 'Pick stations from one branch', [{ path: 'extraStationIds', message: 'Different branch' }]);
     quotes.push(q);
   }
-  // Slot check (the database unique constraint still has the final word when booking).
-  const taken = await db().bookingSlot.findMany({
-    where: { stationId: { in: input.stationIds }, slotStart: { gte: new Date(quotes[0]!.startAt), lt: new Date(quotes[0]!.endAt) } },
-    select: { stationId: true },
-    distinct: ['stationId'],
-  });
-  if (taken.length) {
-    // Same rule and wording as the customer side: name the free setups for the whole window, or ask for another time.
-    const alternatives = await freeAlternatives({ date: input.date, startMinute: input.startMinute, durationMinutes: input.durationMinutes, players: input.players, branchId: quotes[0]!.branchId }, input.stationIds);
+  // Slot check per line (the database unique constraint still has the final word when booking).
+  for (const [i, q] of quotes.entries()) {
+    const line = lines[i]!;
+    const taken = await db().bookingSlot.findFirst({ where: { stationId: line.stationId, slotStart: { gte: new Date(q.startAt), lt: new Date(q.endAt) } }, select: { id: true } });
+    if (!taken) continue;
+    // Same rule and wording as the customer side: name the free setups for that window, or ask for another time.
+    const alternatives = await freeAlternatives({ date: input.date, startMinute: line.startMinute, durationMinutes: line.durationMinutes, players: input.players, branchId: q.branchId }, input.stationIds);
     const msg = slotTakenMessage(alternatives);
-    const names = quotes.filter((q) => taken.some((t) => t.stationId === q.stationId)).map((q) => q.stationName);
-    throw new AppError('CONFLICT', input.stationIds.length > 1 ? `${names.join(', ')}: ${msg}` : msg, [{ path: 'stationId', message: 'Slot taken', alternatives }]);
+    const several = lines.length > 1;
+    throw new AppError('CONFLICT', several ? `${q.stationName} ${clock(line.startMinute)}–${clock(line.startMinute + line.durationMinutes)}: ${msg}` : msg, [{ path: 'stationId', message: 'Slot taken', alternatives, startMinute: line.startMinute, durationMinutes: line.durationMinutes }]);
   }
   const gross = addMoney('0.00', ...quotes.map((q) => q.total));
   const d = input.discount;
@@ -153,7 +171,7 @@ export interface OfficeBookingResult {
   bookingNumber: string;
   status: string;
   total: string;
-  bookings: Array<{ id: string; bookingNumber: string; stationName: string; total: string; paid: string; outstanding: string; paymentStatus: string }>;
+  bookings: Array<{ id: string; bookingNumber: string; stationName: string; startAt: string; endAt: string; total: string; paid: string; outstanding: string; paymentStatus: string }>;
   collected: string;
   change: string;
   paymentError: string | null;
@@ -171,17 +189,20 @@ export async function createOfficeBooking(body: OfficeBookingInput): Promise<Off
   if (body.discount && !staff.permissions.includes('pos:operate')) throw new AppError('FORBIDDEN', 'You do not have permission to give discounts', [{ path: 'discount', message: 'Not allowed' }]);
   const user = (await findOrRegisterCustomer(body.customerPhone, body.customerName, body.customerId))!;
   const stationIds = [body.stationId, ...body.extraStationIds];
+  const lines = bookingLines(stationIds, body, body.extraWindows);
   const priced = await priceGroup({ ...body, stationIds }, user.id);
   if (body.payments.length) await validateTenders(body.payments, priced.total, { branchId: priced.quotes[0]!.branchId, userId: user.id });
 
   const created: Array<{ id: string; total: string }> = [];
   try {
-    for (const [i, stationId] of stationIds.entries()) {
+    const sessions = 1 + body.extraWindows.length;
+    const tag = [body.notes, stationIds.length > 1 ? `Group booking (${stationIds.length} stations)` : null, sessions > 1 ? `Multi-slot booking (${sessions} sessions)` : null].filter(Boolean).join(' · ');
+    for (const [i, line] of lines.entries()) {
       const r = await reserveBooking(
         {
-          stationId, date: body.date, startMinute: body.startMinute, durationMinutes: body.durationMinutes, players: body.players,
+          stationId: line.stationId, date: body.date, startMinute: line.startMinute, durationMinutes: line.durationMinutes, players: body.players,
           couponCode: i === 0 ? body.couponCode : undefined, redeemPoints: 0, useMembershipHours: i === 0 && body.useMembershipHours, food: i === 0 ? body.food : [],
-          ...(body.notes || stationIds.length > 1 ? { notes: [body.notes, stationIds.length > 1 ? `Group booking (${stationIds.length} stations)` : null].filter(Boolean).join(' · ') } : {}),
+          ...(tag ? { notes: tag } : {}),
         },
         { userId: user.id, actor, source: 'ADMIN', confirmImmediately: true, customerName: body.customerName ?? user.name },
       );
@@ -221,7 +242,7 @@ export async function createOfficeBooking(body: OfficeBookingInput): Promise<Off
 
   const rows = await db().booking.findMany({
     where: { id: { in: created.map((c) => c.id) } },
-    select: { id: true, bookingNumber: true, status: true, total: true, amountPaid: true, amountRefunded: true, station: { select: { name: true } } },
+    select: { id: true, bookingNumber: true, status: true, total: true, amountPaid: true, amountRefunded: true, startAt: true, endAt: true, station: { select: { name: true } } },
   });
   const ordered = created.map((c) => rows.find((r) => r.id === c.id)!);
   await audit({
@@ -237,7 +258,7 @@ export async function createOfficeBooking(body: OfficeBookingInput): Promise<Off
     bookingNumber: first.bookingNumber,
     status: first.status,
     total: addMoney('0.00', ...ordered.map((b) => b.total.toFixed(2))),
-    bookings: ordered.map((b) => ({ id: b.id, bookingNumber: b.bookingNumber, stationName: b.station.name, total: b.total.toFixed(2), ...pick(bookingMoney(b)), paymentStatus: bookingPaymentStatus(b) })),
+    bookings: ordered.map((b) => ({ id: b.id, bookingNumber: b.bookingNumber, stationName: b.station.name, startAt: b.startAt.toISOString(), endAt: b.endAt.toISOString(), total: b.total.toFixed(2), ...pick(bookingMoney(b)), paymentStatus: bookingPaymentStatus(b) })),
     collected,
     change,
     paymentError,

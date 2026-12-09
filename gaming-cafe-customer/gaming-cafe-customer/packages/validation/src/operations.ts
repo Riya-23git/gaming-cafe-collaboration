@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cuidId, indianMobile, isoDate, money } from './primitives.js';
-import { adminBookingCreateSchema, foodLineSchema } from './booking.js';
+import { adminBookingCreateSchema, extraWindowsField, foodLineSchema, windowsDisjoint } from './booking.js';
 
 /** Counter operations: check-in, sessions, POS, kitchen, invoices, shifts and cash (Phase 6). */
 
@@ -168,6 +168,8 @@ export const attendanceListSchema = z.object({ from: isoDate, to: isoDate, branc
 export const officeBookingSchema = adminBookingCreateSchema
   .extend({
     extraStationIds: z.array(cuidId).max(5).default([]),
+    /** More separate times on the same setup(s) for the same customer; each becomes its own booking. */
+    extraWindows: extraWindowsField,
     /** The customer verified or registered in the New booking step (must own customerPhone). */
     customerId: cuidId.optional(),
     /** Snacks sold with the booking (added to its bill; priced from the menu on the server). */
@@ -176,7 +178,8 @@ export const officeBookingSchema = adminBookingCreateSchema
     payments: z.array(tenderSchema).max(5).default([]),
   })
   .refine((v) => !v.extraStationIds.includes(v.stationId) && new Set(v.extraStationIds).size === v.extraStationIds.length, { message: 'Each station can be picked once', path: ['extraStationIds'] })
-  .refine((v) => !v.payments.some((p) => p.method === 'ONLINE'), { message: 'For online payment, send a payment link after booking', path: ['payments'] });
+  .refine((v) => !v.payments.some((p) => p.method === 'ONLINE'), { message: 'For online payment, send a payment link after booking', path: ['payments'] })
+  .refine((v) => windowsDisjoint([v, ...v.extraWindows]), { message: 'The selected times overlap', path: ['extraWindows'] });
 export type OfficeBookingInput = z.infer<typeof officeBookingSchema>;
 
 /** Price check for the office booking form (no customer needed yet). */
@@ -190,6 +193,7 @@ export const officeQuoteSchema = z.object({
   customerPhone: indianMobile.optional(),
   discount: discountSchema.nullable().default(null),
   food: z.array(foodLineSchema).max(20).default([]),
+  extraWindows: extraWindowsField,
 });
 
 const hhmm = z
