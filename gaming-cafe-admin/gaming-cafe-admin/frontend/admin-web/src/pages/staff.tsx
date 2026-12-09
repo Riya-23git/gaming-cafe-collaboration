@@ -9,7 +9,7 @@ import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select } from '@gc
 import { api } from '../services/api.js';
 import { useAuth, useProfile } from '../context/auth.js';
 import { DataTable, errText, Loading, PageHeader, SaveBar } from '../components/kit.js';
-import { fmtDate, fmtDateTime, fmtMinutes, fmtTime, METHOD_LABEL, money, ROLE_LABEL, StatCard, useConfirm, TimeSelect, to12h } from '../components/admin-ui.js';
+import { fmtDate, fmtDateTime, fmtMinutes, fmtTime, METHOD_LABEL, MOBILE_INPUT, mobileDigits, money, ROLE_LABEL, StatCard, useConfirm, TimeSelect, to12h } from '../components/admin-ui.js';
 import { useBranches } from './stations.js';
 
 interface StaffRow { id: string; name: string | null; phone: string; role: 'OWNER' | 'MANAGER' | 'RECEPTIONIST' | 'GAMING_STAFF' | 'STAFF'; employeeCode: string | null; salary: string | null; joiningDate: string | null; shiftStartTime: string | null; recoveryEmail: string | null; allBranches: boolean; branchIds: string[]; permissions: { grant?: string[]; revoke?: string[] }; isActive: boolean; totpEnabled: boolean; username: string | null; hasPassword: boolean; lastLoginAt: string | null; activeSessions: number }
@@ -38,7 +38,7 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
     mutationFn: async (v: V) => {
       if (initial) return api.put(`/api/v1/admin/staff/${initial.id}`, v);
       const created = await api.post<StaffRow>('/api/v1/admin/staff', v);
-      if (cred.username.trim() || cred.password) await api.put(`/api/v1/admin/staff/${created.id}/credentials`, { ...(cred.username.trim() ? { username: cred.username.trim() } : {}), ...(cred.password ? { password: cred.password } : {}) });
+      await api.put(`/api/v1/admin/staff/${created.id}/credentials`, { ...(cred.username.trim() ? { username: cred.username.trim() } : {}), ...(cred.password ? { password: cred.password } : {}) });
       return created;
     },
     onSuccess: onDone,
@@ -53,13 +53,28 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
     setValue('permissions.revoke', revoke.filter((x) => x !== p).concat(!on && isDefault ? [p] : []), { shouldDirty: true });
   };
   const e = formState.errors;
+  // A new member needs a name, a mobile number and a sign-in (username + password) before "Add staff member" works.
+  const nameVal = (watch('name') ?? '').trim();
+  const phoneVal = (watch('phone') ?? '').replace(/[\s()-]/g, '');
+  const userVal = cred.username.trim();
+  const missing = initial
+    ? null
+    : nameVal.length < 2
+      ? 'Enter the name (at least 2 letters).'
+      : !/^(\+?91|0)?[6-9]\d{9}$/.test(phoneVal)
+        ? 'Enter a valid 10-digit mobile number.'
+        : !/^[a-zA-Z0-9._-]{3,60}$/.test(userVal)
+          ? 'Enter a username (at least 3 characters: letters, numbers, dot, dash or underscore).'
+          : cred.password.length < 8
+            ? 'Enter a password (at least 8 characters).'
+            : null;
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" error={e.name?.message}>{(ids) => <Input {...ids} {...register('name')} />}</Field>
-        {!initial && <Field label="Mobile number" hint="Contact number (not used for sign-in)" error={e.phone?.message}>{(ids) => <Input {...ids} type="tel" {...register('phone')} />}</Field>}
-        {!initial && <Field label="Username" hint="For the admin sign-in">{(ids) => <Input {...ids} autoComplete="off" autoCapitalize="none" spellCheck={false} value={cred.username} onChange={(ev) => setCred((c) => ({ ...c, username: ev.target.value }))} />}</Field>}
-        {!initial && <Field label="Password" hint="At least 8 characters">{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={cred.password} onChange={(ev) => setCred((c) => ({ ...c, password: ev.target.value }))} />}</Field>}
+        <Field label={initial ? 'Name' : 'Name *'} error={e.name?.message}>{(ids) => <Input {...ids} {...register('name')} />}</Field>
+        {!initial && <Field label="Mobile number *" hint="10-digit contact number (not used for sign-in)" error={e.phone?.message}>{(ids) => { const reg = register('phone'); return <Input {...ids} {...MOBILE_INPUT} {...reg} onChange={(ev) => { ev.target.value = mobileDigits(ev.target.value); void reg.onChange(ev); }} />; }}</Field>}
+        {!initial && <Field label="Username *" hint="For the admin sign-in: at least 3 characters">{(ids) => <Input {...ids} autoComplete="off" autoCapitalize="none" spellCheck={false} value={cred.username} onChange={(ev) => setCred((c) => ({ ...c, username: ev.target.value }))} />}</Field>}
+        {!initial && <Field label="Password *" hint="At least 8 characters">{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={cred.password} onChange={(ev) => setCred((c) => ({ ...c, password: ev.target.value }))} />}</Field>}
         <Field label="Role" hint={ROLE_HINT[role]}>{(ids) => <Select {...ids} {...register('role')}>{me.role === 'OWNER' && <option value="OWNER">{ROLE_LABEL.OWNER}</option>}{(['MANAGER', 'RECEPTIONIST', 'GAMING_STAFF', 'STAFF'] as const).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>}</Field>
         <Field label="Employee code">{(ids) => <Input {...ids} {...register('employeeCode')} />}</Field>
         <Field label="Email" hint="Also used for password recovery" error={e.recoveryEmail?.message}>{(ids) => <Input {...ids} type="email" {...register('recoveryEmail', { setValueAs: blankToNull })} />}</Field>
@@ -83,7 +98,7 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
           </div>
         </fieldset>
       )}
-      <SaveBar saving={save.isPending} error={save.error} invalid={Object.keys(formState.errors).length > 0} label={initial ? 'Save' : 'Add staff member'} />
+      <SaveBar saving={save.isPending} error={save.error} invalid={Object.keys(formState.errors).length > 0} label={initial ? 'Save' : 'Add staff member'} disabled={Boolean(missing)} hint={missing ?? undefined} />
     </form>
   );
 }
@@ -106,16 +121,16 @@ function StaffActivity({ staff }: { staff: StaffRow }) {
   const late = a.attendance.filter((d) => d.lateMinutes > 0).length;
   const worked = a.attendance.reduce((n, d) => n + d.workedMinutes, 0);
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Collected (30 days)" value={money(a.collections.amount)} hint={`${a.collections.count} payments`} />
+    <div className="stf-act space-y-5">
+      <div className="cust-dlg-stats grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <StatCard label="Collected" value={money(a.collections.amount)} hint={`${a.collections.count} payments · 30 days`} />
         <StatCard label="Days present" value={present.length} hint={`${late} late`} />
-        <StatCard label="Hours worked" value={fmtMinutes(worked)} />
-        <StatCard label="Refunds started" value={a.refundsInitiated} />
+        <StatCard label="Hours worked" value={fmtMinutes(worked)} hint="Last 30 days" />
+        <StatCard label="Refunds started" value={a.refundsInitiated} hint="Last 30 days" />
       </div>
-      {a.collections.byMethod.length > 0 && <p className="text-sm text-muted">{a.collections.byMethod.map((m) => `${METHOD_LABEL[m.method] ?? m.method}: ${money(m.amount)} (${m.count})`).join(' · ')}</p>}
+      {a.collections.byMethod.length > 0 && <p className="stf-act-methods">{a.collections.byMethod.map((m) => `${METHOD_LABEL[m.method] ?? m.method}: ${money(m.amount)} (${m.count})`).join(' · ')}</p>}
       <div>
-        <h3 className="mb-2 text-sm font-semibold">Attendance</h3>
+        <h3 className="stf-act-title">Attendance</h3>
         <DataTable rows={a.attendance.slice(0, 10).map((d) => ({ ...d, id: d.date }))} empty="No attendance in the last 30 days." columns={[
           { header: 'Date', cell: (d) => fmtDate(d.date) },
           { header: 'Status', cell: (d) => <Badge tone={d.status === 'ABSENT' ? 'danger' : d.lateMinutes > 0 ? 'warning' : 'success'}>{d.lateMinutes > 0 ? `late ${d.lateMinutes}m` : d.status.toLowerCase().replace('_', ' ')}</Badge> },
@@ -125,7 +140,7 @@ function StaffActivity({ staff }: { staff: StaffRow }) {
         ]} />
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-semibold">Recent collections</h3>
+        <h3 className="stf-act-title">Recent collections</h3>
         <DataTable rows={a.collections.recent} empty="No payments collected in the last 30 days." columns={[
           { header: 'When', cell: (p) => fmtDateTime(p.capturedAt) },
           { header: 'For', cell: (p) => p.reference ?? '—' },
@@ -134,7 +149,7 @@ function StaffActivity({ staff }: { staff: StaffRow }) {
         ]} />
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-semibold">Recent actions</h3>
+        <h3 className="stf-act-title">Recent actions</h3>
         <DataTable rows={a.actions} empty="No recorded actions." columns={[
           { header: 'When', cell: (x) => fmtDateTime(x.createdAt) },
           { header: 'Action', cell: (x) => <span className="font-mono text-xs">{x.action}</span> },
@@ -242,9 +257,9 @@ export function StaffPage() {
         {editing !== null && (
           <div className="max-h-[75vh] overflow-y-auto pr-1">
             {editing !== 'new' && (
-              <div role="tablist" aria-label="Staff member" className="mb-4 flex gap-1 border-b border-line">
+              <div role="tablist" aria-label="Staff member" className="cust-dlg-tabs mb-4 inline-flex">
                 {(['details', 'activity'] as const).map((k) => (
-                  <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-gold-400 font-semibold text-gold-200' : 'border-transparent text-muted hover:text-ink'}`}>{k === 'details' ? 'Details & access' : 'Activity'}</button>
+                  <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`cust-dlg-tab ${tab === k ? 'is-on' : ''}`}>{k === 'details' ? 'Details & access' : 'Activity'}</button>
                 ))}
               </div>
             )}

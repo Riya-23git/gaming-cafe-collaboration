@@ -1984,3 +1984,35 @@ dialog .adm-savebar button[type="submit"]:disabled { opacity: 0.5 !important; cu
 .st-actions { display: flex; justify-content: flex-end; gap: 0.4rem; white-space: nowrap; }
 .st-actions button { min-height: 2.2rem !important; padding: 0 0.9rem !important; border-radius: 999px !important; font-size: 0.8rem !important; font-weight: 700; color: #8a1c41 !important; background: #fff !important; border: 1.5px solid #ecc3cf !important; }
 .st-actions button:hover:not(:disabled) { color: #fff !important; background: #8a1c41 !important; border-color: #8a1c41 !important; }
+
+/* ---------- Staff pop-up → Activity tab: white stat cards (as the customer pop-up), light tables, readable text ---------- */
+dialog .stf-act-title { margin: 0 0 0.55rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff !important; }
+dialog .stf-act-methods { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 999px; font-size: 0.8rem; color: #fff !important; background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.2); }
+dialog .stf-act .adm-table-wrap, dialog.bg-card .stf-act .adm-table-wrap {
+  background: #fff7f9 !important; border: 2px solid #f3c6d3 !important; border-radius: 1.1rem !important; box-shadow: 0 12px 24px -18px rgb(20 0 8 / 0.7) !important; overflow: hidden;
+}
+dialog .stf-act .adm-empty { padding: 1.4rem 1rem !important; text-align: center; font-size: 0.85rem; color: #7b5c66 !important; }
+dialog .stf-act .adm-table th { background: #fde8ee !important; color: #6a1431 !important; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; border-color: #f3c6d3 !important; }
+dialog .stf-act .adm-table td { color: #24101a !important; background: transparent !important; border-color: #f6d8e0 !important; }
+dialog .stf-act .adm-table tr:hover td { background: #fff !important; }
+dialog .stf-act .adm-table td .font-mono { color: #6a1431 !important; }
+
+/* Staff Activity alignment: every card = label (one line) / number / hint on the same three rows, so the four numbers
+   sit on one line; sections share one rhythm; tables fill the width. */
+dialog .stf-act { display: flex; flex-direction: column; gap: 1.25rem; }
+dialog .stf-act > * + * { margin-top: 0 !important; }
+dialog .stf-act .cust-dlg-stats { align-items: stretch; }
+dialog .stf-act .cust-dlg-stats .adm-stat { display: grid !important; grid-template-rows: auto 1fr auto; align-content: stretch; min-height: 6.25rem; }
+dialog .stf-act .cust-dlg-stats .adm-stat > div:first-child { min-width: 0; }
+dialog .stf-act .cust-dlg-stats .adm-stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+dialog .stf-act .cust-dlg-stats .adm-stat-value { align-self: end; margin-top: 0 !important; padding-top: 0.35rem; }
+dialog .stf-act .cust-dlg-stats .adm-stat-hint { min-height: 1.05rem; }
+dialog .stf-act > div > .stf-act-title + * { width: 100%; }
+dialog .stf-act .adm-table { width: 100%; }
+dialog .stf-act .adm-table :is(th, td) { padding: 0.6rem 0.9rem !important; vertical-align: middle; }
+dialog .stf-act .adm-table :is(th, td).text-right { text-align: right; }
+dialog .stf-act-methods { align-self: flex-start; }
+@media (max-width: 639px) {
+  dialog .stf-act .cust-dlg-stats .adm-stat { min-height: 5.75rem; }
+  dialog .stf-act .cust-dlg-stats .adm-stat-value { font-size: 1.25rem !important; }
+}

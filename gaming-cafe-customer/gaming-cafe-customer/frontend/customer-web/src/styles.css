@@ -3496,3 +3496,10 @@ html[data-world] .site-bg header.fixed.gog-header {
 @keyframes ls-pulse { 50% { opacity: 0.35; } }
 @keyframes ls-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .ls-card, .ls-dot { animation: none; } .ls-bar > span { transition: none; } }
+
+/* Header logo, bigger: the PNG's empty space above/below the artwork is trimmed (cover + 1.28:1 box), so the artwork
+   itself grows while the header bar keeps its height. */
+.site-bg header.gog-header .gog-header-logo img { height: 3.4rem !important; width: 4.35rem !important; object-fit: cover !important; object-position: 50% 32% !important; }
+@media (max-width: 1023px) {
+  .site-bg header.gog-header .gog-header-logo img { height: 3.1rem !important; width: 3.95rem !important; }
+}
