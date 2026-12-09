@@ -121,9 +121,7 @@ afterAll(async () => {
 });
 
 describe('shifts and the cash drawer', () => {
-  it('cash needs an open shift; one open shift per person', async () => {
-    const r = await sale('staff', { branchId: A.branchId, food: [{ menuItemId: cola, quantity: 1 }], payments: [{ method: 'CASH', amount: '50.00' }] }).expect(409);
-    expect(r.body.error.message).toMatch(/Open your shift/);
+  it('one open shift per person; opening it checks the member in', async () => {
     await admin('staff', 'post', '/shifts', { branchId: A.branchId, openingCash: '1000.00' }).expect(201);
     await admin('staff', 'post', '/shifts', { branchId: A.branchId, openingCash: '1000.00' }).expect(409);
     const att = await db().staffAttendance.findFirst({ where: { tenantId: A.tenantId, staff: { user: { phone: '+919700000202' } } } });

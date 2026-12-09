@@ -54,7 +54,8 @@ export const BOOKING_TRANSITIONS: Readonly<Record<BookingStatus, Partial<Record<
     CANCEL: { to: 'CANCELLED', actors: ['STAFF'] },
   },
   IN_PROGRESS: {
-    COMPLETE: { to: 'COMPLETED', actors: ['STAFF', 'SYSTEM'] },
+    // A customer may end their own session when the countdown is over (the session endpoint checks the timing).
+    COMPLETE: { to: 'COMPLETED', actors: ['STAFF', 'SYSTEM', 'CUSTOMER'] },
   },
   COMPLETED: {},
   CANCELLED: {},

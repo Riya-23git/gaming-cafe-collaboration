@@ -177,12 +177,20 @@ export const permissionOverridesSchema = z.object({ grant: z.array(z.string().ma
 export const staffCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   phone: indianMobile,
-  role: z.enum(['OWNER', 'MANAGER', 'STAFF']),
+  role: z.enum(['OWNER', 'MANAGER', 'RECEPTIONIST', 'GAMING_STAFF', 'STAFF']),
   employeeCode: nullableText(30),
   recoveryEmail: z.string().trim().toLowerCase().email().max(190).nullable().optional(),
   allBranches: z.boolean().default(true),
   branchIds: z.array(cuidId).max(100).default([]),
   permissions: permissionOverridesSchema.default({ grant: [], revoke: [] }),
+  salary: money.nullable().optional(),
+  joiningDate: isoDate.nullable().optional(),
+  /** Usual shift start, HH:MM local time; check-ins after it (plus the grace period) count as late. */
+  shiftStartTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')
+    .nullable()
+    .optional(),
 });
 export const staffUpdateSchema = updateSchemaOf(staffCreateSchema.omit({ phone: true })).extend({ isActive: z.boolean().optional() });
 

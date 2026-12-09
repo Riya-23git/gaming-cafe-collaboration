@@ -163,7 +163,7 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
           {items.map((g, i) => {
             const key = themeKey(g.title);
             const station = stations.find((s) => same(s.name, g.title));
-            const img = g.coverImageUrl ?? station?.images?.[0] ?? (key ? themePosterUrl(key) : null);
+            const img = g.coverImageUrl ?? station?.images?.[0] ?? (key ? themePosterUrl(key) : '/images/default-station.webp');
             // Clip uploaded in the admin (game, else its station), else the bundled clip for well-known titles.
             const clip = g.videoUrl ?? station?.videoUrl ?? (key ? themeVideoUrl(key) : null);
             return (

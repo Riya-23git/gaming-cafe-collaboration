@@ -47,6 +47,7 @@ export interface TenantSnapshot {
     overtimeGraceMinutes: number;
     autoNoShow: boolean;
     staffDiscountLimitPercent: number;
+    attendanceGraceMinutes: number;
   };
   /** Referral rewards and birthday offers (Phase 7). 0 = off. */
   growth: { referrerPoints: number; refereePoints: number; birthdayOfferPercent: number; birthdayOfferValidDays: number };

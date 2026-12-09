@@ -1,15 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { formatINR } from '@gcs/shared';
 import { CONSOLE_TYPES } from '@gcs/types';
 import { holidaySchema, pricingRuleSchema } from '@gcs/validation';
-import { Alert, Badge, Button, Card, Checkbox, Field, Input, Select } from '@gcs/ui';
+import { Badge, Checkbox, Field, Input, Select } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
-import { errText, fieldError, ResourcePage, SaveBar } from '../components/kit.js';
+import { fieldError, ResourcePage, SaveBar } from '../components/kit.js';
+import { TimeSelect, minutesTo12h } from '../components/admin-ui.js';
 import { useBranches } from './stations.js';
 import { CONSOLE_LABEL, hhmmToMinutes, minutesToHhmm, type StationRow } from '../types.js';
 
@@ -43,8 +44,8 @@ function RuleForm({ initial, save, saving, error }: { initial: RuleRow | null; s
       <Field label="Rule name" error={e.name?.message}>{(ids) => <Input {...ids} placeholder="Weekend evenings — PS5" {...register('name')} />}</Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Days">{(ids) => <Select {...ids} {...register('dayType')}><option value="ANY">Every day</option><option value="WEEKDAY">Weekdays (Mon–Fri)</option><option value="WEEKEND">Weekends</option><option value="HOLIDAY">Holidays</option></Select>}</Field>
-        <Field label="From">{(ids) => <Input {...ids} type="time" step={900} value={start} onChange={(ev) => setStart(ev.target.value)} />}</Field>
-        <Field label="Until" hint="23:59 = end of day" error={fieldError(e, 'endMinute')}>{(ids) => <Input {...ids} type="time" step={900} value={end} onChange={(ev) => setEnd(ev.target.value)} />}</Field>
+        <Field label="From">{(ids) => <TimeSelect ids={ids} label="From" value={start} onChange={setStart} />}</Field>
+        <Field label="Until" hint="11:59 PM = end of day" error={fieldError(e, 'endMinute')}>{(ids) => <TimeSelect ids={ids} label="Until" value={end} onChange={setEnd} />}</Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Console">{(ids) => <Select {...ids} {...register('consoleType', nullable)}><option value="">Any console</option>{CONSOLE_TYPES.map((c) => <option key={c} value={c}>{CONSOLE_LABEL[c]}</option>)}</Select>}</Field>
@@ -80,39 +81,6 @@ function HolidayForm({ initial, save, saving, error }: { initial: HolidayRow | n
   );
 }
 
-interface Quote { subtotal: string; segments: Array<{ from: string; to: string; minutes: number; hourlyRate: string; ruleName: string; amount: string }> }
-
-function PricePreview() {
-  const stations = useStations();
-  const [form, setForm] = useState({ stationId: '', date: new Date().toISOString().slice(0, 10), start: '18:00', duration: 60, players: 1 });
-  const quote = useMutation({ mutationFn: () => api.post<Quote>('/api/v1/admin/pricing/preview', { stationId: form.stationId, date: form.date, startMinute: hhmmToMinutes(form.start), durationMinutes: form.duration, players: form.players }) });
-  return (
-    <Card className="p-5">
-      <h2 className="font-semibold">Price check</h2>
-      <p className="text-sm text-muted">See exactly what a customer would pay with your current rules.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-5">
-        <Select aria-label="Station" value={form.stationId} onChange={(e) => setForm({ ...form, stationId: e.target.value })}><option value="">Station…</option>{stations.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
-        <Input aria-label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-        <Input aria-label="Start time" type="time" step={900} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
-        <Select aria-label="Duration" value={form.duration} onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })}>{[30, 60, 90, 120, 180, 240].map((m) => <option key={m} value={m}>{m} min</option>)}</Select>
-        <Select aria-label="Players" value={form.players} onChange={(e) => setForm({ ...form, players: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map((p) => <option key={p} value={p}>{p} player{p > 1 ? 's' : ''}</option>)}</Select>
-      </div>
-      <Button className="mt-3" variant="glass" disabled={!form.stationId || quote.isPending} onClick={() => quote.mutate()}>Calculate</Button>
-      {errText(quote.error) && <Alert className="mt-3">{errText(quote.error)}</Alert>}
-      {quote.data && (
-        <div className="mt-4">
-          <p className="font-stat text-3xl">{formatINR(quote.data.subtotal)}</p>
-          <ul className="mt-2 space-y-1 text-sm text-muted">
-            {quote.data.segments.map((s) => (
-              <li key={s.from}>{new Date(s.from).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}–{new Date(s.to).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · {s.ruleName} · {formatINR(s.hourlyRate)}/hr · {formatINR(s.amount)}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Card>
-  );
-}
-
 const DAY: Record<string, string> = { ANY: 'Every day', WEEKDAY: 'Weekdays', WEEKEND: 'Weekends', HOLIDAY: 'Holidays' };
 
 export function PricingPage() {
@@ -120,7 +88,6 @@ export function PricingPage() {
   const manage = can('pricing:manage');
   return (
     <div className="space-y-10">
-      <PricePreview />
       <ResourcePage<RuleRow>
         title="Pricing rules"
         description="Without a matching rule a station uses its own hourly price. The highest-priority matching rule wins."
@@ -130,7 +97,7 @@ export function PricingPage() {
         newLabel="Add rule"
         columns={[
           { header: 'Rule', cell: (r) => <><p className="font-medium">{r.name}</p><p className="text-xs text-muted">{[r.consoleType && CONSOLE_LABEL[r.consoleType], r.branch?.name, r.station?.name].filter(Boolean).join(' · ') || 'All stations'}</p></> },
-          { header: 'When', cell: (r) => `${DAY[r.dayType]} ${minutesToHhmm(r.startMinute)}–${r.endMinute === 1440 ? '24:00' : minutesToHhmm(r.endMinute)}` },
+          { header: 'When', cell: (r) => `${DAY[r.dayType]} ${minutesTo12h(r.startMinute)} – ${r.endMinute === 1440 ? 'midnight' : minutesTo12h(r.endMinute)}` },
           { header: 'Price / hr', cell: (r) => `${formatINR(r.pricePerHour)}${r.extraPlayerPerHour ? ` +${formatINR(r.extraPlayerPerHour)}/player` : ''}` },
           { header: 'Priority', cell: (r) => r.priority },
           { header: '', cell: (r) => !r.isActive && <Badge>off</Badge> },

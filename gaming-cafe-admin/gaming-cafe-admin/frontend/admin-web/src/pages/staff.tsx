@@ -8,11 +8,19 @@ import { staffCreateSchema } from '@gcs/validation';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth, useProfile } from '../context/auth.js';
-import { DataTable, errText, PageHeader, SaveBar } from '../components/kit.js';
+import { DataTable, errText, Loading, PageHeader, SaveBar } from '../components/kit.js';
+import { fmtDate, fmtDateTime, fmtMinutes, fmtTime, METHOD_LABEL, money, ROLE_LABEL, StatCard, useConfirm, TimeSelect, to12h } from '../components/admin-ui.js';
 import { useBranches } from './stations.js';
 
-interface StaffRow { id: string; name: string | null; phone: string; role: 'OWNER' | 'MANAGER' | 'STAFF'; employeeCode: string | null; recoveryEmail: string | null; allBranches: boolean; branchIds: string[]; permissions: { grant?: string[]; revoke?: string[] }; isActive: boolean; totpEnabled: boolean; username: string | null; hasPassword: boolean; lastLoginAt: string | null; activeSessions: number }
+interface StaffRow { id: string; name: string | null; phone: string; role: 'OWNER' | 'MANAGER' | 'RECEPTIONIST' | 'GAMING_STAFF' | 'STAFF'; employeeCode: string | null; salary: string | null; joiningDate: string | null; shiftStartTime: string | null; recoveryEmail: string | null; allBranches: boolean; branchIds: string[]; permissions: { grant?: string[]; revoke?: string[] }; isActive: boolean; totpEnabled: boolean; username: string | null; hasPassword: boolean; lastLoginAt: string | null; activeSessions: number }
 type V = z.input<typeof staffCreateSchema>;
+const blankToNull = (v: string) => (v === '' ? null : v);
+interface Activity {
+  actions: Array<{ id: string; action: string; entityType: string; entityId: string | null; createdAt: string }>;
+  collections: { count: number; amount: string; byMethod: Array<{ method: string; count: number; amount: string }>; recent: Array<{ id: string; method: string; amount: string; capturedAt: string; bookingId: string | null; reference: string | null }> };
+  refundsInitiated: number;
+  attendance: Array<{ date: string; status: string; clockInAt: string | null; clockOutAt: string | null; lateMinutes: number; workedMinutes: number }>;
+}
 
 function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () => void }) {
   const me = useProfile();
@@ -21,8 +29,8 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
   const { register, handleSubmit, formState, watch, setValue } = useForm<V>({
     resolver: zodResolver(initial ? staffCreateSchema.omit({ phone: true }) : staffCreateSchema) as never,
     defaultValues: initial
-      ? { name: initial.name ?? '', role: initial.role, employeeCode: initial.employeeCode, recoveryEmail: initial.recoveryEmail, allBranches: initial.allBranches, branchIds: initial.branchIds, permissions: { grant: initial.permissions.grant ?? [], revoke: initial.permissions.revoke ?? [] } }
-      : { name: '', phone: '', role: 'STAFF', allBranches: true, branchIds: [], permissions: { grant: [], revoke: [] } },
+      ? { name: initial.name ?? '', role: initial.role, employeeCode: initial.employeeCode, recoveryEmail: initial.recoveryEmail, salary: initial.salary, joiningDate: initial.joiningDate, shiftStartTime: initial.shiftStartTime, allBranches: initial.allBranches, branchIds: initial.branchIds, permissions: { grant: initial.permissions.grant ?? [], revoke: initial.permissions.revoke ?? [] } }
+      : { name: '', phone: '', role: 'RECEPTIONIST', allBranches: true, branchIds: [], permissions: { grant: [], revoke: [] } },
   });
   const [cred, setCred] = useState({ username: '', password: '' });
   // New member: create, then set their sign-in in the same step (the API keeps credentials on a separate route).
@@ -52,9 +60,12 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
         {!initial && <Field label="Mobile number" hint="Contact number (not used for sign-in)" error={e.phone?.message}>{(ids) => <Input {...ids} type="tel" {...register('phone')} />}</Field>}
         {!initial && <Field label="Username" hint="For the admin sign-in">{(ids) => <Input {...ids} autoComplete="off" autoCapitalize="none" spellCheck={false} value={cred.username} onChange={(ev) => setCred((c) => ({ ...c, username: ev.target.value }))} />}</Field>}
         {!initial && <Field label="Password" hint="At least 8 characters">{(ids) => <Input {...ids} type="password" autoComplete="new-password" value={cred.password} onChange={(ev) => setCred((c) => ({ ...c, password: ev.target.value }))} />}</Field>}
-        <Field label="Role">{(ids) => <Select {...ids} {...register('role')}>{me.role === 'OWNER' && <option value="OWNER">Owner</option>}<option value="MANAGER">Manager</option><option value="STAFF">Staff</option></Select>}</Field>
+        <Field label="Role" hint={ROLE_HINT[role]}>{(ids) => <Select {...ids} {...register('role')}>{me.role === 'OWNER' && <option value="OWNER">{ROLE_LABEL.OWNER}</option>}{(['MANAGER', 'RECEPTIONIST', 'GAMING_STAFF', 'STAFF'] as const).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>}</Field>
         <Field label="Employee code">{(ids) => <Input {...ids} {...register('employeeCode')} />}</Field>
-        <Field label="Recovery email" error={e.recoveryEmail?.message}>{(ids) => <Input {...ids} type="email" {...register('recoveryEmail', { setValueAs: (v: string) => (v === '' ? null : v) })} />}</Field>
+        <Field label="Email" hint="Also used for password recovery" error={e.recoveryEmail?.message}>{(ids) => <Input {...ids} type="email" {...register('recoveryEmail', { setValueAs: blankToNull })} />}</Field>
+        <Field label="Joining date" error={e.joiningDate?.message}>{(ids) => <Input {...ids} type="date" {...register('joiningDate', { setValueAs: blankToNull })} />}</Field>
+        <Field label="Shift starts at" hint="Check-ins after this (plus the grace period) are marked late" error={e.shiftStartTime?.message}>{(ids) => <TimeSelect ids={ids} label="Shift starts at" allowEmpty step={5} value={watch('shiftStartTime')} onChange={(t) => setValue('shiftStartTime', t || null, { shouldDirty: true })} />}</Field>
+        <Field label="Monthly salary (₹)" hint="Optional; visible only to staff managers" error={e.salary?.message}>{(ids) => <Input {...ids} inputMode="decimal" {...register('salary', { setValueAs: blankToNull })} />}</Field>
       </div>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Branch access</legend>
@@ -74,6 +85,63 @@ function StaffForm({ initial, onDone }: { initial: StaffRow | null; onDone: () =
       )}
       <SaveBar saving={save.isPending} error={save.error} invalid={Object.keys(formState.errors).length > 0} label={initial ? 'Save' : 'Add staff member'} />
     </form>
+  );
+}
+
+const ROLE_HINT: Record<string, string> = {
+  OWNER: 'Full access, including staff, settings and billing',
+  MANAGER: 'Runs the café: bookings, payments, refunds, reports, attendance',
+  RECEPTIONIST: 'Front desk: bookings, customers, payment collection, own shift',
+  GAMING_STAFF: 'Floor: start, extend and end sessions; view bookings',
+  STAFF: 'Counter: bookings, sessions, POS and own shift',
+};
+
+/** Last 30 days of what this member did: actions, money collected, attendance. */
+function StaffActivity({ staff }: { staff: StaffRow }) {
+  const q = useQuery({ queryKey: ['staff-activity', staff.id], queryFn: () => api.get<Activity>(`/api/v1/admin/staff/${staff.id}/activity`) });
+  if (q.isPending) return <Loading />;
+  if (q.error) return <Alert>{errText(q.error)}</Alert>;
+  const a = q.data;
+  const present = a.attendance.filter((d) => d.status !== 'ABSENT' && d.status !== 'LEAVE');
+  const late = a.attendance.filter((d) => d.lateMinutes > 0).length;
+  const worked = a.attendance.reduce((n, d) => n + d.workedMinutes, 0);
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Collected (30 days)" value={money(a.collections.amount)} hint={`${a.collections.count} payments`} />
+        <StatCard label="Days present" value={present.length} hint={`${late} late`} />
+        <StatCard label="Hours worked" value={fmtMinutes(worked)} />
+        <StatCard label="Refunds started" value={a.refundsInitiated} />
+      </div>
+      {a.collections.byMethod.length > 0 && <p className="text-sm text-muted">{a.collections.byMethod.map((m) => `${METHOD_LABEL[m.method] ?? m.method}: ${money(m.amount)} (${m.count})`).join(' · ')}</p>}
+      <div>
+        <h3 className="mb-2 text-sm font-semibold">Attendance</h3>
+        <DataTable rows={a.attendance.slice(0, 10).map((d) => ({ ...d, id: d.date }))} empty="No attendance in the last 30 days." columns={[
+          { header: 'Date', cell: (d) => fmtDate(d.date) },
+          { header: 'Status', cell: (d) => <Badge tone={d.status === 'ABSENT' ? 'danger' : d.lateMinutes > 0 ? 'warning' : 'success'}>{d.lateMinutes > 0 ? `late ${d.lateMinutes}m` : d.status.toLowerCase().replace('_', ' ')}</Badge> },
+          { header: 'In', cell: (d) => fmtTime(d.clockInAt) },
+          { header: 'Out', cell: (d) => fmtTime(d.clockOutAt) },
+          { header: 'Worked', cell: (d) => (d.workedMinutes ? fmtMinutes(d.workedMinutes) : '—') },
+        ]} />
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-semibold">Recent collections</h3>
+        <DataTable rows={a.collections.recent} empty="No payments collected in the last 30 days." columns={[
+          { header: 'When', cell: (p) => fmtDateTime(p.capturedAt) },
+          { header: 'For', cell: (p) => p.reference ?? '—' },
+          { header: 'Method', cell: (p) => METHOD_LABEL[p.method] ?? p.method },
+          { header: 'Amount', cell: (p) => money(p.amount), className: 'text-right' },
+        ]} />
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-semibold">Recent actions</h3>
+        <DataTable rows={a.actions} empty="No recorded actions." columns={[
+          { header: 'When', cell: (x) => fmtDateTime(x.createdAt) },
+          { header: 'Action', cell: (x) => <span className="font-mono text-xs">{x.action}</span> },
+          { header: 'On', cell: (x) => `${x.entityType}${x.entityId ? ` · ${x.entityId.slice(-8)}` : ''}` },
+        ]} />
+      </div>
+    </div>
   );
 }
 
@@ -125,47 +193,67 @@ export function StaffPage() {
   const { can } = useAuth();
   const me = useProfile();
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const [tab, setTab] = useState<'details' | 'activity'>('details');
   const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<StaffRow | 'new' | null>(null);
   const list = useQuery({ queryKey: ['staff', showInactive], queryFn: () => api.get<StaffRow[]>(`/api/v1/admin/staff${showInactive ? '?includeInactive=true' : ''}`) });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['staff'] });
   const toggleActive = useMutation({ mutationFn: (s: StaffRow) => api.put(`/api/v1/admin/staff/${s.id}`, { isActive: !s.isActive }), onSuccess: refresh });
   const revoke = useMutation({ mutationFn: (s: StaffRow) => api.post(`/api/v1/admin/staff/${s.id}/revoke-sessions`), onSuccess: refresh });
-  if (!can('staff:manage')) return <p className="text-muted">Only the owner can manage staff.</p>;
+  if (!can('staff:manage')) return <p className="text-muted">Only a tenant admin can manage staff.</p>;
+  const askToggle = async (s: StaffRow) => {
+    const r = await confirm(s.isActive
+      ? { title: `Deactivate ${s.name ?? 'this member'}?`, body: 'They are signed out everywhere immediately and cannot sign in until reactivated. Their history is kept.', confirmLabel: 'Deactivate' }
+      : { title: `Reactivate ${s.name ?? 'this member'}?`, body: 'They can sign in again with their existing username and password.', confirmLabel: 'Reactivate', tone: 'primary' });
+    if (r.ok) toggleActive.mutate(s);
+  };
   return (
     <section aria-label="Staff">
-      <PageHeader title="Staff" description="Everyone signs in with their own username and password. Open a member to set or reset them. Removing access signs them out everywhere immediately." actions={<Button onClick={() => setEditing('new')}>Add staff</Button>} />
+      <PageHeader title="Staff management" actions={<Button onClick={() => setEditing('new')}>Add staff</Button>} />
       <Checkbox className="mb-4" label="Show deactivated" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
       {errText(toggleActive.error ?? revoke.error) && <Alert className="mb-4">{errText(toggleActive.error ?? revoke.error)}</Alert>}
+      <div className="staff-table">
       <DataTable<StaffRow>
         rows={list.data}
         loading={list.isPending}
-        onRowClick={(s) => setEditing(s)}
+        onRowClick={(s) => { setTab('details'); setEditing(s); }}
         columns={[
-          { header: 'Name', cell: (s) => <><p className="font-medium">{s.name ?? '—'} {s.id === me.staffId && <span className="text-xs text-muted">(you)</span>}</p><p className="text-xs text-muted">{s.phone}</p></> },
-          { header: 'Role', cell: (s) => <Badge tone={s.role === 'OWNER' ? 'brand' : 'muted'}>{s.role.toLowerCase()}</Badge> },
-          { header: 'Username', cell: (s) => (s.username ? <span className="font-mono text-sm">{s.username}</span> : <span className="text-muted">—</span>) },
-          { header: 'Password', cell: (s) => (s.hasPassword ? <Badge tone="success">set</Badge> : <Badge tone="warning">not set</Badge>) },
-          { header: '2FA', cell: (s) => (s.totpEnabled ? <Badge tone="success">on</Badge> : '—') },
-          { header: 'Last sign-in', cell: (s) => (s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString('en-IN') : 'Never') },
+          { header: 'Name', cell: (s) => <div className="st-name"><p>{s.name ?? '—'}{s.id === me.staffId && <span className="st-you">you</span>}</p><span>{s.phone}</span></div> },
+          { header: 'Role', cell: (s) => <Badge tone={s.role === 'OWNER' ? 'brand' : 'muted'} className="whitespace-nowrap">{ROLE_LABEL[s.role] ?? s.role}</Badge> },
+          { header: 'Sign-in', cell: (s) => <div className="st-login">{s.username ? <code>{s.username}</code> : <span className="text-muted">No username</span>}<span className="st-badges">{s.hasPassword ? <Badge tone="success">password set</Badge> : <Badge tone="warning">no password</Badge>}{s.totpEnabled && <Badge tone="success">2FA</Badge>}</span></div> },
+          { header: 'Joined · shift', cell: (s) => <div className="st-sub"><p>{s.joiningDate ? fmtDate(s.joiningDate) : '—'}</p><span>{s.shiftStartTime ? `Shift ${to12h(s.shiftStartTime)}` : 'No shift'}</span></div> },
+          { header: 'Last sign-in', cell: (s) => <span className="whitespace-nowrap">{s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : 'Never'}</span> },
           { header: 'Status', cell: (s) => <Badge tone={s.isActive ? 'success' : 'muted'}>{s.isActive ? 'active' : 'deactivated'}</Badge> },
           {
             header: '',
             className: 'text-right',
             cell: (s) => s.id !== me.staffId && (
-              <div className="flex justify-end gap-2" onClick={(ev) => ev.stopPropagation()}>
+              <div className="st-actions" onClick={(ev) => ev.stopPropagation()}>
                 {s.activeSessions > 0 && <Button size="sm" variant="ghost" onClick={() => revoke.mutate(s)}>Sign out ({s.activeSessions})</Button>}
-                <Button size="sm" variant="ghost" onClick={() => toggleActive.mutate(s)}>{s.isActive ? 'Deactivate' : 'Reactivate'}</Button>
+                <Button size="sm" variant="ghost" disabled={toggleActive.isPending} onClick={() => void askToggle(s)}>{s.isActive ? 'Deactivate' : 'Reactivate'}</Button>
               </div>
             ),
           },
         ]}
       />
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add staff member' : 'Edit staff member'}>
+      </div>
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add staff member' : (editing?.name ?? 'Staff member')} size="lg">
         {editing !== null && (
           <div className="max-h-[75vh] overflow-y-auto pr-1">
-            <StaffForm initial={editing === 'new' ? null : editing} onDone={() => { setEditing(null); refresh(); }} />
-            {editing !== 'new' && <SignInForm key={editing.id} staff={editing} onDone={refresh} />}
+            {editing !== 'new' && (
+              <div role="tablist" aria-label="Staff member" className="mb-4 flex gap-1 border-b border-line">
+                {(['details', 'activity'] as const).map((k) => (
+                  <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-gold-400 font-semibold text-gold-200' : 'border-transparent text-muted hover:text-ink'}`}>{k === 'details' ? 'Details & access' : 'Activity'}</button>
+                ))}
+              </div>
+            )}
+            {editing !== 'new' && tab === 'activity' ? <StaffActivity staff={editing} /> : (
+              <>
+                <StaffForm initial={editing === 'new' ? null : editing} onDone={() => { setEditing(null); refresh(); }} />
+                {editing !== 'new' && <SignInForm key={editing.id} staff={editing} onDone={refresh} />}
+              </>
+            )}
           </div>
         )}
       </Modal>

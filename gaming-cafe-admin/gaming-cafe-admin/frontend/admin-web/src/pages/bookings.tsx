@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Spinner, Textarea } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
 import { apiFieldErrors, DataTable, errText, PageHeader, ResourcePage, SaveBar } from '../components/kit.js';
 import { CONSOLE_LABEL, hhmmToMinutes, minutesToHhmm, type StationRow } from '../types.js';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BOOKING_PAYMENT_STATUSES, PAYMENT_STATUS_LABEL } from '@gcs/shared';
+import { BillDialog, openPdf, QuickCollect, QuickPay, tendersMissingReference, tendersPayload, type Tender } from '../components/ops-kit.js';
+import { BOOKING_STATUS_LABEL, BookingStatusBadge, DateRangeFilter, FilterSelect, fmtDateTime, METHOD_LABEL, Pagination, PaymentStatusBadge, rangeFor, SOURCE_LABEL, StatCard, useConfirm, type DateRange, isMobile, MOBILE_ERROR, PlayerPicker, MOBILE_INPUT, mobileDigits, mobileHint, TimeSelect, to12h, useToast } from '../components/admin-ui.js';
 import { useLiveQueries } from '../services/live.js';
+import { SlotSeats } from '../components/slot-seats.js';
+import { SnackPicker, type SnackCart } from '../components/snack-picker.js';
 
 /*
  * Bookings, payments and coupons for cafe staff. Every action calls the booking/payment engine on the API,
@@ -16,7 +21,6 @@ import { useLiveQueries } from '../services/live.js';
 
 type Status = 'HELD' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'NO_SHOW';
 const STATUS_LABEL: Record<Status, string> = { HELD: 'On hold', PENDING_PAYMENT: 'Awaiting payment', CONFIRMED: 'Confirmed', CHECKED_IN: 'Checked in', IN_PROGRESS: 'Playing', COMPLETED: 'Completed', CANCELLED: 'Cancelled', EXPIRED: 'Expired', NO_SHOW: 'No-show' };
-const TONE: Record<Status, 'success' | 'warning' | 'muted' | 'brand' | 'danger'> = { HELD: 'warning', PENDING_PAYMENT: 'warning', CONFIRMED: 'success', CHECKED_IN: 'brand', IN_PROGRESS: 'brand', COMPLETED: 'muted', CANCELLED: 'danger', EXPIRED: 'muted', NO_SHOW: 'danger' };
 const rupees = (v: string | number) => `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const localDate = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -35,6 +39,8 @@ interface BookingRow {
   amountPaid: string;
   amountRefunded: string;
   balanceDue: string;
+  outstanding: string;
+  paymentStatus: string;
   customerName: string | null;
   customerPhone: string | null;
   station: { name: string; code: string };
@@ -53,9 +59,11 @@ interface Payment {
   capturedAt: string | null;
   createdAt: string;
   failureReason?: string | null;
+  reference?: string | null;
+  receivedByName?: string | null;
   paymentAttempts?: Array<{ attemptNo: number; status: string; errorCode: string | null; errorDescription: string | null; createdAt: string }>;
 }
-interface Refund { id: string; paymentId: string; amount: string; status: string; reason: string; failureReason: string | null; providerRefundId: string | null; createdAt: string }
+interface Refund { id: string; paymentId: string; amount: string; status: string; reason: string; failureReason: string | null; providerRefundId: string | null; createdAt: string; initiatedByName?: string | null }
 interface BookingDetail extends Omit<BookingRow, 'station'> {
   station: { id: string; name: string; code: string };
   subtotal: string;
@@ -74,62 +82,124 @@ interface BookingDetail extends Omit<BookingRow, 'station'> {
 }
 
 export function BookingsPage() {
+  const navigate = useNavigate();
+  const qcPage = useQueryClient();
   const { can } = useAuth();
   useLiveQueries(['booking', 'payment', 'session'], [['bookings']]);
+  const [search, setSearch] = useSearchParams();
   const [from, setFrom] = useState(localDate());
   const [to, setTo] = useState(localDate(new Date(Date.now() + 6 * 86_400_000)));
   const [status, setStatus] = useState('');
-  const [q, setQ] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState(search.get('payment') ?? '');
+  const [source, setSource] = useState('');
+  const [q, setQ] = useState(() => search.get('q') ?? '');
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<string | null>(null);
+  const open = search.get('open');
+  // Sidebar search (?q=) and the dashboard's "New booking" (?new=1) land here.
+  const urlQ = search.get('q');
+  const wantsNew = search.get('new') === '1';
+  useEffect(() => {
+    if (urlQ !== null) { setQ(urlQ); setPage(1); setFrom(''); setTo(''); }
+  }, [urlQ]);
+  useEffect(() => {
+    if (!wantsNew) return;
+    if (can('booking:manage')) setCreating(true);
+    const next = new URLSearchParams(search);
+    next.delete('new');
+    setSearch(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew]);
+  const setOpen = (id: string | null) => {
+    const next = new URLSearchParams(search);
+    if (id) next.set('open', id);
+    else next.delete('open');
+    setSearch(next, { replace: true });
+  };
   const [creating, setCreating] = useState(false);
-  const params = new URLSearchParams({ page: String(page), pageSize: '25', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(status ? { status } : {}), ...(q ? { q } : {}) });
-  const list = useQuery({ queryKey: ['bookings', params.toString()], queryFn: () => api.getPage<BookingRow[]>(`/api/v1/admin/bookings?${params}`) });
-  const total = list.data?.meta.total ?? 0;
+  /** Bookings just made in New booking: pinned above the list so they are seen even on another page or date. */
+  const [justBooked, setJustBooked] = useState<OfficeResult | null>(null);
+  const afterBooking = (r: OfficeResult) => {
+    setJustBooked(r);
+    // Clear filters that could hide the new booking, back to page 1, and fetch the list again now.
+    setStatus(''); setPaymentStatus(''); setSource(''); setQ(''); setPage(1);
+    void qcPage.invalidateQueries({ queryKey: ['bookings'], refetchType: 'all' });
+    void qcPage.invalidateQueries({ queryKey: ['payments-outstanding'] });
+  };
+  const params = new URLSearchParams({ page: String(page), pageSize: '25', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(status ? { status } : {}), ...(paymentStatus ? { paymentStatus } : {}), ...(source ? { source } : {}), ...(q ? { q } : {}) });
+  const list = useQuery({ queryKey: ['bookings', params.toString()], queryFn: () => api.getPage<BookingRow[]>(`/api/v1/admin/bookings?${params}`), refetchOnMount: 'always', refetchOnWindowFocus: true, refetchInterval: 30_000 });
+  const reset = (fn: () => void) => { fn(); setPage(1); };
 
   return (
     <section aria-label="Bookings">
-      <PageHeader title="Bookings" description="Online and staff bookings. Payments and refunds are handled through the booking." actions={can('booking:manage') && <Button onClick={() => setCreating(true)}>New booking</Button>} />
+      <PageHeader title="Bookings" actions={can('booking:manage') && <Button onClick={() => setCreating(true)}>New booking</Button>} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Field label="From">{(ids) => <Input {...ids} type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />}</Field>
-        <Field label="To">{(ids) => <Input {...ids} type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />}</Field>
-        <Field label="Status">
-          {(ids) => (
-            <Select {...ids} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-              <option value="">All</option>
-              {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </Select>
-          )}
-        </Field>
-        <Field label="Search">{(ids) => <Input {...ids} placeholder="Booking no., phone, name" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />}</Field>
+        <Field label="From">{(ids) => <Input {...ids} type="date" value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />}</Field>
+        <Field label="To">{(ids) => <Input {...ids} type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} />}</Field>
+        <FilterSelect label="Booking status" value={status} onChange={(v) => reset(() => setStatus(v))} options={[['', 'All'], ...Object.entries(BOOKING_STATUS_LABEL)]} />
+        <FilterSelect label="Payment" value={paymentStatus} onChange={(v) => reset(() => setPaymentStatus(v))} options={[['', 'All'], ...BOOKING_PAYMENT_STATUSES.map((s) => [s, PAYMENT_STATUS_LABEL[s]] as [string, string])]} />
+        <FilterSelect label="Source" value={source} onChange={(v) => reset(() => setSource(v))} options={[['', 'All'], ...Object.entries(SOURCE_LABEL)]} className="w-36" />
+        <Field label="Search">{(ids) => <Input {...ids} placeholder="Booking no., phone, name" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />}</Field>
+        {(from || to) && <Button size="sm" variant="ghost" onClick={() => reset(() => { setFrom(''); setTo(''); })}>All dates</Button>}
       </div>
       {list.error && <Alert className="mb-4">{errText(list.error)}</Alert>}
+      {justBooked && (
+        <div className="nb-added" role="status">
+          <div className="nb-added-head">
+            <span className="nb-added-icon" aria-hidden>✓</span>
+            <div className="min-w-0 flex-1">
+              <p className="nb-added-title">New booking added</p>
+              <p className="nb-added-sub">{justBooked.bookings.length} booking{justBooked.bookings.length === 1 ? '' : 's'} saved just now</p>
+            </div>
+            <button type="button" className="nb-added-close" onClick={() => setJustBooked(null)} aria-label="Dismiss">✕</button>
+          </div>
+          <ul className="nb-added-list">
+            {justBooked.bookings.map((b) => (
+              <li key={b.id} className="nb-added-row">
+                <div className="min-w-0">
+                  <p className="nb-added-no">{b.bookingNumber}</p>
+                  <p className="nb-added-station">{b.stationName}</p>
+                </div>
+                <dl className="nb-added-money">
+                  <div><dt>Total</dt><dd>{rupees(b.total)}</dd></div>
+                  <div><dt>Paid</dt><dd>{rupees(b.paid)}</dd></div>
+                  <div><dt>Balance</dt><dd className={Number(b.outstanding) > 0 ? 'is-due' : 'is-clear'}>{rupees(b.outstanding)}</dd></div>
+                </dl>
+                <div className="nb-added-actions">
+                  <PaymentStatusBadge status={b.paymentStatus} />
+                  <button type="button" className="nb-added-open" onClick={() => setOpen(b.id)}>Open</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <DataTable<BookingRow>
         rows={list.data?.data}
         loading={list.isPending}
-        empty="No bookings in this range."
+        empty="No bookings match these filters."
         onRowClick={(r) => setOpen(r.id)}
         columns={[
-          { header: 'Booking', cell: (b) => <div><p className="font-medium">{b.bookingNumber}</p><p className="text-xs text-muted">{b.source === 'ONLINE' ? 'Online' : 'Staff'}</p></div> },
+          { header: 'Booking', cell: (b) => <div><p className="font-medium">{b.bookingNumber}</p><p className="text-xs text-muted">{SOURCE_LABEL[b.source] ?? b.source}</p></div> },
           { header: 'When', cell: (b) => <div><p>{when(b.startAt)}</p><p className="text-xs text-muted">{b.durationMinutes} min, {b.players} pl.</p></div> },
           { header: 'Station', cell: (b) => `${b.station.name} (${b.station.code})` },
           { header: 'Customer', cell: (b) => <div><p>{b.customerName ?? '—'}</p><p className="text-xs text-muted">{b.customerPhone}</p></div> },
-          { header: 'Total', cell: (b) => <div><p className="font-medium">{rupees(b.total)}</p>{Number(b.balanceDue) > 0 && !['CANCELLED', 'EXPIRED', 'NO_SHOW'].includes(b.status) && <p className="text-xs text-warning">{rupees(b.balanceDue)} due</p>}</div> },
-          { header: 'Status', cell: (b) => <Badge tone={TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge> },
+          { header: 'Amount', cell: (b) => (
+            <div className="text-sm">
+              <p className="font-medium">Total {rupees(b.total)}</p>
+              <p className="text-xs text-muted">Paid {rupees(Number(b.amountPaid) - Number(b.amountRefunded))}</p>
+              {!['CANCELLED', 'EXPIRED', 'NO_SHOW'].includes(b.status) && <p className={`text-xs ${Number(b.outstanding) > 0 ? 'text-warning' : 'text-emerald-300'}`}>Balance {rupees(b.outstanding)}</p>}
+            </div>
+          ) },
+          { header: 'Status', cell: (b) => <BookingStatusBadge status={b.status} /> },
+          { header: 'Payment', cell: (b) => <PaymentStatusBadge status={b.paymentStatus} /> },
         ]}
       />
-      {total > 25 && (
-        <div className="mt-3 flex items-center gap-3 text-sm">
-          <Button size="sm" variant="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span className="text-muted">Page {page} of {Math.ceil(total / 25)}</span>
-          <Button size="sm" variant="ghost" disabled={page * 25 >= total} onClick={() => setPage(page + 1)}>Next</Button>
-        </div>
-      )}
-      <Modal open={open !== null} onClose={() => setOpen(null)} title="Booking">
+      <Pagination page={page} pageSize={25} total={list.data?.meta.total ?? 0} onPage={setPage} />
+      <Modal open={open !== null} onClose={() => setOpen(null)} title="Booking" size="lg">
         {open && <BookingPanel id={open} />}
       </Modal>
-      <Modal open={creating} onClose={() => setCreating(false)} title="New booking">
-        {creating && <NewBooking onDone={(id) => { setCreating(false); setOpen(id); }} />}
+      <Modal open={creating} onClose={() => setCreating(false)} title="New booking" size="md">
+        {creating && <NewBooking onDone={(id) => { setCreating(false); setOpen(id); }} onBooked={afterBooking} onPaid={() => { setCreating(false); navigate('/bookings'); }} />}
       </Modal>
     </section>
   );
@@ -149,6 +219,8 @@ export function BookingPanel({ id }: { id: string }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['booking', id], queryFn: () => api.get<BookingDetail>(`/api/v1/admin/bookings/${id}`) });
   const [action, setAction] = useState<'cancel' | 'extend' | 'refund' | 'reschedule' | null>(null);
+  const [collect, setCollect] = useState(false);
+  const confirm = useConfirm();
   useLiveQueries(['booking', 'payment', 'session'], [['booking', id]], (_e, p) => p.bookingId === id);
   const start = useMutation({ mutationFn: () => api.post('/api/v1/admin/check-in', { bookingId: id, startSession: true }), onSuccess: () => done() });
   const done = () => {
@@ -165,6 +237,9 @@ export function BookingPanel({ id }: { id: string }) {
   if (q.error) return <Alert>{errText(q.error)}</Alert>;
   const b = q.data;
   const holding = b.status === 'HELD' || b.status === 'PENDING_PAYMENT';
+  const collectable = ['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED'].includes(b.status) && Number(b.outstanding) > 0;
+  const noShow = async () => { if ((await confirm({ title: 'Mark as no-show?', body: 'The slot is released. Any payment stays recorded; refund it separately if needed.', confirmLabel: 'Mark no-show' })).ok) simple.mutate('no-show'); };
+  const confirmUnpaid = async () => { if ((await confirm({ title: 'Confirm without online payment?', body: 'The booking is confirmed and stays Unpaid until the money is collected at the cafe.', confirmLabel: 'Confirm booking', tone: 'primary' })).ok) simple.mutate('confirm'); };
   const live = ['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS'].includes(b.status);
   const err = errText(simple.error) ?? errText(retry.error) ?? errText(sync.error) ?? errText(start.error);
   const startable = (b.status === 'CONFIRMED' || b.status === 'CHECKED_IN') && new Date(b.startAt).getTime() - Date.now() < 15 * 60_000 && new Date(b.endAt) > new Date();
@@ -173,39 +248,48 @@ export function BookingPanel({ id }: { id: string }) {
     <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-xl font-bold">{b.bookingNumber}</h3>
-        <Badge tone={TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge>
+        <BookingStatusBadge status={b.status} />
+        <PaymentStatusBadge status={b.paymentStatus} />
+        <span className="text-xs text-muted">{SOURCE_LABEL[b.source] ?? b.source}</span>
       </div>
       {err && <Alert>{err}</Alert>}
       <dl className="divide-y divide-line/50">
-        <Row k="When">{when(b.startAt)} to {new Date(b.endAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</Row>
+        <Row k="When">{when(b.startAt)} to {clockLabel(b.endAt)}</Row>
         <Row k="Station">{b.station.name} ({b.branch.name})</Row>
         <Row k="Customer">{b.user ? `${b.user.name ?? 'No name'}, ${b.user.phone}` : (b.customerPhone ?? '—')}</Row>
         <Row k="Total">{rupees(b.total)}{Number(b.couponDiscount) > 0 && ` (coupon ${b.coupon?.code} −${rupees(b.couponDiscount)})`}</Row>
         <Row k="Paid / refunded">{rupees(b.amountPaid)} / {rupees(b.amountRefunded)}</Row>
-        {Number(b.balanceDue) > 0 && <Row k="Balance due"><span className="text-warning">{rupees(b.balanceDue)}</span></Row>}
+        {Number(b.outstanding) > 0 && <Row k="Outstanding"><span className="text-warning">{rupees(b.outstanding)}</span></Row>}
         {b.notes && <Row k="Notes">{b.notes}</Row>}
         {b.cancelReason && <Row k="Cancelled">{b.cancelReason}</Row>}
       </dl>
 
+      <div className="bk-actions">
+      <div className="bk-actions-part">
+        {collectable && can('pos:operate') && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold-400/40 px-3 py-2"><span className="text-sm">Collect <strong>{rupees(b.outstanding)}</strong></span><QuickCollect bookingId={b.id} due={b.outstanding} label={b.bookingNumber} onDone={() => done()} /></div>}
+        <Button size="sm" variant="glass" onClick={() => void openPdf(`/api/v1/admin/bookings/${b.id}/receipt`)}>Receipt</Button>
+      </div>
       {can('booking:manage') && (
-        <div className="flex flex-wrap gap-2">
-          {holding && <Button size="sm" disabled={simple.isPending} onClick={() => simple.mutate('confirm')}>Confirm (pay at cafe)</Button>}
+        <div className="bk-actions-part">
+          {holding && <Button size="sm" disabled={simple.isPending} onClick={() => void confirmUnpaid()}>Confirm (pay at cafe)</Button>}
           {startable && can('session:operate') && <Button size="sm" disabled={start.isPending} onClick={() => start.mutate()}>Check in and start</Button>}
           {(holding || b.status === 'CONFIRMED') && <Button size="sm" variant="glass" onClick={() => setAction('reschedule')}>Reschedule</Button>}
-          {['CHECKED_IN', 'IN_PROGRESS', 'COMPLETED'].includes(b.status) && can('pos:operate') && <Link to={`/pos?bookingId=${b.id}`} className="inline-flex h-9 items-center rounded-full border border-white/15 bg-white/5 px-4 text-sm font-semibold hover:bg-white/10">Open bill</Link>}
+          {['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED'].includes(b.status) && can('pos:operate') && <Button size="sm" variant="glass" onClick={() => setCollect(true)}>Bill / discount / invoice</Button>}
           {live && <Button size="sm" variant="glass" onClick={() => setAction('extend')}>Extend</Button>}
           {(holding || b.status === 'CONFIRMED' || b.status === 'CHECKED_IN') && <Button size="sm" variant="ghost" onClick={() => setAction('cancel')}>Cancel booking</Button>}
-          {b.status === 'CONFIRMED' && new Date(b.startAt) < new Date() && <Button size="sm" variant="ghost" disabled={simple.isPending} onClick={() => simple.mutate('no-show')}>Mark no-show</Button>}
+          {b.status === 'CONFIRMED' && new Date(b.startAt) < new Date() && <Button size="sm" variant="ghost" disabled={simple.isPending} onClick={() => void noShow()}>Mark no-show</Button>}
           {can('booking:refund') && Number(b.refundable) > 0 && b.payments.some((p) => ['CAPTURED', 'PARTIALLY_REFUNDED'].includes(p.status)) && <Button size="sm" variant="ghost" onClick={() => setAction('refund')}>Refund</Button>}
         </div>
       )}
+      </div>
       {action === 'cancel' && <CancelForm b={b} onDone={done} />}
       {action === 'extend' && <ExtendForm id={id} onDone={done} />}
       {action === 'refund' && <RefundForm b={b} onDone={done} />}
       {action === 'reschedule' && <RescheduleForm b={b} onDone={done} />}
+      <BillDialog target={collect ? { bookingId: b.id } : null} onClose={() => { setCollect(false); done(); }} />
 
       {b.orders.length > 0 && (
-        <Card className="p-4">
+        <Card className="bk-panel p-4">
           <h4 className="mb-2 text-sm font-semibold">Food pre-order</h4>
           {b.orders.map((o) => (
             <div key={o.orderNumber} className="text-sm">
@@ -216,17 +300,17 @@ export function BookingPanel({ id }: { id: string }) {
         </Card>
       )}
 
-      <Card className="p-4">
+      <Card className="bk-panel p-4">
         <h4 className="mb-2 text-sm font-semibold">Payments</h4>
         {b.payments.length === 0 ? <p className="text-sm text-muted">No payments yet.</p> : (
           <ul className="space-y-3 text-sm">
             {b.payments.map((p) => (
               <li key={p.id}>
                 <div className="flex items-center justify-between gap-3">
-                  <span>{p.provider === 'RAZORPAY' ? 'Online' : p.provider === 'WALLET' ? 'Wallet' : 'At cafe'} {rupees(p.amount)} <Badge tone={p.status === 'CAPTURED' ? 'success' : p.status === 'FAILED' ? 'danger' : 'muted'}>{p.status.toLowerCase().replace('_', ' ')}</Badge></span>
+                  <span>{METHOD_LABEL[p.method] ?? p.method} {rupees(p.amount)} <Badge tone={p.status === 'CAPTURED' ? 'success' : p.status === 'FAILED' ? 'danger' : 'muted'}>{p.status.toLowerCase().replace('_', ' ')}</Badge></span>
                   {p.provider === 'RAZORPAY' && !['CAPTURED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(p.status) && can('finance:view') && <Button size="sm" variant="ghost" disabled={sync.isPending} onClick={() => sync.mutate(p.id)}>Check with Razorpay</Button>}
                 </div>
-                {p.providerPaymentId && <p className="text-xs text-muted">{p.providerPaymentId}</p>}
+                <p className="text-xs text-muted">{[p.capturedAt ? fmtDateTime(p.capturedAt) : null, p.reference ?? p.providerPaymentId, p.provider === 'RAZORPAY' ? 'paid online' : p.receivedByName ? `collected by ${p.receivedByName}` : null].filter(Boolean).join(' · ')}</p>
                 {p.paymentAttempts?.filter((a) => a.status === 'FAILED').map((a) => <p key={a.attemptNo} className="text-xs text-danger">Attempt {a.attemptNo}: {a.errorDescription ?? a.errorCode}</p>)}
               </li>
             ))}
@@ -236,7 +320,7 @@ export function BookingPanel({ id }: { id: string }) {
           <ul className="mt-3 space-y-2 border-t border-line pt-3 text-sm">
             {b.refunds.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3">
-                <span>Refund {rupees(r.amount)} <Badge tone={r.status === 'PROCESSED' ? 'success' : r.status === 'FAILED' ? 'danger' : 'warning'}>{r.status.toLowerCase()}</Badge><span className="block text-xs text-muted">{r.failureReason ?? r.reason}</span></span>
+                <span>Refund {rupees(r.amount)} <Badge tone={r.status === 'PROCESSED' ? 'success' : r.status === 'FAILED' ? 'danger' : 'warning'}>{r.status.toLowerCase()}</Badge><span className="block text-xs text-muted">{r.failureReason ?? r.reason}{r.initiatedByName ? ` · by ${r.initiatedByName}` : ''} · {fmtDateTime(r.createdAt)}</span></span>
                 {r.status === 'FAILED' && can('booking:refund') && <Button size="sm" variant="ghost" disabled={retry.isPending} onClick={() => retry.mutate(r.id)}>Retry</Button>}
               </li>
             ))}
@@ -244,7 +328,7 @@ export function BookingPanel({ id }: { id: string }) {
         )}
       </Card>
 
-      <Card className="p-4">
+      <Card className="bk-panel p-4">
         <h4 className="mb-2 text-sm font-semibold">History</h4>
         <ol className="space-y-1.5 text-sm">
           {b.bookingStatusHistories.map((h) => (
@@ -262,10 +346,15 @@ export function BookingPanel({ id }: { id: string }) {
 function CancelForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
   const { can } = useAuth();
   const { register, handleSubmit } = useForm({ defaultValues: { reason: '', refundAmount: can('booking:refund') ? b.refundable : '0', refundTo: 'ORIGINAL' } });
+  const confirm = useConfirm();
   const m = useMutation({ mutationFn: (v: object) => api.post(`/api/v1/admin/bookings/${b.id}/cancel`, v), onSuccess: onDone });
   const fe = apiFieldErrors(m.error);
+  const submit = async (v: { reason: string; refundAmount: string; refundTo: string }) => {
+    const refund = Number(v.refundAmount) > 0;
+    if ((await confirm({ title: `Cancel ${b.bookingNumber}?`, body: refund ? `The slot is released and ${rupees(v.refundAmount)} is refunded (${v.refundTo === 'WALLET' ? 'to the wallet' : 'to the original method'}).` : 'The slot is released. No money is refunded.', confirmLabel: 'Cancel booking' })).ok) m.mutate(v);
+  };
   return (
-    <form className="space-y-3 rounded-2xl border border-line p-4" onSubmit={handleSubmit((v) => m.mutate(v))} noValidate>
+    <form className="space-y-3 rounded-2xl border border-line p-4" onSubmit={handleSubmit((v) => void submit(v))} noValidate>
       <Field label="Reason" error={fe.reason}>{(ids) => <Input {...ids} {...register('reason')} placeholder="e.g. customer called to cancel" />}</Field>
       {can('booking:refund') && Number(b.refundable) > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -296,255 +385,605 @@ function ExtendForm({ id, onDone }: { id: string; onDone: () => void }) {
 function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
   const paid = b.payments.filter((p) => ['CAPTURED', 'PARTIALLY_REFUNDED'].includes(p.status));
   const [key] = useState(newKey);
-  const { register, handleSubmit } = useForm({ defaultValues: { paymentId: paid[0]?.id ?? '', amount: '', reason: '', refundTo: 'ORIGINAL' } });
+  const { register, handleSubmit, watch } = useForm({ defaultValues: { paymentId: paid[0]?.id ?? '', amount: '', reason: '', refundTo: 'ORIGINAL' } });
+  const [wPayment, wAmount, wReason] = watch(['paymentId', 'amount', 'reason']);
+  const picked = paid.find((p) => p.id === wPayment);
+  const refundable = picked ? Number(picked.amount) - Number(picked.amountRefunded) : 0;
+  const amountNum = Number(wAmount);
+  const notReady = !(amountNum > 0) ? 'Enter the amount to refund.' : amountNum > refundable + 0.001 ? `At most ${rupees(refundable)} can be refunded from this payment.` : wReason.trim().length < 3 ? 'Write the reason (at least 3 letters).' : null;
+  const confirm = useConfirm();
   const m = useMutation({ mutationFn: (v: object) => api.post('/api/v1/admin/refunds', v, { 'Idempotency-Key': key }), onSuccess: onDone });
   const fe = apiFieldErrors(m.error);
+  const submit = async (v: { amount: string; refundTo: string }) => {
+    if ((await confirm({ title: `Refund ${rupees(v.amount || 0)}?`, body: `Recorded as a separate refund against the payment (${v.refundTo === 'WALLET' ? 'to the customer wallet' : 'to the original method'}); the original payment is kept.`, confirmLabel: 'Issue refund' })).ok) m.mutate(v);
+  };
   return (
-    <form className="space-y-3 rounded-2xl border border-line p-4" onSubmit={handleSubmit((v) => m.mutate(v))} noValidate>
-      <Field label="Payment">{(ids) => <Select {...ids} {...register('paymentId')}>{paid.map((p) => <option key={p.id} value={p.id}>{p.provider === 'RAZORPAY' ? 'Online' : p.provider} {rupees(p.amount)} (refundable {rupees(Number(p.amount) - Number(p.amountRefunded))})</option>)}</Select>}</Field>
+    <form className="space-y-3 rounded-2xl border border-line p-4" onSubmit={handleSubmit((v) => void submit(v))} noValidate>
+      <Field label="Payment">{(ids) => <Select {...ids} {...register('paymentId')}>{paid.map((p) => <option key={p.id} value={p.id}>{METHOD_LABEL[p.method] ?? p.method} {rupees(p.amount)} (refundable {rupees(Number(p.amount) - Number(p.amountRefunded))})</option>)}</Select>}</Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Amount" error={fe.amount}>{(ids) => <Input {...ids} inputMode="decimal" {...register('amount')} />}</Field>
         <Field label="Refund to">{(ids) => <Select {...ids} {...register('refundTo')}><option value="ORIGINAL">Original payment method</option><option value="WALLET">Customer wallet (instant)</option></Select>}</Field>
       </div>
       <Field label="Reason" error={fe.reason}>{(ids) => <Input {...ids} {...register('reason')} />}</Field>
-      <SaveBar saving={m.isPending} error={m.error} label="Issue refund" />
+      <SaveBar saving={m.isPending} error={m.error} label="Issue refund" disabled={Boolean(notReady)} hint={notReady ?? undefined} />
     </form>
   );
 }
 
-type NewBookingForm = { stationId: string; date: string; startTime: string; durationMinutes: number; players: number; customerPhone: string; customerName: string; couponCode: string; notes: string };
-interface PricePreview { subtotal: string; segments: Array<{ from: string; to: string; minutes: number; hourlyRate: string; ruleName: string; amount: string }> }
+interface OfficeQuote {
+  customer: { id: string; name: string | null; phone: string; walletBalance: string } | null;
+  lines: Array<{ stationId: string; stationName: string; consoleType: string; startAt: string; endAt: string; subtotal: string; membershipDiscount: string; couponDiscount: string; total: string }>;
+  coupon: { status: string; message?: string };
+  gross: string;
+  discount: string;
+  total: string;
+  advancePercent: number;
+  advanceSuggested: string;
+  staffDiscountLimitPercent: number;
+  food: Array<{ menuItemId: string; name: string; unitPrice: string; quantity: number; lineTotal: string }>;
+  gamingAmount: string;
+  snacksAmount: string;
+}
+interface OfficeResult { id: string; bookingNumber: string; total: string; collected: string; change: string; paymentError: string | null; bookings: Array<{ id: string; bookingNumber: string; stationName: string; total: string; paid: string; outstanding: string; paymentStatus: string }> }
+interface DeskCustomer { id: string; name: string | null; phone: string; status: string }
+type Verify = { result: 'FOUND' | 'NOT_FOUND' | 'NAME_MISMATCH' | 'BLOCKED'; customer: DeskCustomer | null };
+/** The customer the booking is for, chosen in the first step (kept for the whole booking). */
+export interface ChosenCustomer { id: string; name: string; phone: string; isNew: boolean }
 
 /** "1 hr", "1 hr 30 min", "45 min". */
 const durLabel = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return [h ? `${h} hr` : '', m ? `${m} min` : ''].filter(Boolean).join(' '); };
-const clockLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const clockLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+const cleanName = (v: string) => v.trim().replace(/\s+/g, ' ');
 
-/** Details → Review → Confirmed, styled like the customer checkout's game stages. */
-function NbSteps({ idx }: { idx: number }) {
-  const steps = ['Details', 'Review', 'Confirmed'];
+/**
+ * New booking, step 1: name + mobile, then CONTINUE checks the customer database (nothing is saved).
+ *  - found (same mobile and name)  → "Existing Customer Found Successfully!" → CHOOSE GAME
+ *  - not found                     → NEW CUSTOMER saves the same name + mobile once → CHOOSE GAME
+ *  - mobile belongs to another name, or the customer is blocked → explained; nothing is created.
+ * Editing either field clears the result, so CHOOSE GAME always matches what is on screen.
+ */
+function CustomerStep({ initial, onChosen }: { initial: { name: string; phone: string } | null; onChosen: (c: ChosenCustomer) => void }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [phone, setPhone] = useState(initial?.phone ?? '');
+  const [tried, setTried] = useState(false);
+  const [verified, setVerified] = useState<Verify | null>(null);
+  const [registered, setRegistered] = useState<DeskCustomer | null>(null);
+  const nameOk = cleanName(name).length >= 2;
+  const phoneOk = isMobile(phone);
+  const reset = () => { setVerified(null); setRegistered(null); verify.reset(); register.reset(); };
+  const verify = useMutation({ mutationFn: () => api.post<Verify>('/api/v1/admin/customers-verify', { name: cleanName(name), phone }), onSuccess: setVerified });
+  const register = useMutation({ mutationFn: () => api.post<DeskCustomer>('/api/v1/admin/customers-register', { name: cleanName(name), phone }), onSuccess: setRegistered });
+  const chosen = registered ?? (verified?.result === 'FOUND' ? verified.customer : null);
+  const go = () => chosen && onChosen({ id: chosen.id, name: chosen.name ?? cleanName(name), phone, isNew: Boolean(registered) });
+  const other = verified?.customer;
+
   return (
-    <ol className="nb-steps" aria-label="Booking progress">
-      {steps.map((s, i) => (
-        <li key={s} aria-current={i === idx ? 'step' : undefined} className={i < idx ? 'is-done' : undefined}>
-          <span className="nb-step-no">{i < idx ? '✓' : i + 1}</span>
-          <span className="nb-step-label"><small>Stage {i + 1}</small>{s}</span>
-          {i < steps.length - 1 && <span aria-hidden className="nb-step-line" />}
-        </li>
-      ))}
-    </ol>
+    <form
+      className="space-y-4"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (chosen) go();
+        else if (!verified && nameOk && phoneOk) verify.mutate();
+      }}
+    >
+      <p className="text-sm text-muted">Enter the customer's name and mobile number, then press Continue to check if they are already registered.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Customer name" error={tried && !nameOk ? 'Enter the customer name' : undefined}>
+          {(ids) => <Input {...ids} autoFocus autoComplete="off" maxLength={120} value={name} disabled={Boolean(registered)} onChange={(e) => { setName(e.target.value); reset(); }} placeholder="e.g. Arun Kumar" />}
+        </Field>
+        <Field label="Mobile number" error={tried && !phoneOk ? MOBILE_ERROR : mobileHint(phone)}>
+          {(ids) => <Input {...ids} {...MOBILE_INPUT} value={phone} disabled={Boolean(registered)} onChange={(e) => { setPhone(mobileDigits(e.target.value)); reset(); }} />}
+        </Field>
+      </div>
+
+      {verify.error && <Alert>{errText(verify.error)}</Alert>}
+
+      {registered ? (
+        <div className="cust-status is-ok" role="status">
+          <span className="cust-status-icon" aria-hidden>✓</span>
+          <div className="min-w-0">
+            <p className="cust-status-title">New Customer Added Successfully!</p>
+            <p className="cust-status-text">{registered.name} · {mobileDigits(registered.phone)}</p>
+          </div>
+        </div>
+      ) : verified?.result === 'FOUND' && other ? (
+        <div className="cust-status is-ok" role="status">
+          <span className="cust-status-icon" aria-hidden>✓</span>
+          <div className="min-w-0">
+            <p className="cust-status-title">Existing Customer Found Successfully!</p>
+            <p className="cust-status-text">{other.name ?? cleanName(name)} · {mobileDigits(other.phone)}</p>
+          </div>
+        </div>
+      ) : verified?.result === 'NOT_FOUND' ? (
+        <div className="cust-status is-new" role="status">
+          <span className="cust-status-icon" aria-hidden>+</span>
+          <div className="min-w-0">
+            <p className="cust-status-title">Customer Not Found. Please Register as a New Customer.</p>
+            <p className="cust-status-text">{cleanName(name)} · {phone} will be saved as a new customer.</p>
+            {register.error && <p className="cust-status-error" role="alert">{errText(register.error)}</p>}
+          </div>
+        </div>
+      ) : verified?.result === 'NAME_MISMATCH' && other ? (
+        <Alert tone="warning">
+          This mobile number is already registered as <strong>{other.name}</strong>, not “{cleanName(name)}”. Please verify the customer details: check the name and number with the customer and correct them.
+        </Alert>
+      ) : verified?.result === 'BLOCKED' ? (
+        <Alert>This customer ({other?.name ?? phone}) is blocked and cannot book. Ask a manager.</Alert>
+      ) : null}
+
+      <div className="flex flex-wrap justify-end gap-2">
+        {chosen ? (
+          <Button type="submit" autoFocus>CHOOSE GAME</Button>
+        ) : verified?.result === 'NOT_FOUND' ? (
+          <Button type="button" disabled={register.isPending} onClick={() => register.mutate()}>{register.isPending ? <><Spinner /> Saving…</> : 'NEW CUSTOMER'}</Button>
+        ) : (
+          <Button type="submit" disabled={verify.isPending || Boolean(verified)}>{verify.isPending ? <><Spinner /> Checking…</> : 'CONTINUE'}</Button>
+        )}
+      </div>
+    </form>
   );
 }
 
+const pill = (on: boolean) => `cursor-pointer select-none rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-gold-400 bg-gold-400/15 text-gold-200' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`;
+
 /**
- * Staff booking for walk-in and phone customers: fill the details, review the session and the price (from the pricing
- * engine, same as the customer checkout), then confirm. The booking is confirmed at once and paid at the cafe.
+ * Front-office booking on one screen: customer → games → when → live price → payment → Confirm.
+ * One or several stations share the slot; payment is now (any method, full or part) or later. The API re-checks
+ * everything (free slot, limits, cash drawer, references) before writing.
  */
-function NewBooking({ onDone }: { onDone: (id: string) => void }) {
+function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void; onPaid?: () => void; onBooked?: (r: OfficeResult) => void }) {
+  const { can } = useAuth();
+  const canPay = can('pos:operate');
   const stations = useQuery({ queryKey: ['stations-all'], queryFn: () => api.get<StationRow[]>('/api/v1/admin/stations?pageSize=100') });
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<{ booking: { slotIncrementMinutes: number; minBookingMinutes: number; maxBookingMinutes: number } }>('/api/v1/admin/settings') });
-  const { register, handleSubmit, setValue, getValues } = useForm<NewBookingForm>({ defaultValues: { stationId: '', date: localDate(), startTime: '', durationMinutes: 60, players: 1, customerPhone: '', customerName: '', couponCode: '', notes: '' } });
-  const [phase, setPhase] = useState<'details' | 'review' | 'done'>('details');
-  const [quote, setQuote] = useState<PricePreview | null>(null);
-  const [needStation, setNeedStation] = useState(false);
-  const [created, setCreated] = useState<{ id: string; bookingNumber?: string; total?: string } | null>(null);
-  useEffect(() => {
-    const d = new Date();
-    const step = settings.data?.booking.slotIncrementMinutes ?? 30;
-    const m = Math.ceil((d.getHours() * 60 + d.getMinutes()) / step) * step;
-    setValue('startTime', minutesToHhmm(Math.min(m, 1410)));
-    if (settings.data) setValue('durationMinutes', Math.max(settings.data.booking.minBookingMinutes, 60));
-  }, [settings.data, setValue]);
-
-  const slot = (v: NewBookingForm) => {
-    const [h, mm] = v.startTime.split(':').map(Number);
-    return { stationId: v.stationId, date: v.date, startMinute: (h ?? 0) * 60 + (mm ?? 0), durationMinutes: Number(v.durationMinutes), players: Number(v.players) };
-  };
-  const preview = useMutation({
-    mutationFn: (v: NewBookingForm) => api.post<PricePreview>('/api/v1/admin/pricing/preview', slot(v)),
-    onSuccess: (q) => { setQuote(q); setPhase('review'); },
-  });
-  const m = useMutation({
-    mutationFn: (v: NewBookingForm) =>
-      api.post<{ id: string; bookingNumber?: string; total?: string }>('/api/v1/admin/bookings', {
-        ...slot(v),
-        customerPhone: v.customerPhone,
-        ...(v.customerName ? { customerName: v.customerName } : {}),
-        ...(v.couponCode ? { couponCode: v.couponCode } : {}),
-        ...(v.notes ? { notes: v.notes } : {}),
-      }),
-    onSuccess: (r) => { setCreated(r); setPhase('done'); },
-  });
-  // A field error from the server (phone, coupon, time…) belongs to the form: go back to Details to fix it.
-  const fe = apiFieldErrors(m.error ?? preview.error);
-  useEffect(() => { if (m.error && Object.keys(apiFieldErrors(m.error)).length) setPhase('details'); }, [m.error]);
+  const today = localDate();
+  const [f, setF] = useState({ phone: '', name: '', date: today, startTime: '', durationMinutes: 60, players: 1, couponCode: '', notes: '' });
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const [customer, setCustomer] = useState<ChosenCustomer | null>(null);
+  const chooseCustomer = useCallback((c: ChosenCustomer) => { setCustomer(c); setF((x) => ({ ...x, phone: c.phone, name: c.name })); }, []);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
+  const [disc, setDisc] = useState({ on: false, type: 'PERCENT' as 'PERCENT' | 'AMOUNT', value: '', reason: '' });
+  const [tenders, setTenders] = useState<Tender[] | null>(null);
+  const [key, setKey] = useState(newKey);
+  const [tried, setTried] = useState(false);
+  const [created, setCreated] = useState<OfficeResult | null>(null);
+  const toast = useToast();
+  const [snacks, setSnacks] = useState<SnackCart>({});
+  const [snackOpen, setSnackOpen] = useState(false);
+  const [payMode, setPayMode] = useState<'CASH' | 'OTHER'>('CASH');
+  const food = Object.entries(snacks).filter(([, n]) => n > 0).map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
 
   const step = settings.data?.booking.slotIncrementMinutes ?? 30;
+  useEffect(() => {
+    setF((x) => ({ ...x, durationMinutes: settings.data ? Math.max(settings.data.booking.minBookingMinutes, 60) : x.durationMinutes }));
+  }, [settings.data, step]);
   const durations: number[] = [];
-  for (let d = settings.data?.booking.minBookingMinutes ?? 60; d <= Math.min(settings.data?.booking.maxBookingMinutes ?? 480, 480); d += step) durations.push(d);
+  for (let d = settings.data?.booking.minBookingMinutes ?? 60; d <= Math.min(settings.data?.booking.maxBookingMinutes ?? 480, 300); d += step) if (d % 30 === 0 || d < 60) durations.push(d);
 
-  const v = getValues();
-  const station = stations.data?.find((s) => s.id === v.stationId);
-  const first = quote?.segments[0];
-  const last = quote?.segments[quote.segments.length - 1];
+  const active = stations.data?.filter((s) => s.isActive) ?? [];
+  const branchNames = [...new Set(active.map((s) => s.branch.name))];
+  const primary = active.find((s) => s.id === picked[0]);
+  /** The smallest limit among the picked stations, so every station in a group can take that many players. */
+  const maxPlayers = Math.min(4, ...active.filter((s) => picked.includes(s.id)).map((s) => s.maxPlayers));
+  useEffect(() => { if (f.players > maxPlayers) setF((x) => ({ ...x, players: Math.max(1, maxPlayers) })); }, [maxPlayers, f.players]);
+  const toggleStation = (id: string) => {
+    const st = active.find((x) => x.id === id);
+    setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : primary && st && st.branch.name !== primary.branch.name ? [id] : picked.length >= 6 ? picked : [...picked, id]);
+  };
 
+  const discount = disc.on && Number(disc.value) > 0 && disc.reason.trim().length >= 3 ? { type: disc.type, value: Number(disc.value).toFixed(2), reason: disc.reason.trim() } : null;
+  const startMinute = hhmmToMinutes(f.startTime || '00:00');
+  const slot = { date: f.date, startMinute, durationMinutes: f.durationMinutes, players: f.players };
+  // Live price: re-quoted (debounced) whenever games, time, players, coupon, discount or customer change.
+  const quoteBody = picked.length && f.startTime ? JSON.stringify({ ...slot, stationIds: picked, ...(f.couponCode.trim() ? { couponCode: f.couponCode.trim() } : {}), ...(isMobile(f.phone) ? { customerPhone: f.phone } : {}), discount, ...(food.length ? { food } : {}) }) : null;
+  const [quoteKey, setQuoteKey] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setQuoteKey(quoteBody), 350);
+    return () => clearTimeout(t);
+  }, [quoteBody]);
+  const quoteQ = useQuery({ queryKey: ['office-quote', quoteKey], queryFn: () => api.post<OfficeQuote>('/api/v1/admin/bookings/office-quote', JSON.parse(quoteKey!)), enabled: Boolean(quoteKey), retry: false, placeholderData: (prev) => prev });
+  const quote = quoteKey && quoteKey === quoteBody ? quoteQ.data ?? null : null;
+  const pricing = Boolean(quoteBody) && (quoteKey !== quoteBody || quoteQ.isFetching);
+
+  const totalPaise = quote ? Math.round(Number(quote.total) * 100) : 0;
+  const cashPaise = totalPaise;
+  const cashMode = canPay && payMode === 'CASH';
+  const payTenders: Tender[] | null = !canPay ? null : cashMode ? (cashPaise > 0 ? [{ method: 'CASH', amount: (cashPaise / 100).toFixed(2), reference: '', tendered: '' }] : null) : tenders;
+
+  const m = useMutation({
+    mutationFn: () =>
+      api.post<OfficeResult>(
+        '/api/v1/admin/bookings',
+        {
+          stationId: picked[0],
+          ...slot,
+          extraStationIds: picked.slice(1),
+          customerPhone: f.phone,
+          ...(customer ? { customerId: customer.id } : {}),
+          ...(f.name.trim() ? { customerName: f.name.trim() } : {}),
+          ...(f.couponCode.trim() ? { couponCode: f.couponCode.trim() } : {}),
+          ...(f.notes.trim() ? { notes: f.notes.trim() } : {}),
+          discount,
+          ...(food.length ? { food } : {}),
+          payments: payTenders ? tendersPayload(payTenders) : [],
+        },
+        { 'Idempotency-Key': key },
+      ),
+    onSuccess: (r) => {
+      onBooked?.(r);
+      const receipt = <button type="button" className="adm-toast-link" onClick={() => void openPdf(`/api/v1/admin/bookings/${r.id}/receipt`)}>Print receipt</button>;
+      if (cashMode && !r.paymentError && Number(r.collected) > 0) {
+        const left = Math.max(0, Number(r.total) - Number(r.collected));
+        toast(left <= 0.004
+          ? { title: 'Booking Confirmed! Full Payment Received Successfully.', body: <>{r.bookings.map((x) => x.bookingNumber).join(', ')} · {rupees(r.collected)} cash · Status: PAID{receipt}</>, ms: 12000 }
+          : { title: `Partial Payment Received Successfully! Remaining Balance: ${rupees(left)}.`, body: <>{r.bookings.map((x) => x.bookingNumber).join(', ')} · {rupees(r.collected)} cash of {rupees(r.total)} · Status: PARTIALLY PAID{receipt}</>, tone: 'warning', ms: 12000 });
+        if (onPaid) { onPaid(); return; }
+      }
+      setCreated(r);
+      toast(Number(r.collected) > 0
+        ? { title: `Booking confirmed · ${rupees(r.collected)} collected`, body: <>{r.bookings.map((x) => x.bookingNumber).join(', ')}{Number(r.change) > 0 && <strong className="mt-1 block text-base text-emerald-300">Give back {rupees(r.change)} change</strong>}</> }
+        : { title: 'Booking confirmed', body: <>{r.bookings.map((x) => x.bookingNumber).join(', ')} · unpaid {rupees(r.total)}</>, tone: r.paymentError ? 'warning' : 'success' });
+    },
+    onError: () => setKey(newKey()),
+  });
+  const fe = apiFieldErrors(m.error ?? quoteQ.error);
+
+  const paySum = payTenders ? tendersPayload(payTenders).reduce((s, t) => s + Number(t.amount), 0) : 0;
+  const problems = [
+    !isMobile(f.phone) && 'customer mobile',
+    !picked.length && 'a game',
+    !f.startTime && 'start time',
+    !quote && !pricing && quoteBody && 'a free slot',
+  ].filter(Boolean) as string[];
+  const payProblem = cashMode
+    ? null
+    : tenders && (!paySum ? 'Enter the amount' : tendersMissingReference(tenders) ? 'Enter the UTR for UPI / bank' : quote && paySum > Number(quote.total) + 0.001 ? 'Amount is more than the total' : null);
+  const ready = !problems.length && quote && !pricing && !payProblem;
+
+  if (!customer && !created) return <CustomerStep initial={f.phone ? { name: f.name, phone: f.phone } : null} onChosen={chooseCustomer} />;
+
+  if (created) {
+    return (
+      <div className="nb-done py-6">
+        <span className="nb-done-tick" aria-hidden>✓</span>
+        <h3 className="nb-title">Booking confirmed</h3>
+        <ul className="mx-auto mt-3 max-w-md space-y-1 text-left text-sm">
+          {created.bookings.map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-2">
+              <span><strong>{b.bookingNumber}</strong> · {b.stationName} · {rupees(b.total)}</span>
+              <PaymentStatusBadge status={b.paymentStatus} />
+            </li>
+          ))}
+        </ul>
+        {Number(created.collected) > 0 && <p className="mt-2 text-muted">Collected {rupees(created.collected)}{Number(created.change) > 0 ? <> · <strong className="text-emerald-300">give change {rupees(created.change)}</strong></> : ''}</p>}
+        {created.paymentError && <Alert tone="warning" className="mt-3">The booking is saved, but the payment was not recorded: {created.paymentError}. Collect it from the booking.</Alert>}
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <Button variant="glass" onClick={() => void openPdf(`/api/v1/admin/bookings/${created.id}/receipt`)}>Print receipt</Button>
+          <Button variant="ghost" onClick={() => onDone(created.id)}>Open booking</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const num = (n: number, label: string) => <span className="mr-2 inline-grid h-6 w-6 place-items-center rounded-full bg-gold-400/20 text-xs font-bold text-gold-200" aria-label={label}>{n}</span>;
   return (
-    <div className="nb max-h-[75vh] overflow-y-auto pr-1">
-      <NbSteps idx={phase === 'details' ? 0 : phase === 'review' ? 1 : 2} />
-
-      {/* Stage 1: details (kept mounted so Change details keeps what was typed) */}
-      <form
-        className={`mt-5 space-y-4 ${phase === 'details' ? '' : 'hidden'}`}
-        onSubmit={handleSubmit((val) => { setNeedStation(!val.stationId); if (val.stationId) { m.reset(); preview.mutate(val); } })}
-        noValidate
-      >
-        <p className="text-sm text-muted">For walk-in and phone customers. The booking is confirmed at once and paid at the cafe.</p>
-        <Field label="Station" error={fe.stationId ?? (needStation ? 'Choose a station' : undefined)}>{(ids) => <Select {...ids} {...register('stationId')}><option value="">Choose…</option>{stations.data?.filter((s) => s.isActive).map((s) => <option key={s.id} value={s.id}>{s.name} ({CONSOLE_LABEL[s.consoleType] ?? s.consoleType}, {s.branch.name})</option>)}</Select>}</Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" {...register('date')} />}</Field>
-          <Field label="Start time" error={fe.startMinute}>{(ids) => <Input {...ids} type="time" step={step * 60} {...register('startTime')} />}</Field>
-          <Field label="Duration" error={fe.durationMinutes}>{(ids) => <Select {...ids} {...register('durationMinutes', { valueAsNumber: true })}>{durations.map((d) => <option key={d} value={d}>{durLabel(d)}</option>)}</Select>}</Field>
-          <Field label="Players" error={fe.players}>{(ids) => <Input {...ids} type="number" min={1} max={16} {...register('players', { valueAsNumber: true })} />}</Field>
-          <Field label="Customer mobile" error={fe.customerPhone}>{(ids) => <Input {...ids} type="tel" placeholder="98765 43210" {...register('customerPhone')} />}</Field>
-          <Field label="Customer name (optional)" error={fe.customerName}>{(ids) => <Input {...ids} {...register('customerName')} />}</Field>
-          <Field label="Coupon (optional)" error={fe.couponCode}>{(ids) => <Input {...ids} {...register('couponCode')} />}</Field>
+    <form className="nb max-h-[80vh] space-y-5 overflow-y-auto pr-1" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (ready) m.mutate(); }}>
+      <section>
+        <h3 className="mb-2 font-semibold">{num(1, 'Step 1')}Customer</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/5 px-4 py-3">
+          <p className="text-sm">
+            <strong>{customer?.name}</strong> · {customer?.phone}
+            <Badge tone={customer?.isNew ? 'brand' : 'success'} className="ml-2">{customer?.isNew ? 'New customer' : 'Existing customer'}</Badge>
+          </p>
+          <button type="button" className="text-sm text-gold-300 underline-offset-4 hover:underline" onClick={() => setCustomer(null)}>Change customer</button>
         </div>
-        <Field label="Notes" error={fe.notes}>{(ids) => <Textarea {...ids} rows={2} {...register('notes')} />}</Field>
-        {(preview.error || m.error) && !Object.keys(fe).length && <Alert>{errText(preview.error ?? m.error)}</Alert>}
-        <div className="flex justify-end">
-          <Button type="submit" disabled={preview.isPending}>{preview.isPending ? 'Checking price…' : 'Review booking'}</Button>
-        </div>
-      </form>
+        {fe.customerPhone && <p className="mt-1 text-sm text-danger">{fe.customerPhone}</p>}
+      </section>
 
-      {/* Stage 2: review — mission briefing + your total + confirm */}
-      {phase === 'review' && quote && first && last && (
-        <div className="mt-5 space-y-4">
-          <section className="nb-mission" aria-labelledby="nb-title">
-            <p className="nb-kicker">● Mission briefing</p>
-            {station && <p className="nb-console">{CONSOLE_LABEL[station.consoleType] ?? station.consoleType}</p>}
-            <h3 id="nb-title" className="nb-title">Your gaming session</h3>
-            <p className="mt-2 text-lg text-ink">{when(first.from)} to {clockLabel(last.to)}</p>
-            <p className="text-muted">{durLabel(Number(v.durationMinutes))}, {v.players} player{Number(v.players) > 1 ? 's' : ''}</p>
-            <p className="mt-1 text-sm text-muted">
-              {station ? `${station.name} · ${station.branch.name}` : ''}
-              {v.customerName || v.customerPhone ? ` · ${[v.customerName, v.customerPhone].filter(Boolean).join(', ')}` : ''}
-            </p>
-            <button type="button" className="nb-link mt-3" onClick={() => setPhase('details')}>Change details</button>
-            <div className="nb-amt" aria-live="polite">
-              <p className="nb-amt-row"><span>Game</span><strong>{rupees(quote.subtotal)}</strong></p>
-              <p className="nb-amt-total"><span>Total</span><strong>{rupees(quote.subtotal)}</strong></p>
+      <section>
+        <h3 className="mb-2 font-semibold">{num(2, 'Step 2')}Game <span className="text-sm font-normal text-muted">(tap one, or more for a group)</span></h3>
+        {stations.isPending ? <p className="text-sm text-muted">Loading games…</p> : !active.length ? <p className="text-sm text-muted">No active stations. Add one in Station setup.</p> : branchNames.map((bn) => (
+          <div key={bn} className="mb-2">
+            {branchNames.length > 1 && <p className="mb-1 text-xs text-muted">{bn}</p>}
+            <div className="flex flex-wrap gap-2">
+              {active.filter((st) => st.branch.name === bn).map((st) => {
+                const on = picked.includes(st.id);
+                return (
+                  <label key={st.id} className={pill(on)}>
+                    <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleStation(st.id)} />
+                    {on && <span aria-hidden>✓ </span>}{st.name} <span className="text-xs opacity-70">· {CONSOLE_LABEL[st.consoleType] ?? st.consoleType}</span>
+                  </label>
+                );
+              })}
             </div>
-          </section>
+          </div>
+        ))}
+        {tried && !picked.length && <p className="mt-1 text-sm text-danger">Choose at least one game</p>}
+        {(fe.stationId || fe.extraStationIds) && <p className="mt-1 text-sm text-danger">{fe.stationId ?? fe.extraStationIds}</p>}
+      </section>
 
-          <section className="nb-price" aria-labelledby="nb-total-title">
-            <h3 id="nb-total-title" className="nb-h"><span aria-hidden>🎮</span>Your total</h3>
-            <dl className="mt-3">
-              {quote.segments.map((s) => (
-                <div key={s.from} className="nb-price-row">
-                  <dt>{durLabel(s.minutes)} at {rupees(s.hourlyRate)}/hr{s.ruleName !== 'Base price' ? ` · ${s.ruleName}` : ''}</dt>
-                  <dd>{rupees(s.amount)}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="nb-total-row">
-              <span className="nb-total-label">Total</span>
-              <strong className="nb-total">{rupees(quote.subtotal)}</strong>
+      <section className="space-y-3">
+        <h3 className="font-semibold">{num(3, 'Step 3')}When</h3>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value) setF((x) => ({ ...x, date: e.target.value, startTime: '' })); }} />}</Field>
+          <PlayerPicker label="Players" value={f.players} max={maxPlayers} error={fe.players} onChange={(n) => set('players', n)} />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium">
+            Start time{' '}
+            {f.startTime ? <span className="text-violet-300">· {to12h(f.startTime)} to {to12h(minutesToHhmm((hhmmToMinutes(f.startTime) + f.durationMinutes) % 1440))}</span> : <span className="font-normal text-muted">· tap a green seat{picked.length ? '' : ' (pick a game first to see its own free times)'}</span>}
+          </p>
+          <SlotSeats date={f.date} stationIds={picked} start={f.startTime ? hhmmToMinutes(f.startTime) : null} duration={f.durationMinutes} onPick={(m) => set('startTime', minutesToHhmm(m))} />
+          {(fe.startMinute || (tried && !f.startTime)) && <p className="mt-1 text-sm text-danger">{fe.startMinute ?? 'Tap a green seat to pick the start time'}</p>}
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-medium">How long</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Duration">
+            {durations.map((d) => <button key={d} type="button" role="radio" aria-checked={f.durationMinutes === d} className={pill(f.durationMinutes === d)} onClick={() => set('durationMinutes', d)}>{durLabel(d)}</button>)}
+          </div>
+          {fe.durationMinutes && <p className="mt-1 text-sm text-danger">{fe.durationMinutes}</p>}
+        </div>
+        <button type="button" className="text-sm text-gold-300 underline-offset-4 hover:underline" onClick={() => setMore(!more)} aria-expanded={more}>{more ? '− Hide' : '+ Coupon, discount, notes'}</button>
+        {more && (
+          <div className="space-y-3 rounded-xl border border-line p-3">
+            <Field label="Coupon code" error={fe.couponCode}>{(ids) => <Input {...ids} className="w-48 uppercase" value={f.couponCode} onChange={(e) => set('couponCode', e.target.value.toUpperCase())} />}</Field>
+            {canPay && (
+              <div>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={disc.on} onChange={(e) => setDisc({ ...disc, on: e.target.checked })} /> Give a discount</label>
+                {disc.on && (
+                  <div className="mt-2 flex flex-wrap items-end gap-2">
+                    <div className="flex gap-1" role="radiogroup" aria-label="Discount type">
+                      {(['PERCENT', 'AMOUNT'] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={disc.type === t} className={pill(disc.type === t)} onClick={() => setDisc({ ...disc, type: t })}>{t === 'PERCENT' ? '%' : '₹'}</button>)}
+                    </div>
+                    <Input aria-label="Discount value" inputMode="decimal" className="w-24" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value.replace(/[^\d.]/g, '') })} />
+                    <Input aria-label="Discount reason" className="min-w-0 flex-1 sm:min-w-48" placeholder="Reason (required)" value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} />
+                  </div>
+                )}
+                {fe.discount && <p className="mt-1 text-sm text-danger">{fe.discount}</p>}
+              </div>
+            )}
+            <Field label="Notes">{(ids) => <Textarea {...ids} rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} />}</Field>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">{num(4, 'Step 4')}Payment</h3>
+          <Button type="button" variant="glass" size="sm" onClick={() => setSnackOpen(true)}>🍿 ADD SNACKS{food.length ? ` (${food.reduce((a, x) => a + x.quantity, 0)})` : ''}</Button>
+        </div>
+        <SnackPicker open={snackOpen} onClose={() => setSnackOpen(false)} cart={snacks} onChange={setSnacks} />
+        {canPay ? (
+          <div className="space-y-3">
+            <div role="radiogroup" aria-label="Payment method" className="grid max-w-xs grid-cols-2 gap-2">
+              <button type="button" role="radio" aria-checked={payMode === 'CASH'} className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${payMode === 'CASH' ? 'border-gold-400 bg-gold-400/15 text-gold-200 shadow-[0_0_18px_-8px_rgb(246_196_83/0.9)]' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`} onClick={() => setPayMode('CASH')}><span aria-hidden className="text-base leading-none">💵</span>CASH</button>
+              <button type="button" role="radio" aria-checked={payMode === 'OTHER'} className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${payMode === 'OTHER' ? 'border-gold-400 bg-gold-400/15 text-gold-200 shadow-[0_0_18px_-8px_rgb(246_196_83/0.9)]' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`} onClick={() => setPayMode('OTHER')}><span aria-hidden className="text-base leading-none">📱</span>UPI / Card / Later</button>
             </div>
-            {v.couponCode && <p className="mt-2 text-xs text-muted">Coupon {v.couponCode.toUpperCase()} is applied when you confirm.</p>}
-          </section>
+            {payMode === 'CASH' ? null : (
+              <QuickPay due={quote?.total ?? '0.00'} advance={quote && quote.advanceSuggested !== quote.total ? quote.advanceSuggested : null} allowLater hideCash onChange={setTenders} />
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted">The booking is confirmed unpaid; the front desk collects the payment.</p>
+        )}
+        {fe.payments && <p className="mt-1 text-sm text-danger">{fe.payments}</p>}
+      </section>
 
-          {m.error && <Alert>{errText(m.error)}</Alert>}
-          <button type="button" className="nb-cta" disabled={m.isPending} onClick={() => m.mutate(getValues())}>
-            ▶ {m.isPending ? 'Confirming…' : 'Confirm booking'}
-          </button>
-          <p className="text-center text-sm text-muted">Pay at the cafe. The booking is confirmed straight away.</p>
-        </div>
-      )}
+      <section className="nb-mission" aria-live="polite" aria-label="Price">
+        {!quoteBody ? (
+          <p className="text-muted">Pick a game and time to see the price.</p>
+        ) : quoteQ.error && quoteKey === quoteBody ? (
+          <Alert>{errText(quoteQ.error)}</Alert>
+        ) : !quote ? (
+          <p className="text-muted">Checking price and free slot…</p>
+        ) : (
+          <>
+            <div className="nb-sum-amt">
+              <p><span>Games</span><strong>{rupees(quote.gamingAmount)}</strong></p>
+              {Number(quote.snacksAmount) > 0 && <p><span>Snacks ({quote.food.reduce((a, x) => a + x.quantity, 0)})</span><strong>{rupees(quote.snacksAmount)}</strong></p>}
+              {Number(quote.discount) > 0 && <p><span>Discount</span><strong>−{rupees(quote.discount)}</strong></p>}
+              <p className="nb-sum-total"><span>Total</span><strong>{rupees(quote.total)}</strong></p>
+            </div>
+            {quote.coupon.status === 'INVALID' && <Alert tone="warning" className="mt-2">{quote.coupon.message}</Alert>}
+          </>
+        )}
+      </section>
 
-      {/* Stage 3: confirmed */}
-      {phase === 'done' && created && (
-        <div className="nb-done mt-6">
-          <span className="nb-done-tick" aria-hidden>✓</span>
-          <h3 className="nb-title">Booking confirmed</h3>
-          {created.bookingNumber && <p className="nb-done-no">{created.bookingNumber}</p>}
-          {quote && first && last && <p className="mt-2 text-muted">{when(first.from)} to {clockLabel(last.to)} · {rupees(created.total ?? quote.subtotal)}</p>}
-          <Button className="mt-5" onClick={() => onDone(created.id)}>Open booking</Button>
-        </div>
-      )}
-    </div>
+
+      {m.error && <Alert>{errText(m.error)}</Alert>}
+      {tried && (problems.length > 0 || payProblem) && <p className="text-sm text-amber-300">{problems.length ? `Still needed: ${problems.join(', ')}.` : payProblem}</p>}
+      <button type="submit" className="nb-cta" disabled={m.isPending || pricing}>
+        ▶ {m.isPending ? 'Confirming…' : pricing ? 'Updating price…' : cashMode ? `CONFIRM PAYMENT${cashPaise > 0 && cashPaise <= totalPaise ? ` · ${rupees(cashPaise / 100)} cash` : ''}` : payTenders && paySum > 0 ? `Confirm booking & collect ${rupees(paySum)}` : `Confirm booking${quote ? ` · ${rupees(quote.total)} unpaid` : ''}`}
+      </button>
+    </form>
   );
 }
 
 // ---------------------------------------------------------------- Payments
 interface PaymentRow extends Payment {
-  booking: { id: string; bookingNumber: string } | null;
+  booking: { id: string; bookingNumber: string; source: string; customerName: string | null } | null;
+  order: { id: string; orderNumber: string } | null;
   user: { name: string | null; phone: string } | null;
   refunds: Array<{ id: string; amount: string; status: string; failureReason: string | null }>;
 }
-interface Summary { gross: string; refunded: string; net: string; walletTopups: string; byProvider: Array<{ provider: string; count: number; amount: string }> }
+interface Summary { gross: string; refunded: string; net: string; walletTopups: string; byProvider: Array<{ provider: string; count: number; amount: string }>; byMethod: Array<{ method: string; count: number; amount: string }> }
 interface Reconcile { matched: number; recovered: string[]; missingLocally: string[]; amountMismatch: string[]; notCapturedAtRazorpay: string[]; checked: number }
+interface Pending { rows: Array<{ id: string; bookingNumber: string; status: string; source: string; startAt: string; customerName: string | null; customerPhone: string | null; station: string; total: string; paid: string; outstanding: string; paymentStatus: string }>; count: number; outstanding: string }
+interface RefundRow { id: string; amount: string; status: string; reason: string; failureReason: string | null; createdAt: string; processedAt: string | null; initiatedBy: string | null; payment: { method: string; provider: string; amount: string; booking: { id: string; bookingNumber: string; customerName: string | null } | null } }
+interface StaffLite { id: string; name: string | null }
+
+type PayTab = 'transactions' | 'pending' | 'refunds' | 'settlement';
 
 export function PaymentsPage() {
-  const [from, setFrom] = useState(localDate(new Date(Date.now() - 6 * 86_400_000)));
-  const [to, setTo] = useState(localDate());
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
-  const summary = useQuery({ queryKey: ['payments-summary', from, to], queryFn: () => api.get<Summary>(`/api/v1/admin/payments/summary?from=${from}&to=${to}`) });
-  const list = useQuery({ queryKey: ['payments', status, page], queryFn: () => api.getPage<PaymentRow[]>(`/api/v1/admin/payments?page=${page}${status ? `&status=${status}` : ''}`) });
-  const reconcile = useMutation({ mutationFn: () => api.post<Reconcile>('/api/v1/admin/payments/reconcile', { from, to }) });
-  const total = list.data?.meta.total ?? 0;
+  const { can } = useAuth();
+  const [search, setSearch] = useSearchParams();
+  const finance = can('finance:view');
+  const tabs: Array<[PayTab, string]> = [...(finance ? [['transactions', 'Transactions'] as [PayTab, string]] : []), ['pending', 'Pending collection'], ...(finance ? [['refunds', 'Refunds'], ['settlement', 'Online settlement']] as Array<[PayTab, string]> : [])];
+  const asked = search.get('tab') as PayTab | null;
+  const tab: PayTab = asked && tabs.some(([k]) => k === asked) ? asked : tabs[0]![0];
   return (
     <section aria-label="Payments">
-      <PageHeader title="Payments" description="Money collected through your own Razorpay account settles directly to your bank. Wallet payments use customers' prepaid balance." />
+      <PageHeader title="Payments" />
+      <div role="tablist" aria-label="Payments" className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
+        {tabs.map(([k, l]) => (
+          <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setSearch({ tab: k }, { replace: true })} className={`shrink-0 border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-gold-400 font-semibold text-gold-200' : 'border-transparent text-muted hover:text-ink'}`}>{l}</button>
+        ))}
+      </div>
+      {tab === 'transactions' && <Transactions />}
+      {tab === 'pending' && <PendingCollection />}
+      {tab === 'refunds' && <RefundsList />}
+      {tab === 'settlement' && <Settlement />}
+    </section>
+  );
+}
+
+function Transactions() {
+  const [range, setRange] = useState<DateRange>(() => rangeFor('today'));
+  const [method, setMethod] = useState('');
+  const [status, setStatus] = useState('');
+  const [staff, setStaff] = useState('');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const staffList = useQuery({ queryKey: ['staff-directory'], queryFn: () => api.get<StaffLite[]>('/api/v1/admin/staff-directory') });
+  const summary = useQuery({ queryKey: ['payments-summary', range.from, range.to], queryFn: () => api.get<Summary>(`/api/v1/admin/payments/summary?from=${range.from}&to=${range.to}`) });
+  const params = new URLSearchParams({ page: String(page), from: range.from, to: range.to, ...(method ? { method } : {}), ...(status ? { status } : {}), ...(staff ? { receivedById: staff } : {}), ...(q ? { q } : {}) });
+  const list = useQuery({ queryKey: ['payments', params.toString()], queryFn: () => api.getPage<PaymentRow[]>(`/api/v1/admin/payments?${params}`) });
+  useLiveQueries(['payment'], [['payments'], ['payments-summary']]);
+  const reset = (fn: () => void) => { fn(); setPage(1); };
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <DateRangeFilter value={range} onChange={(r) => reset(() => setRange(r))} />
+      </div>
+      {summary.error && <Alert className="mb-4">{errText(summary.error)}</Alert>}
+      {summary.data && (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Collected" value={rupees(summary.data.gross)} />
+            <StatCard label="Refunded" value={rupees(summary.data.refunded)} />
+            <StatCard label="Net" value={rupees(summary.data.net)} tone="success" />
+            <StatCard label="Wallet top-ups" value={rupees(summary.data.walletTopups)} hint="Counted again when spent" />
+          </div>
+          {summary.data.byMethod?.length > 0 && <p className="mb-5 text-sm text-muted">{summary.data.byMethod.map((m) => `${METHOD_LABEL[m.method] ?? m.method}: ${rupees(m.amount)} (${m.count})`).join(' · ')}</p>}
+        </>
+      )}
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <FilterSelect label="Method" value={method} onChange={(v) => reset(() => setMethod(v))} options={[['', 'All'], ...Object.entries(METHOD_LABEL)]} className="w-40" />
+        <FilterSelect label="Status" value={status} onChange={(v) => reset(() => setStatus(v))} options={[['', 'All'], ...['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED', 'CREATED'].map((s) => [s, s.toLowerCase().replace('_', ' ')] as [string, string])]} className="w-40" />
+        <FilterSelect label="Collected by" value={staff} onChange={(v) => reset(() => setStaff(v))} options={[['', 'Anyone'], ...(staffList.data ?? []).map((s) => [s.id, s.name ?? 'Staff'] as [string, string])]} />
+        <Field label="Search">{(ids) => <Input {...ids} placeholder="Booking, phone, UTR" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />}</Field>
+      </div>
+      {list.error && <Alert className="mb-4">{errText(list.error)}</Alert>}
+      <DataTable<PaymentRow>
+        rows={list.data?.data}
+        loading={list.isPending}
+        empty="No payments match these filters."
+        columns={[
+          { header: 'Date', cell: (p) => when(p.capturedAt ?? p.createdAt) },
+          { header: 'For', cell: (p) => (p.booking ? <Link className="text-gold-300 hover:underline" to={`/bookings?open=${p.booking.id}`}>{p.booking.bookingNumber}</Link> : p.order ? p.order.orderNumber : p.purpose === 'WALLET_TOPUP' ? 'Wallet top-up' : p.purpose.toLowerCase()) },
+          { header: 'Customer', cell: (p) => p.booking?.customerName ?? p.user?.name ?? p.user?.phone ?? '—' },
+          { header: 'Method', cell: (p) => <div><p>{METHOD_LABEL[p.method] ?? p.method}</p>{(p.reference ?? p.providerPaymentId) && <p className="font-mono text-xs text-muted">{p.reference ?? p.providerPaymentId}</p>}</div> },
+          { header: 'Collected by', cell: (p) => p.receivedByName ?? (p.provider === 'RAZORPAY' ? 'Online' : '—') },
+          { header: 'Amount', cell: (p) => <div><p className="font-medium">{rupees(p.amount)}</p>{Number(p.amountRefunded) > 0 && <p className="text-xs text-muted">−{rupees(p.amountRefunded)} refunded</p>}</div>, className: 'text-right' },
+          { header: 'Status', cell: (p) => <Badge tone={p.status === 'CAPTURED' ? 'success' : p.status === 'FAILED' ? 'danger' : p.status.includes('REFUNDED') ? 'warning' : 'muted'}>{p.status.toLowerCase().replace('_', ' ')}</Badge> },
+        ]}
+      />
+      <Pagination page={page} pageSize={25} total={list.data?.meta.total ?? 0} onPage={setPage} />
+    </>
+  );
+}
+
+function PendingCollection() {
+  const { can } = useAuth();
+  const [slot, setSlot] = useState('all');
+  const [source, setSource] = useState('');
+  const [q, setQ] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const params = new URLSearchParams({ when: slot, ...(source ? { source } : {}), ...(q ? { q } : {}) });
+  const list = useQuery({ queryKey: ['payments-outstanding', params.toString()], queryFn: () => api.get<Pending>(`/api/v1/admin/payments/outstanding?${params}`) });
+  useLiveQueries(['payment', 'booking'], [['payments-outstanding']]);
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <FilterSelect label="Slot" value={slot} onChange={setSlot} options={[['all', 'Any time'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['past', 'Already played']]} className="w-40" />
+        <FilterSelect label="Source" value={source} onChange={setSource} options={[['', 'All'], ...Object.entries(SOURCE_LABEL)]} className="w-36" />
+        <Field label="Search">{(ids) => <Input {...ids} placeholder="Booking, phone, name" value={q} onChange={(e) => setQ(e.target.value)} />}</Field>
+        {list.data && <p className="ml-auto text-sm"><span className="text-muted">{list.data.count} bookings ·</span> <strong className="text-amber-300">{rupees(list.data.outstanding)}</strong> <span className="text-muted">to collect</span></p>}
+      </div>
+      {list.error && <Alert className="mb-4">{errText(list.error)}</Alert>}
+      {notice && <Alert tone="success" className="mb-4">✓ {notice}</Alert>}
+      <DataTable
+        rows={list.data?.rows}
+        loading={list.isPending}
+        empty="Nothing to collect. Every confirmed booking is paid."
+        columns={[
+          { header: 'Slot', cell: (b) => when(b.startAt) },
+          { header: 'Booking', cell: (b) => <Link className="text-gold-300 hover:underline" to={`/bookings?open=${b.id}`}>{b.bookingNumber}</Link> },
+          { header: 'Customer', cell: (b) => <><span className="block">{b.customerName ?? '—'}</span><span className="text-xs text-muted">{b.customerPhone}</span></> },
+          { header: 'Source', cell: (b) => SOURCE_LABEL[b.source] ?? b.source },
+          { header: 'Total', cell: (b) => rupees(b.total), className: 'text-right' },
+          { header: 'Paid', cell: (b) => rupees(b.paid), className: 'text-right' },
+          { header: 'Due', cell: (b) => <strong className="text-amber-300">{rupees(b.outstanding)}</strong>, className: 'text-right' },
+          { header: 'Payment', cell: (b) => <PaymentStatusBadge status={b.paymentStatus} /> },
+          { header: 'Collect', cell: (b) => (can('pos:operate') ? <QuickCollect key={b.id + b.outstanding} bookingId={b.id} due={b.outstanding} label={`${b.bookingNumber}${b.customerName ? ` · ${b.customerName}` : ''}`} onDone={(msg) => setNotice(`${b.bookingNumber} (${b.customerName ?? b.customerPhone ?? 'walk-in'}): ${msg}`)} /> : null), className: 'text-right' },
+        ]}
+      />
+    </>
+  );
+}
+
+function RefundsList() {
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const list = useQuery({ queryKey: ['refunds', status, page], queryFn: () => api.getPage<RefundRow[]>(`/api/v1/admin/refunds?page=${page}${status ? `&status=${status}` : ''}`) });
+  return (
+    <>
+      <div className="mb-3"><FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[['', 'All'], ['PENDING', 'Pending'], ['PROCESSED', 'Processed'], ['FAILED', 'Failed']]} /></div>
+      {list.error && <Alert className="mb-4">{errText(list.error)}</Alert>}
+      <DataTable<RefundRow>
+        rows={list.data?.data}
+        loading={list.isPending}
+        empty="No refunds."
+        columns={[
+          { header: 'Requested', cell: (r) => when(r.createdAt) },
+          { header: 'Booking', cell: (r) => (r.payment.booking ? <Link className="text-gold-300 hover:underline" to={`/bookings?open=${r.payment.booking.id}`}>{r.payment.booking.bookingNumber}</Link> : '—') },
+          { header: 'Customer', cell: (r) => r.payment.booking?.customerName ?? '—' },
+          { header: 'Original payment', cell: (r) => `${METHOD_LABEL[r.payment.method] ?? r.payment.method} ${rupees(r.payment.amount)}` },
+          { header: 'Refund', cell: (r) => <strong>{rupees(r.amount)}</strong>, className: 'text-right' },
+          { header: 'Status', cell: (r) => <Badge tone={r.status === 'PROCESSED' ? 'success' : r.status === 'FAILED' ? 'danger' : 'warning'}>{r.status.toLowerCase()}</Badge> },
+          { header: 'Reason / approved by', cell: (r) => <span className="text-xs">{r.failureReason ?? r.reason}{r.initiatedBy ? ` · ${r.initiatedBy}` : ''}</span> },
+        ]}
+      />
+      <Pagination page={page} pageSize={25} total={list.data?.meta.total ?? 0} onPage={setPage} />
+    </>
+  );
+}
+
+function Settlement() {
+  const [from, setFrom] = useState(localDate(new Date(Date.now() - 6 * 86_400_000)));
+  const [to, setTo] = useState(localDate());
+  const reconcile = useMutation({ mutationFn: () => api.post<Reconcile>('/api/v1/admin/payments/reconcile', { from, to }) });
+  return (
+    <>
+      <p className="mb-4 text-sm text-muted">Online payments settle from your Razorpay account to your bank. Reconcile to recover payments a customer completed after closing the browser and to spot mismatches.</p>
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="From">{(ids) => <Input {...ids} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
         <Field label="To">{(ids) => <Input {...ids} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
         <Button variant="glass" disabled={reconcile.isPending} onClick={() => reconcile.mutate()}>{reconcile.isPending ? 'Checking with Razorpay…' : 'Reconcile with Razorpay'}</Button>
       </div>
-      {summary.error && <Alert className="mb-4">{errText(summary.error)}</Alert>}
-      {summary.data && (
-        <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[['Collected', summary.data.gross], ['Refunded', summary.data.refunded], ['Net', summary.data.net], ['Wallet top-ups', summary.data.walletTopups]].map(([l, v]) => (
-            <Card key={l} className="min-w-0 p-4"><dt className="text-sm text-muted">{l}</dt><dd className="mt-1 break-words font-stat text-2xl font-bold">{rupees(v!)}</dd></Card>
-          ))}
-        </dl>
-      )}
-      {summary.data && summary.data.byProvider.length > 0 && (
-        <p className="mb-6 text-sm text-muted">{summary.data.byProvider.map((p) => `${p.provider === 'RAZORPAY' ? 'Online' : p.provider === 'WALLET' ? 'Wallet' : 'At cafe'}: ${p.count} payments, ${rupees(p.amount)}`).join('; ')}</p>
-      )}
       {reconcile.error && <Alert className="mb-4">{errText(reconcile.error)}</Alert>}
       {reconcile.data && (
-        <Alert tone={reconcile.data.missingLocally.length || reconcile.data.amountMismatch.length || reconcile.data.notCapturedAtRazorpay.length ? 'warning' : 'success'} className="mb-6">
+        <Alert tone={reconcile.data.missingLocally.length || reconcile.data.amountMismatch.length || reconcile.data.notCapturedAtRazorpay.length ? 'warning' : 'success'}>
           Checked {reconcile.data.checked} Razorpay payments: {reconcile.data.matched} matched, {reconcile.data.recovered.length} recovered (now applied).
           {reconcile.data.missingLocally.length > 0 && ` ${reconcile.data.missingLocally.length} not created by this system (${reconcile.data.missingLocally.join(', ')}).`}
           {reconcile.data.amountMismatch.length > 0 && ` Amount mismatch: ${reconcile.data.amountMismatch.join(', ')}.`}
           {reconcile.data.notCapturedAtRazorpay.length > 0 && ` Captured here but not at Razorpay: ${reconcile.data.notCapturedAtRazorpay.length}.`}
         </Alert>
       )}
-      <div className="mb-3 w-48">
-        <Field label="Status">{(ids) => <Select {...ids} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All</option>{['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED', 'CREATED'].map((s) => <option key={s} value={s}>{s.toLowerCase().replace('_', ' ')}</option>)}</Select>}</Field>
-      </div>
-      {list.error && <Alert className="mb-4">{errText(list.error)}</Alert>}
-      <DataTable<PaymentRow>
-        rows={list.data?.data}
-        loading={list.isPending}
-        empty="No payments yet."
-        columns={[
-          { header: 'Date', cell: (p) => when(p.capturedAt ?? p.createdAt) },
-          { header: 'For', cell: (p) => (p.booking ? p.booking.bookingNumber : p.purpose === 'WALLET_TOPUP' ? 'Wallet top-up' : p.purpose.toLowerCase()) },
-          { header: 'Customer', cell: (p) => p.user?.name ?? p.user?.phone ?? '—' },
-          { header: 'Method', cell: (p) => <div><p>{p.provider === 'RAZORPAY' ? 'Online' : p.provider === 'WALLET' ? 'Wallet' : 'At cafe'}</p>{p.providerPaymentId && <p className="text-xs text-muted">{p.providerPaymentId}</p>}</div> },
-          { header: 'Amount', cell: (p) => <div><p className="font-medium">{rupees(p.amount)}</p>{Number(p.amountRefunded) > 0 && <p className="text-xs text-muted">−{rupees(p.amountRefunded)} refunded</p>}</div> },
-          { header: 'Status', cell: (p) => <Badge tone={p.status === 'CAPTURED' ? 'success' : p.status === 'FAILED' ? 'danger' : p.status.includes('REFUNDED') ? 'warning' : 'muted'}>{p.status.toLowerCase().replace('_', ' ')}</Badge> },
-        ]}
-      />
-      {total > 25 && (
-        <div className="mt-3 flex items-center gap-3 text-sm">
-          <Button size="sm" variant="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span className="text-muted">Page {page} of {Math.ceil(total / 25)}</span>
-          <Button size="sm" variant="ghost" disabled={page * 25 >= total} onClick={() => setPage(page + 1)}>Next</Button>
-        </div>
-      )}
-    </section>
+    </>
   );
 }
 
@@ -606,7 +1045,6 @@ export function CouponsPage() {
   return (
     <ResourcePage<CouponRow>
       title="Coupons"
-      description="Discount codes customers can use at checkout. Usage limits are enforced at the moment of booking."
       endpoint="/coupons"
       canManage={can('pricing:manage')}
       newLabel="New coupon"
@@ -635,16 +1073,16 @@ function RescheduleForm({ b, onDone }: { b: BookingDetail; onDone: () => void })
   const m = useMutation({ mutationFn: () => api.post(`/api/v1/admin/bookings/${b.id}/reschedule`, body), onSuccess: onDone });
   const sameBranch = stations.data?.filter((s) => s.branch.name === b.branch.name && s.isActive) ?? [];
   return (
-    <Card className="space-y-3 p-4">
+    <Card className="rs-form space-y-3 p-4">
       <h4 className="text-sm font-semibold">Reschedule ({b.durationMinutes} min)</h4>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="rs-grid">
         <Field label="Station">{(ids) => <Select {...ids} value={stationId} onChange={(e) => setStationId(e.target.value)}>{sameBranch.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}{!sameBranch.length && <option value={b.station.id}>{b.station.name}</option>}</Select>}</Field>
         <Field label="Date">{(ids) => <Input {...ids} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <Field label="Start">{(ids) => <Input {...ids} type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} />}</Field>
+        <Field label="Start">{(ids) => <TimeSelect ids={ids} label="Start" value={time} onChange={setTime} />}</Field>
+        <Field label="Reason (optional)">{(ids) => <Input {...ids} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
       </div>
-      <Field label="Reason (optional)">{(ids) => <Input {...ids} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
       {preview.error && <Alert tone="warning">{errText(preview.error)}</Alert>}
-      {preview.data && (preview.data.available ? <p className="text-sm">Free. The customer keeps the agreed price of {rupees(preview.data.keptPrice)}{preview.data.listPriceAtNewTime !== preview.data.keptPrice ? ` (that time normally costs ${rupees(preview.data.listPriceAtNewTime)})` : ''}. They get a WhatsApp with the new time.</p> : <Alert tone="warning">{preview.data.stationName} is booked at that time.</Alert>)}
+      {preview.data && (preview.data.available ? <p className="rs-ok">Free. The customer keeps the agreed price of {rupees(preview.data.keptPrice)}{preview.data.listPriceAtNewTime !== preview.data.keptPrice ? ` (that time normally costs ${rupees(preview.data.listPriceAtNewTime)})` : ''}. They get a WhatsApp with the new time.</p> : <Alert tone="warning">{preview.data.stationName} is booked at that time.</Alert>)}
       {m.error && <Alert>{errText(m.error)}</Alert>}
       <Button size="sm" disabled={m.isPending || !preview.data?.available} onClick={() => m.mutate()}>Move booking</Button>
     </Card>

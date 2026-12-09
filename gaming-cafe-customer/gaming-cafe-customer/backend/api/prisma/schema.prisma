@@ -190,6 +190,32 @@ enum SessionEventType {
   WARNING_SENT
   OVERTIME
   END
+  TIME_UP
+  EXTENSION_REQUESTED
+  EXTENSION_CANCELLED
+}
+
+enum SessionExtensionStatus {
+  /// Asked for by the customer (or staff): time reserved and added to the bill, waiting for staff to start it
+  REQUESTED
+  /// Staff started the extra time (the countdown runs again)
+  APPROVED
+  /// Withdrawn before it was started: the reserved time and the amount were taken off again
+  CANCELLED
+}
+
+enum SessionAlertAudience {
+  CUSTOMER
+  STAFF
+}
+
+enum SessionAlertKind {
+  REMINDER
+  STARTED
+  TIME_UP
+  EXTENSION_REQUESTED
+  EXTENSION_STARTED
+  COMPLETED
 }
 
 enum OrderStatus {
@@ -230,6 +256,7 @@ enum PaymentMethod {
   CARD
   WALLET
   ONLINE
+  BANK_TRANSFER
 }
 
 enum PaymentProvider {
@@ -348,6 +375,8 @@ enum StaffRole {
   OWNER
   MANAGER
   STAFF
+  RECEPTIONIST
+  GAMING_STAFF
 }
 
 enum ShiftStatus {
@@ -454,6 +483,7 @@ model Tenant {
   overtimeGraceMinutes      Int             @default(5) @map("overtime_grace_minutes") @db.SmallInt
   autoNoShow                Boolean         @default(false) @map("auto_no_show")
   staffDiscountLimitPercent Int             @default(10) @map("staff_discount_limit_percent") @db.TinyInt
+  attendanceGraceMinutes    Int             @default(10) @map("attendance_grace_minutes") @db.SmallInt
   // Growth (Phase 7)
   referralReferrerPoints    Int             @default(100) @map("referral_referrer_points")
   referralRefereePoints     Int             @default(50) @map("referral_referee_points")
@@ -490,6 +520,8 @@ model Tenant {
   bookingStatusHistories  BookingStatusHistory[]
   gameSessions            GameSession[]
   sessionEvents           SessionEvent[]
+  sessionExtensions       SessionExtension[]
+  sessionAlerts           SessionAlert[]
   menuCategories          MenuCategory[]
   menuItems               MenuItem[]
   orders                  Order[]
@@ -580,9 +612,9 @@ model TenantSubscription {
   subscriptionPayments SubscriptionPayment[]
 
   @@index([tenantId, status])
-  @@map("tenant_subscriptions")
   @@index([status, graceEndsAt])
   @@index([status, currentPeriodEnd])
+  @@map("tenant_subscriptions")
 }
 
 model PlatformRole {
@@ -1102,50 +1134,54 @@ model StationGame {
 }
 
 model Booking {
-  id                    String        @id @default(cuid()) @db.VarChar(30)
-  tenantId              String        @map("tenant_id") @db.VarChar(30)
-  bookingNumber         String        @map("booking_number") @db.VarChar(30)
-  userId                String?       @map("user_id") @db.VarChar(30)
-  branchId              String        @map("branch_id") @db.VarChar(30)
-  stationId             String        @map("station_id") @db.VarChar(30)
-  couponId              String?       @map("coupon_id") @db.VarChar(30)
-  status                BookingStatus @default(HELD)
-  source                BookingSource @default(ONLINE)
-  startAt               DateTime      @map("start_at")
-  endAt                 DateTime      @map("end_at")
-  durationMinutes       Int           @map("duration_minutes") @db.SmallInt
-  players               Int           @default(1) @db.TinyInt
-  subtotal              Decimal       @db.Decimal(12, 2)
-  discountTotal         Decimal       @default(0.00) @map("discount_total") @db.Decimal(12, 2)
-  couponDiscount        Decimal       @default(0.00) @map("coupon_discount") @db.Decimal(12, 2)
-  loyaltyPointsRedeemed Int           @default(0) @map("loyalty_points_redeemed")
-  loyaltyDiscount       Decimal       @default(0.00) @map("loyalty_discount") @db.Decimal(12, 2)
-  membershipDiscount    Decimal       @default(0.00) @map("membership_discount") @db.Decimal(12, 2)
+  id                      String        @id @default(cuid()) @db.VarChar(30)
+  tenantId                String        @map("tenant_id") @db.VarChar(30)
+  bookingNumber           String        @map("booking_number") @db.VarChar(30)
+  userId                  String?       @map("user_id") @db.VarChar(30)
+  branchId                String        @map("branch_id") @db.VarChar(30)
+  stationId               String        @map("station_id") @db.VarChar(30)
+  couponId                String?       @map("coupon_id") @db.VarChar(30)
+  status                  BookingStatus @default(HELD)
+  source                  BookingSource @default(ONLINE)
+  startAt                 DateTime      @map("start_at")
+  endAt                   DateTime      @map("end_at")
+  durationMinutes         Int           @map("duration_minutes") @db.SmallInt
+  players                 Int           @default(1) @db.TinyInt
+  subtotal                Decimal       @db.Decimal(12, 2)
+  discountTotal           Decimal       @default(0.00) @map("discount_total") @db.Decimal(12, 2)
+  couponDiscount          Decimal       @default(0.00) @map("coupon_discount") @db.Decimal(12, 2)
+  loyaltyPointsRedeemed   Int           @default(0) @map("loyalty_points_redeemed")
+  loyaltyDiscount         Decimal       @default(0.00) @map("loyalty_discount") @db.Decimal(12, 2)
+  membershipDiscount      Decimal       @default(0.00) @map("membership_discount") @db.Decimal(12, 2)
   /// Membership whose included hours paid for part of this booking, and how many minutes they covered
-  userMembershipId      String?       @map("user_membership_id") @db.VarChar(30)
-  membershipMinutesUsed Int           @default(0) @map("membership_minutes_used") @db.SmallInt
-  taxTotal              Decimal       @default(0.00) @map("tax_total") @db.Decimal(12, 2)
-  total                 Decimal       @db.Decimal(12, 2)
-  advanceRequired       Decimal       @map("advance_required") @db.Decimal(12, 2)
-  amountPaid            Decimal       @default(0.00) @map("amount_paid") @db.Decimal(12, 2)
-  amountRefunded        Decimal       @default(0.00) @map("amount_refunded") @db.Decimal(12, 2)
-  currency              String        @default("INR") @db.Char(3)
-  pricingSnapshot       Json          @map("pricing_snapshot")
-  holdExpiresAt         DateTime?     @map("hold_expires_at")
-  confirmedAt           DateTime?     @map("confirmed_at")
-  checkedInAt           DateTime?     @map("checked_in_at")
-  completedAt           DateTime?     @map("completed_at")
-  cancelledAt           DateTime?     @map("cancelled_at")
-  cancelReason          String?       @map("cancel_reason") @db.VarChar(500)
-  noShowAt              DateTime?     @map("no_show_at")
+  userMembershipId        String?       @map("user_membership_id") @db.VarChar(30)
+  membershipMinutesUsed   Int           @default(0) @map("membership_minutes_used") @db.SmallInt
+  taxTotal                Decimal       @default(0.00) @map("tax_total") @db.Decimal(12, 2)
+  total                   Decimal       @db.Decimal(12, 2)
+  advanceRequired         Decimal       @map("advance_required") @db.Decimal(12, 2)
+  amountPaid              Decimal       @default(0.00) @map("amount_paid") @db.Decimal(12, 2)
+  amountRefunded          Decimal       @default(0.00) @map("amount_refunded") @db.Decimal(12, 2)
+  currency                String        @default("INR") @db.Char(3)
+  pricingSnapshot         Json          @map("pricing_snapshot")
+  holdExpiresAt           DateTime?     @map("hold_expires_at")
+  confirmedAt             DateTime?     @map("confirmed_at")
+  checkedInAt             DateTime?     @map("checked_in_at")
+  completedAt             DateTime?     @map("completed_at")
+  cancelledAt             DateTime?     @map("cancelled_at")
+  cancelReason            String?       @map("cancel_reason") @db.VarChar(500)
+  noShowAt                DateTime?     @map("no_show_at")
+  /// Booked length before any extension (set when the session starts); durationMinutes keeps growing with extensions
+  originalDurationMinutes Int?          @map("original_duration_minutes") @db.SmallInt
+  /// When the 15-minute "your session starts soon" alert went out (once per booking)
+  sessionReminderAt       DateTime?     @map("session_reminder_at")
   // Opaque random token encoded in the check-in QR (never the booking id)
-  qrToken               String        @unique @map("qr_token") @db.VarChar(64)
-  customerName          String?       @map("customer_name") @db.VarChar(120)
-  customerPhone         String?       @map("customer_phone") @db.VarChar(20)
-  notes                 String?       @db.Text
-  version               Int           @default(0)
-  createdAt             DateTime      @default(now()) @map("created_at")
-  updatedAt             DateTime      @updatedAt @map("updated_at")
+  qrToken                 String        @unique @map("qr_token") @db.VarChar(64)
+  customerName            String?       @map("customer_name") @db.VarChar(120)
+  customerPhone           String?       @map("customer_phone") @db.VarChar(20)
+  notes                   String?       @db.Text
+  version                 Int           @default(0)
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
 
   tenant                 Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user                   User?                  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1164,6 +1200,8 @@ model Booking {
   couponRedemptions      CouponRedemption[]
   review                 Review?
   taxInvoices            TaxInvoice[]
+  sessionExtensions      SessionExtension[]
+  sessionAlerts          SessionAlert[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, bookingNumber])
@@ -1171,6 +1209,8 @@ model Booking {
   @@index([tenantId, branchId, startAt])
   @@index([tenantId, userId, startAt])
   @@index([tenantId, status, holdExpiresAt])
+  @@index([tenantId, source, startAt])
+  @@index([tenantId, status, startAt])
   @@map("bookings")
 }
 
@@ -1230,6 +1270,11 @@ model GameSession {
   overtimeMinutes    Int           @default(0) @map("overtime_minutes")
   overtimeAmount     Decimal       @default(0.00) @map("overtime_amount") @db.Decimal(12, 2)
   warningSentAt      DateTime?     @map("warning_sent_at")
+  /// Set when the countdown reached zero (cleared when an extension is started)
+  timeUpAt           DateTime?     @map("time_up_at")
+  /// Filled in when the session ends: time actually played and the booking total at that moment
+  playedSeconds      Int?          @map("played_seconds")
+  finalAmount        Decimal?      @map("final_amount") @db.Decimal(12, 2)
   // = station_id while ACTIVE/PAUSED, NULL once ENDED: UNIQUE(tenant_id, running_station_id) allows one running session per station
   runningStationId   String?       @map("running_station_id") @db.VarChar(30)
   startedById        String?       @map("started_by_id") @db.VarChar(30)
@@ -1237,21 +1282,85 @@ model GameSession {
   createdAt          DateTime      @default(now()) @map("created_at")
   updatedAt          DateTime      @updatedAt @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  booking       Booking        @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  branch        Branch         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  station       Station        @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  user          User?          @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking       Booking            @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branch        Branch             @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  station       Station            @relation(fields: [tenantId, stationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  user          User?              @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   sessionEvents SessionEvent[]
   orders        Order[]
+  extensions    SessionExtension[]
+  alerts        SessionAlert[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, bookingId])
   @@unique([tenantId, runningStationId])
   @@index([tenantId, stationId, status])
   @@index([tenantId, status, scheduledEndAt])
-  @@map("sessions")
   @@index([tenantId, status, endedAt])
+  @@map("sessions")
+}
+
+/// Extra time asked for after the countdown ended. The original booked duration is never overwritten:
+/// every extension is its own row (minutes, amount, who asked, who started it).
+model SessionExtension {
+  id            String                 @id @default(cuid()) @db.VarChar(30)
+  tenantId      String                 @map("tenant_id") @db.VarChar(30)
+  sessionId     String                 @map("session_id") @db.VarChar(30)
+  bookingId     String                 @map("booking_id") @db.VarChar(30)
+  minutes       Int                    @db.SmallInt
+  amount        Decimal                @db.Decimal(12, 2)
+  status        SessionExtensionStatus @default(REQUESTED)
+  /// Booking end before this extension (used to take the reserved time back if it is cancelled)
+  previousEndAt DateTime               @map("previous_end_at")
+  /// = session_id while REQUESTED, NULL afterwards: UNIQUE(tenant_id, pending_key) allows one waiting extension per session
+  pendingKey    String?                @map("pending_key") @db.VarChar(30)
+  requestedBy   ActorType              @map("requested_by")
+  requestedById String?                @map("requested_by_id") @db.VarChar(30)
+  requestedAt   DateTime               @default(now()) @map("requested_at")
+  startedAt     DateTime?              @map("started_at")
+  startedById   String?                @map("started_by_id") @db.VarChar(30)
+  cancelledAt   DateTime?              @map("cancelled_at")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session GameSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  booking Booking     @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, pendingKey])
+  @@index([tenantId, sessionId, createdAt])
+  @@map("session_extensions")
+}
+
+/// Pop-up alerts about a session (15-minute reminder, started, time up, extension, completed) for the customer
+/// or the staff of the branch. dedupe_key is unique, so each alert is created once however many times it is triggered.
+model SessionAlert {
+  id        String               @id @default(cuid()) @db.VarChar(30)
+  tenantId  String               @map("tenant_id") @db.VarChar(30)
+  branchId  String               @map("branch_id") @db.VarChar(30)
+  bookingId String               @map("booking_id") @db.VarChar(30)
+  sessionId String?              @map("session_id") @db.VarChar(30)
+  userId    String?              @map("user_id") @db.VarChar(30)
+  audience  SessionAlertAudience
+  kind      SessionAlertKind
+  title     String               @db.VarChar(200)
+  body      String               @db.Text
+  data      Json?
+  dedupeKey String               @map("dedupe_key") @db.VarChar(120)
+  seenAt    DateTime?            @map("seen_at")
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking      @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  session GameSession? @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, audience, userId, createdAt])
+  @@index([tenantId, audience, branchId, createdAt])
+  @@map("session_alerts")
 }
 
 model SessionEvent {
@@ -1365,8 +1474,8 @@ model Order {
   @@unique([tenantId, orderNumber])
   @@index([tenantId, branchId, status])
   @@index([tenantId, bookingId])
-  @@map("orders")
   @@index([tenantId, createdAt])
+  @@map("orders")
 }
 
 model OrderItem {
@@ -1452,8 +1561,9 @@ model Payment {
   @@unique([tenantId, id])
   @@index([tenantId, bookingId])
   @@index([tenantId, status, createdAt])
-  @@map("payments")
+  @@index([tenantId, receivedById, capturedAt])
   @@index([tenantId, capturedAt])
+  @@map("payments")
 }
 
 model PaymentAttempt {
@@ -1523,8 +1633,8 @@ model Refund {
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, paymentId])
-  @@map("refunds")
   @@index([tenantId, status, processedAt])
+  @@map("refunds")
 }
 
 model LoyaltyTransaction {
@@ -1623,8 +1733,8 @@ model UserMembership {
 
   @@unique([tenantId, id])
   @@index([tenantId, userId, status])
-  @@map("user_memberships")
   @@index([tenantId, status, endsAt])
+  @@map("user_memberships")
 }
 
 model Coupon {
@@ -1867,6 +1977,10 @@ model Staff {
   userId               String    @map("user_id") @db.VarChar(30)
   role                 StaffRole
   employeeCode         String?   @map("employee_code") @db.VarChar(30)
+  salary               Decimal?  @db.Decimal(12, 2)
+  joiningDate          DateTime? @map("joining_date") @db.Date
+  // Usual shift start (minutes after local midnight) for late-arrival tracking; null = not tracked
+  shiftStartMinute     Int?      @map("shift_start_minute") @db.SmallInt
   allBranches          Boolean   @default(false) @map("all_branches")
   // Fine-grained permission overrides on top of the role defaults
   permissions          Json
@@ -1944,22 +2058,24 @@ model StaffShift {
   @@unique([tenantId, openStaffId])
   @@index([tenantId, branchId, status])
   @@index([tenantId, staffId, openedAt])
-  @@map("staff_shifts")
   @@index([tenantId, status, closedAt])
+  @@map("staff_shifts")
 }
 
 model StaffAttendance {
-  id         String           @id @default(cuid()) @db.VarChar(30)
-  tenantId   String           @map("tenant_id") @db.VarChar(30)
-  staffId    String           @map("staff_id") @db.VarChar(30)
-  branchId   String           @map("branch_id") @db.VarChar(30)
-  date       DateTime         @db.Date
-  status     AttendanceStatus @default(PRESENT)
-  clockInAt  DateTime?        @map("clock_in_at")
-  clockOutAt DateTime?        @map("clock_out_at")
-  notes      String?          @db.VarChar(500)
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
+  id          String           @id @default(cuid()) @db.VarChar(30)
+  tenantId    String           @map("tenant_id") @db.VarChar(30)
+  staffId     String           @map("staff_id") @db.VarChar(30)
+  branchId    String           @map("branch_id") @db.VarChar(30)
+  date        DateTime         @db.Date
+  status      AttendanceStatus @default(PRESENT)
+  clockInAt   DateTime?        @map("clock_in_at")
+  clockOutAt  DateTime?        @map("clock_out_at")
+  lateMinutes Int              @default(0) @map("late_minutes") @db.SmallInt
+  notes       String?          @db.VarChar(500)
+  markedById  String?          @map("marked_by_id") @db.VarChar(30)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   staff  Staff  @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1967,6 +2083,7 @@ model StaffAttendance {
 
   @@unique([tenantId, id])
   @@unique([tenantId, staffId, date])
+  @@index([tenantId, date])
   @@map("staff_attendance")
 }
 
@@ -2252,6 +2369,7 @@ model AuditLog {
 
   @@unique([tenantId, id])
   @@index([tenantId, entityType, entityId])
+  @@index([tenantId, actorId, createdAt])
   @@index([tenantId, createdAt])
   @@map("audit_logs")
 }

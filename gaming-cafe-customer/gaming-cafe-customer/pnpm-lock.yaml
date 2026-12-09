@@ -214,6 +214,9 @@ importers:
       sirv:
         specifier: ^3.0.1
         version: 3.0.2
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4
       three:
         specifier: 0.170.0
         version: 0.170.0

@@ -204,7 +204,7 @@ export function GoldScene3D() {
       halo.scale.set(7.5, 7.5, 1);
       halo.position.z = -1.5;
       hero.add(halo);
-      scene.add(hero);
+      // The gold hero controller (and its rings) is no longer shown; it is built but not added to the scene.
       disposables.push(ringGeoA, ringGeoB, satGeo, haloTex, haloMat);
 
       /* ---------- hero cinema stage (wide screens): the hero video on a curved, gold-framed 3D screen, light beams

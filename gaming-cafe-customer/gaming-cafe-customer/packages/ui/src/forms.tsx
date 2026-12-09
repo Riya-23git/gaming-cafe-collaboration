@@ -145,7 +145,7 @@ export function Modal({ open, onClose, title, children, size = 'md' }: { open: b
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby={titleId} className={`m-auto max-h-[92dvh] ${MODAL_WIDTH[size]} overflow-y-auto rounded-2xl border border-line bg-card p-0 text-ink backdrop:bg-black/70 backdrop:backdrop-blur-sm`}>
+    <dialog ref={ref} onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby={titleId} className={`m-auto max-h-[92dvh] ${MODAL_WIDTH[size]} overflow-y-auto rounded-2xl border border-line bg-card p-0 text-ink backdrop:bg-black/70 backdrop:backdrop-blur-sm`}>
       <div className="p-6">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-lg font-semibold">{title}</h2>

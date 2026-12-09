@@ -10,7 +10,7 @@ import { api } from './api.js';
  * a slow safety poll on each screen covers the rest.
  */
 
-export type LiveEvent = 'floor' | 'booking' | 'order' | 'payment' | 'session' | 'session-warning' | 'shift';
+export type LiveEvent = 'floor' | 'booking' | 'order' | 'payment' | 'session' | 'session-warning' | 'session-alert' | 'shift';
 
 let socket: Socket | null = null;
 const connectedListeners = new Set<(c: boolean) => void>();

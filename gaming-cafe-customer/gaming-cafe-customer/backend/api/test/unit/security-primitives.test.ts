@@ -10,7 +10,7 @@ const snap = (id: string): TenantSnapshot => ({
   id, slug: id, name: id, status: 'ACTIVE', timezone: 'Asia/Kolkata', currency: 'INR', defaultLocale: 'en', supportedLocales: ['en'], planId: null, trialEndsAt: null, suspendedForBilling: false, plan: null,
   booking: { slotIncrementMinutes: 30, holdMinutes: 10, minBookingMinutes: 60, maxBookingMinutes: 480, maxAdvanceDays: 30, advancePaymentPercent: 100, cancellationCutoffMinutes: 120, cancellationRefundPercent: 100, graceMinutes: 15, allowExtensions: true, maxExtensionMinutes: 120 },
   loyalty: { pointsPer100: 5, pointValue: "1.00" },
-  operations: { gstin: null, legalName: null, gamingGstRatePercent: '18.00', gamingSacCode: '999649', foodSacCode: '996331', allowSessionPause: false, maxPauseMinutes: 30, overtimeGraceMinutes: 5, autoNoShow: false, staffDiscountLimitPercent: 10 },
+  operations: { gstin: null, legalName: null, gamingGstRatePercent: '18.00', gamingSacCode: '999649', foodSacCode: '996331', allowSessionPause: false, maxPauseMinutes: 30, overtimeGraceMinutes: 5, autoNoShow: false, staffDiscountLimitPercent: 10, attendanceGraceMinutes: 10 },
   growth: { referrerPoints: 100, refereePoints: 50, birthdayOfferPercent: 0, birthdayOfferValidDays: 7 },
 });
 

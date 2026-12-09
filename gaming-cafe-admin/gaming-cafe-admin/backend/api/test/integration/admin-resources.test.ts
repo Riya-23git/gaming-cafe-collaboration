@@ -214,7 +214,8 @@ describe('customer CRM', () => {
     customerId = list.body.data[0].id;
     expect(list.body.data[0]).toMatchObject({ phone, bookingCount: 0 });
     const detail = await api('staff').get(`/customers/${customerId}`).expect(200);
-    expect(detail.body.data.stats).toEqual({ bookings: 0, totalSpend: '0.00', gamingHours: 0 });
+    expect(detail.body.data.stats).toMatchObject({ outstanding: '0.00', outstandingBookings: 0, cancelled: 0, noShows: 0, bySource: {} });
+    expect(detail.body.data.stats).toMatchObject({ bookings: 0, totalSpend: '0.00', gamingHours: 0 });
     await api('staff').post(`/customers/${customerId}/block`, { blocked: true, reason: 'abuse' }).expect(403);
     await api('manager').put(`/customers/${customerId}`, { crmNotes: 'Prefers racing rig', dateOfBirth: '2000-05-10' }).expect(200);
   });

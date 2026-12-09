@@ -2,6 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { useT } from '../lib/i18n.js';
 import type { Branch, EventPackage } from '../lib/types.js';
 
+/** Digits only, at most 10; a pasted +91 or leading 0 is dropped. */
+function mobileDigits(v: string): string {
+  let d = v.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
 type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string; fields: Record<string, string> };
 
 /** Event / party enquiry. Posts to the public API (rate-limited, honeypot-protected); managers are notified in Cafe Admin. */
@@ -24,6 +32,7 @@ export function EnquiryForm({ packages, branches, preselect, today }: { packages
       branchId: str('branchId') || null,
       website: str('website'),
     };
+    if (!/^[6-9]\d{9}$/.test(body.phone)) return setState({ kind: 'error', message: 'Please fix the highlighted fields.', fields: { phone: 'Enter a 10-digit mobile number' } });
     setState({ kind: 'sending' });
     try {
       const res = await fetch('/api/v1/public/enquiries', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
@@ -62,7 +71,7 @@ export function EnquiryForm({ packages, branches, preselect, today }: { packages
       </div>
       <div>
         <label className={label} htmlFor="enq-phone">Mobile number</label>
-        <input id="enq-phone" name="phone" type="tel" required inputMode="tel" autoComplete="tel" placeholder="98765 43210" className={field('phone')} aria-invalid={!!err.phone} aria-describedby={describedBy('phone')} />
+        <input id="enq-phone" name="phone" type="tel" required inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile" onInput={(e) => { e.currentTarget.value = mobileDigits(e.currentTarget.value); }} className={field('phone')} aria-invalid={!!err.phone} aria-describedby={describedBy('phone')} />
         {msg('phone')}
       </div>
       <div>

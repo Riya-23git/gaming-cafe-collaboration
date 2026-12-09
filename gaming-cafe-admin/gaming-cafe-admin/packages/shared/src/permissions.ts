@@ -31,6 +31,10 @@ export const PERMISSIONS = [
   'integrations:manage',
   'billing:manage',
   'audit:view',
+  // Own check-in / check-out.
+  'attendance:self',
+  // View every member's attendance, record or correct entries.
+  'attendance:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -39,6 +43,7 @@ const MANAGER: readonly Permission[] = PERMISSIONS.filter(
   (p) => !['staff:manage', 'settings:manage', 'integrations:manage', 'billing:manage', 'branding:manage'].includes(p),
 );
 
+/** Counter staff (the original "Staff" role): floor, sessions, bookings, POS and cash shift. */
 const STAFF: readonly Permission[] = [
   'dashboard:view',
   'floor:view',
@@ -49,12 +54,39 @@ const STAFF: readonly Permission[] = [
   'order:manage',
   'customer:view',
   'shift:operate',
+  'attendance:self',
 ];
+
+/** Front desk: bookings, customers and collecting payments; no refunds, finance reports or settings. */
+const RECEPTIONIST: readonly Permission[] = [
+  'dashboard:view',
+  'floor:view',
+  'booking:view',
+  'booking:manage',
+  'pos:operate',
+  'customer:view',
+  'customer:manage',
+  'shift:operate',
+  'attendance:self',
+];
+
+/** Floor staff: start / extend / end sessions on the stations; can see bookings but not take money. */
+const GAMING_STAFF: readonly Permission[] = ['dashboard:view', 'floor:view', 'session:operate', 'booking:view', 'attendance:self'];
 
 export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>> = {
   OWNER: PERMISSIONS,
   MANAGER,
   STAFF,
+  RECEPTIONIST,
+  GAMING_STAFF,
+};
+
+export const ROLE_LABEL: Readonly<Record<StaffRole, string>> = {
+  OWNER: 'Tenant admin (owner)',
+  MANAGER: 'Manager',
+  RECEPTIONIST: 'Receptionist',
+  GAMING_STAFF: 'Gaming staff',
+  STAFF: 'Counter staff',
 };
 
 export interface PermissionOverrides {

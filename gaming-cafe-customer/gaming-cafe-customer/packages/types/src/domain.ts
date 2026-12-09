@@ -32,10 +32,10 @@ export const PAYMENT_STATUSES = [
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-export const PAYMENT_METHODS = ['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE'] as const;
+export const PAYMENT_METHODS = ['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE', 'BANK_TRANSFER'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export const STAFF_ROLES = ['OWNER', 'MANAGER', 'STAFF'] as const;
+export const STAFF_ROLES = ['OWNER', 'MANAGER', 'STAFF', 'RECEPTIONIST', 'GAMING_STAFF'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 export const ACTOR_TYPES = ['CUSTOMER', 'STAFF', 'PLATFORM_ADMIN', 'SYSTEM', 'WEBHOOK'] as const;

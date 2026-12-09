@@ -36,7 +36,7 @@ export async function dayClose(date: string, branchIds: string[], branchId?: str
   ]);
   const inBranch = (b: string | null) => b !== null && branches.includes(b);
   const pay = payments.filter((p) => inBranch(paymentBranch(p)));
-  const methods = ['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE'] as const;
+  const methods = ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'WALLET', 'ONLINE'] as const;
   const byMethod = methods.map((m) => ({ method: m, count: pay.filter((p) => p.method === m).length, amount: addMoney('0.00', ...pay.filter((p) => p.method === m).map((p) => p.amount.toFixed(2))) }));
   const refundRows = refunds.filter((r) => inBranch(paymentBranch(r.payment)));
   const collected = addMoney('0.00', ...pay.map((p) => p.amount.toFixed(2)));

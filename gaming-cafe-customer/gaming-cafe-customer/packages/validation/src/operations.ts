@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cuidId, indianMobile, isoDate, money } from './primitives.js';
-import { foodLineSchema } from './booking.js';
+import { adminBookingCreateSchema, foodLineSchema } from './booking.js';
 
 /** Counter operations: check-in, sessions, POS, kitchen, invoices, shifts and cash (Phase 6). */
 
@@ -34,16 +34,16 @@ export const sessionEndSchema = z.object({
   reason: optionalText(255),
 });
 
-export const PAYMENT_METHODS = ['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE'] as const;
+export const PAYMENT_METHODS = ['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE', 'BANK_TRANSFER'] as const;
 
 export const tenderSchema = z.object({
   method: z.enum(PAYMENT_METHODS),
   amount: money.refine((v) => v !== '0.00', 'Amount must be more than 0'),
-  /** UPI transaction id / card slip number (optional, printed on the receipt). */
+  /** UPI transaction id / card slip / bank transfer UTR (required for UPI and bank transfer; printed on the receipt). */
   reference: optionalText(80),
   /** Cash handed over by the customer; change is computed (display only). */
   tendered: money.optional(),
-});
+}).refine((t) => !(t.method === 'UPI' || t.method === 'BANK_TRANSFER') || t.reference, { message: 'Enter the transaction reference (UTR)', path: ['reference'] });
 export type TenderInput = z.infer<typeof tenderSchema>;
 
 export const discountSchema = z
@@ -157,3 +157,76 @@ export const attendanceSchema = z.object({
   notes: optionalText(500),
 });
 export const attendanceListSchema = z.object({ from: isoDate, to: isoDate, branchId: cuidId.optional() });
+
+/* ------------------------------------------------------------------ admin panel completion ------------------------- */
+
+/**
+ * Office booking (front desk / phone / walk-in with a future slot): the existing staff booking plus optional extra
+ * stations for the same slot (a group), a manual discount and payments taken now (full, advance or none).
+ * Without `payments` the booking is confirmed unpaid and collected later, exactly like before.
+ */
+export const officeBookingSchema = adminBookingCreateSchema
+  .extend({
+    extraStationIds: z.array(cuidId).max(5).default([]),
+    /** The customer verified or registered in the New booking step (must own customerPhone). */
+    customerId: cuidId.optional(),
+    /** Snacks sold with the booking (added to its bill; priced from the menu on the server). */
+    food: z.array(foodLineSchema).max(20).default([]),
+    discount: discountSchema.nullable().default(null),
+    payments: z.array(tenderSchema).max(5).default([]),
+  })
+  .refine((v) => !v.extraStationIds.includes(v.stationId) && new Set(v.extraStationIds).size === v.extraStationIds.length, { message: 'Each station can be picked once', path: ['extraStationIds'] })
+  .refine((v) => !v.payments.some((p) => p.method === 'ONLINE'), { message: 'For online payment, send a payment link after booking', path: ['payments'] });
+export type OfficeBookingInput = z.infer<typeof officeBookingSchema>;
+
+/** Price check for the office booking form (no customer needed yet). */
+export const officeQuoteSchema = z.object({
+  stationIds: z.array(cuidId).min(1).max(6),
+  date: isoDate,
+  startMinute: z.coerce.number().int().min(0).max(1425).refine((m) => m % 15 === 0, 'Use 15-minute steps'),
+  durationMinutes: z.coerce.number().int().min(15).max(1440).refine((m) => m % 15 === 0, 'Use 15-minute steps'),
+  players: z.coerce.number().int().min(1).max(16).default(1),
+  couponCode: z.string().trim().toUpperCase().max(40).optional().transform((v) => v || undefined),
+  customerPhone: indianMobile.optional(),
+  discount: discountSchema.nullable().default(null),
+  food: z.array(foodLineSchema).max(20).default([]),
+});
+
+const hhmm = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')
+  .nullable()
+  .optional();
+
+/** Manager entry or correction of one day's attendance (times are local HH:MM on that date). */
+export const attendanceManualSchema = z
+  .object({
+    staffId: cuidId,
+    branchId: cuidId,
+    date: isoDate,
+    status: z.enum(['PRESENT', 'ABSENT', 'LEAVE', 'HALF_DAY']),
+    clockIn: hhmm,
+    clockOut: hhmm,
+    notes: optionalText(500),
+  })
+  .refine((v) => !v.clockIn || !v.clockOut || v.clockOut > v.clockIn, { message: 'Check-out must be after check-in', path: ['clockOut'] })
+  .refine((v) => v.status === 'PRESENT' || v.status === 'HALF_DAY' || (!v.clockIn && !v.clockOut), { message: 'Only present days have check-in times', path: ['clockIn'] });
+export type AttendanceManualInput = z.infer<typeof attendanceManualSchema>;
+
+export const attendanceQuerySchema = z.object({
+  from: isoDate,
+  to: isoDate,
+  branchId: cuidId.optional(),
+  staffId: cuidId.optional(),
+  format: z.enum(['json', 'csv', 'xlsx']).default('json'),
+});
+
+export const attendanceCheckInSchema = z.object({ branchId: cuidId.optional(), notes: optionalText(300) });
+
+/** Date range + optional branch for dashboards and reports (YYYY-MM-DD in the cafe's timezone, inclusive). */
+export const reportRangeSchema = z.object({
+  from: isoDate,
+  to: isoDate,
+  branchId: cuidId.optional(),
+  format: z.enum(['json', 'csv', 'xlsx']).default('json'),
+});

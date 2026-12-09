@@ -187,7 +187,7 @@ async function compute(from: string, to: string, branchIds: string[], allBranche
     const cap = live.filter((x) => x.branchId === b.id).length * days.reduce((m, d) => m + openMinutes(b.id, d), 0);
     return { branchId: b.id, branch: b.name, revenue: subtractMoney(sum(p.map((x) => x.amount.toFixed(2))), sum(r.map((x) => x.amount.toFixed(2)))), gamingHours: Math.round((mins / 60) * 10) / 10, occupancyPercent: pct(mins, cap) };
   });
-  const methods = ['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE'];
+  const methods = ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'WALLET', 'ONLINE'];
   const byMethod = methods.map((m) => ({ method: m, count: pay.filter((p) => p.method === m).length, amount: sum(pay.filter((p) => p.method === m).map((p) => p.amount.toFixed(2))), refunded: sum(ref.filter((r) => r.payment.method === m).map((r) => r.amount.toFixed(2))) }));
   const food = new Map<string, { quantity: number; amount: string }>();
   for (const it of items) {

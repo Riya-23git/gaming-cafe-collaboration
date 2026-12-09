@@ -1,8 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
-import { compareMoney, fromPaise, subtractMoney, toPaise, zonedDayRange } from '@gcs/shared';
+import { bookingMoney, bookingPaymentStatus, compareMoney, fromPaise, subtractMoney, toPaise, zonedDayRange, type BookingPaymentStatus } from '@gcs/shared';
 import {
-  adminBookingCreateSchema,
   adminBookingListSchema,
   adminCancelSchema,
   adminRefundSchema,
@@ -15,18 +13,20 @@ import {
 } from '@gcs/validation';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
+import { basePrisma } from '../../lib/prisma.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { idempotencyKeyOf } from '../../http/middleware/idempotency.js';
 import { sendOk } from '../../http/response.js';
 import { requireTenant, requireTenantId } from '../../tenancy/context.js';
-import { assertWithinLimit } from '../../tenancy/plan.js';
 import { tenantDb } from '../../tenancy/tenant-db.js';
 import { audit } from '../audit/audit.js';
 import { currentStaff, requirePermission } from '../auth/middleware.js';
-import { cancelBooking, cancellationPreview, confirmWithoutPayment, extendBooking, markNoShow, reserveBooking } from '../booking/engine.js';
+import { cancelBooking, cancellationPreview, confirmWithoutPayment, extendBooking, markNoShow } from '../booking/engine.js';
 import { pointsLedger } from '../booking/state.js';
 import { balanceDue, refundPayment, retryRefund, syncProviderPayment } from '../payments/engine.js';
 import { razorpay, requireRazorpay } from '../payments/razorpay.js';
 import { crudRouter, idParam, plain } from './crud.js';
+import { officeBookingHandler } from './office.js';
 
 /** Cafe Admin: bookings, payments, refunds, coupons, settlement and wallet/points adjustments. */
 export const adminBookingsRouter: Router = Router();
@@ -34,16 +34,47 @@ const db = () => tenantDb();
 const staffActor = () => ({ type: 'STAFF' as const, id: currentStaff().staffId });
 
 // ---------------------------------------------------------------- Bookings
+/**
+ * Payment status is derived from the ledger totals (see @gcs/shared bookingPaymentStatus); as a filter it is
+ * expressed on the same columns so it pages in the database.
+ */
+function paymentStatusWhere(s: BookingPaymentStatus | undefined): Prisma.BookingWhereInput {
+  if (!s) return {};
+  const f = basePrisma().booking.fields;
+  const noPending = { refunds: { none: { status: 'PENDING' as const } } };
+  switch (s) {
+    case 'REFUND_PENDING':
+      return { refunds: { some: { status: 'PENDING' } } };
+    case 'UNPAID':
+      return { ...noPending, amountPaid: 0, amountRefunded: 0, total: { gt: 0 } };
+    case 'PARTIALLY_PAID':
+      return { ...noPending, amountRefunded: 0, amountPaid: { gt: 0, lt: f.total } };
+    case 'PAID':
+      return { ...noPending, amountRefunded: 0, OR: [{ amountPaid: { gte: f.total, gt: 0 } }, { total: { lte: 0 } }] };
+    case 'REFUNDED':
+      return { ...noPending, amountRefunded: { gt: 0, gte: f.amountPaid } };
+    case 'PARTIALLY_REFUNDED':
+      return { ...noPending, amountRefunded: { gt: 0, lt: f.amountPaid } };
+  }
+}
+
 adminBookingsRouter.get('/bookings', requirePermission('booking:view'), async (req, res) => {
   const q = adminBookingListSchema.parse(req.query);
   const tz = requireTenant().timezone;
   const from = q.from ? zonedDayRange(q.from, tz).start : undefined;
   const to = q.to ? zonedDayRange(q.to, tz).end : undefined;
-  const where = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.branchId ? { branchId: q.branchId } : {}),
-    ...(from || to ? { startAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
-    ...(q.q ? { OR: [{ bookingNumber: { contains: q.q } }, { customerPhone: { contains: q.q } }, { customerName: { contains: q.q } }] } : {}),
+  const where: Prisma.BookingWhereInput = {
+    AND: [
+      {
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.branchId ? { branchId: q.branchId } : {}),
+        ...(q.stationId ? { stationId: q.stationId } : {}),
+        ...(q.source ? { source: q.source } : {}),
+        ...(from || to ? { startAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
+        ...(q.q ? { OR: [{ bookingNumber: { contains: q.q } }, { customerPhone: { contains: q.q } }, { customerName: { contains: q.q } }] } : {}),
+      },
+      paymentStatusWhere(q.paymentStatus),
+    ],
   };
   const [rows, total] = await Promise.all([
     db().booking.findMany({
@@ -51,11 +82,19 @@ adminBookingsRouter.get('/bookings', requirePermission('booking:view'), async (r
       orderBy: { startAt: from ? 'asc' : 'desc' },
       skip: (q.page - 1) * q.pageSize,
       take: q.pageSize,
-      select: { id: true, bookingNumber: true, status: true, source: true, startAt: true, endAt: true, durationMinutes: true, players: true, total: true, amountPaid: true, amountRefunded: true, customerName: true, customerPhone: true, holdExpiresAt: true, station: { select: { name: true, code: true } }, branch: { select: { name: true } } },
+      select: {
+        id: true, bookingNumber: true, status: true, source: true, startAt: true, endAt: true, durationMinutes: true, players: true, total: true, amountPaid: true, amountRefunded: true, customerName: true, customerPhone: true, holdExpiresAt: true, createdAt: true,
+        station: { select: { name: true, code: true } }, branch: { select: { name: true } },
+        _count: { select: { refunds: { where: { status: 'PENDING' } } } },
+      },
     }),
     db().booking.count({ where }),
   ]);
-  sendOk(res, rows.map((b) => ({ ...(plain(b) as object), balanceDue: balanceDue(b) })), { page: q.page, pageSize: q.pageSize, total });
+  sendOk(
+    res,
+    rows.map(({ _count, ...b }) => ({ ...(plain(b) as object), balanceDue: balanceDue(b), outstanding: bookingMoney(b).outstanding, paymentStatus: bookingPaymentStatus({ ...b, pendingRefunds: _count.refunds }) })),
+    { page: q.page, pageSize: q.pageSize, total },
+  );
 });
 
 adminBookingsRouter.get('/bookings/:id', requirePermission('booking:view'), async (req, res) => {
@@ -74,25 +113,27 @@ adminBookingsRouter.get('/bookings/:id', requirePermission('booking:view'), asyn
   });
   if (!b) throw new AppError('NOT_FOUND', 'Booking not found');
   const { qrToken: _qr, ...rest } = b;
-  sendOk(res, { ...(plain(rest) as object), balanceDue: balanceDue(b), refundable: subtractMoney(b.amountPaid.toFixed(2), b.amountRefunded.toFixed(2)), customerCancellation: cancellationPreview(b) });
+  // Who collected each payment and who initiated each refund (staff names for the payment history).
+  const staffIds = [...new Set([...b.payments.map((p) => p.receivedById), ...b.refunds.map((r) => r.initiatedById)].filter((x): x is string => Boolean(x)))];
+  const staff = staffIds.length ? await db().staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, user: { select: { name: true } } } }) : [];
+  const nameOf = (id: string | null) => (id ? (staff.find((s) => s.id === id)?.user.name ?? null) : null);
+  sendOk(res, {
+    ...(plain(rest) as object),
+    payments: b.payments.map((p) => ({ ...(plain(p) as object), reference: (p.metadata as { reference?: string } | null)?.reference ?? null, receivedByName: nameOf(p.receivedById) })),
+    refunds: b.refunds.map((r) => ({ ...(plain(r) as object), initiatedByName: nameOf(r.initiatedById) })),
+    balanceDue: balanceDue(b),
+    outstanding: bookingMoney(b).outstanding,
+    paymentStatus: bookingPaymentStatus({ ...b, pendingRefunds: b.refunds.filter((r) => r.status === 'PENDING').length }),
+    refundable: subtractMoney(b.amountPaid.toFixed(2), b.amountRefunded.toFixed(2)),
+    customerCancellation: cancellationPreview(b),
+  });
 });
 
-/** Staff booking for a walk-in or phone customer: confirmed straight away, paid at the cafe. */
-adminBookingsRouter.post('/bookings', requirePermission('booking:manage'), async (req, res) => {
-  const body = adminBookingCreateSchema.parse(req.body);
-  let user = await db().user.findFirst({ where: { phone: body.customerPhone } });
-  if (!user) {
-    assertWithinLimit('maxCustomers', await db().user.count());
-    user = await db().user.create({ data: { tenantId: requireTenantId(), phone: body.customerPhone, name: body.customerName ?? null, referralCode: randomBytes(4).toString('hex').toUpperCase() } });
-  }
-  if (user.status === 'BLOCKED') throw new AppError('FORBIDDEN', 'This customer is blocked');
-  const r = await reserveBooking(
-    { stationId: body.stationId, date: body.date, startMinute: body.startMinute, durationMinutes: body.durationMinutes, players: body.players, couponCode: body.couponCode, redeemPoints: 0, useMembershipHours: body.useMembershipHours, food: [], ...(body.notes ? { notes: body.notes } : {}) },
-    { userId: user.id, actor: staffActor(), source: 'ADMIN', confirmImmediately: true, customerName: body.customerName ?? user.name },
-  );
-  const created = await db().booking.findFirstOrThrow({ where: { id: r.bookingId }, select: { bookingNumber: true } });
-  sendOk(res, { id: r.bookingId, bookingNumber: created.bookingNumber, status: r.status, total: r.quote.total }, undefined, 201);
-});
+/**
+ * Staff booking for a walk-in or phone customer: confirmed straight away. Optionally several stations for the
+ * same slot, a discount, and payment taken now (full or advance); otherwise it is collected later.
+ */
+adminBookingsRouter.post('/bookings', requirePermission('booking:manage'), officeBookingHandler);
 
 adminBookingsRouter.post('/bookings/:id/confirm', requirePermission('booking:manage'), async (req, res) => {
   const { reason } = z.object({ reason: z.string().trim().min(3).max(300).default('Confirmed by staff; payment at the cafe') }).parse(req.body ?? {});
@@ -120,21 +161,39 @@ adminBookingsRouter.post('/bookings/:id/no-show', requirePermission('booking:man
 const paymentList = z.object({
   status: z.enum(['CREATED', 'PENDING', 'AUTHORIZED', 'CAPTURED', 'FAILED', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
   provider: z.enum(['RAZORPAY', 'MANUAL', 'WALLET']).optional(),
+  method: z.enum(['CASH', 'UPI', 'CARD', 'WALLET', 'ONLINE', 'BANK_TRANSFER']).optional(),
+  receivedById: z.string().regex(/^c[a-z0-9]{20,29}$/).optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
 adminBookingsRouter.get('/payments', requirePermission('finance:view'), async (req, res) => {
   const q = paymentList.parse(req.query);
-  const where = {
+  const tz = requireTenant().timezone;
+  const from = q.from ? zonedDayRange(q.from, tz).start : undefined;
+  const to = q.to ? zonedDayRange(q.to, tz).end : undefined;
+  const where: Prisma.PaymentWhereInput = {
     ...(q.status ? { status: q.status } : {}),
     ...(q.provider ? { provider: q.provider } : {}),
-    ...(q.q ? { OR: [{ providerPaymentId: { contains: q.q } }, { providerOrderId: { contains: q.q } }, { booking: { bookingNumber: { contains: q.q } } }] } : {}),
+    ...(q.method ? { method: q.method } : {}),
+    ...(q.receivedById ? { receivedById: q.receivedById } : {}),
+    ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
+    ...(q.q
+      ? { OR: [{ providerPaymentId: { contains: q.q } }, { providerOrderId: { contains: q.q } }, { booking: { bookingNumber: { contains: q.q } } }, { booking: { customerPhone: { contains: q.q } } }, { metadata: { path: '$.reference', string_contains: q.q.toUpperCase() } }] }
+      : {}),
   };
   const [rows, total] = await Promise.all([
-    db().payment.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * 25, take: 25, include: { booking: { select: { id: true, bookingNumber: true } }, user: { select: { name: true, phone: true } }, refunds: { select: { id: true, amount: true, status: true, failureReason: true, createdAt: true } } } }),
+    db().payment.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * 25, take: 25, include: { booking: { select: { id: true, bookingNumber: true, source: true, customerName: true } }, order: { select: { id: true, orderNumber: true } }, user: { select: { name: true, phone: true } }, refunds: { select: { id: true, amount: true, status: true, failureReason: true, createdAt: true } } } }),
     db().payment.count({ where }),
   ]);
-  sendOk(res, plain(rows), { page: q.page, pageSize: 25, total });
+  const staffIds = [...new Set(rows.map((p) => p.receivedById).filter((x): x is string => Boolean(x)))];
+  const staff = staffIds.length ? await db().staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, user: { select: { name: true } } } }) : [];
+  sendOk(
+    res,
+    rows.map((p) => ({ ...(plain(p) as object), reference: (p.metadata as { reference?: string } | null)?.reference ?? null, receivedByName: staff.find((s) => s.id === p.receivedById)?.user.name ?? null })),
+    { page: q.page, pageSize: 25, total },
+  );
 });
 
 adminBookingsRouter.post('/refunds', requirePermission('booking:refund'), async (req, res) => {
@@ -177,11 +236,13 @@ adminBookingsRouter.get('/payments/summary', requirePermission('finance:view'), 
     db().refund.findMany({ where: { status: 'PROCESSED', processedAt: { gte: from, lt: to } }, select: { amount: true, payment: { select: { provider: true } } } }),
   ]);
   const byProvider: Record<string, { count: number; amount: bigint }> = {};
+  const byMethod: Record<string, { count: number; amount: bigint }> = {};
   for (const p of captured) {
-    const k = p.provider;
-    byProvider[k] ??= { count: 0, amount: 0n };
-    byProvider[k].count += 1;
-    byProvider[k].amount += toPaise(p.amount.toFixed(2));
+    for (const [bucket, k] of [[byProvider, p.provider], [byMethod, p.method]] as const) {
+      bucket[k] ??= { count: 0, amount: 0n };
+      bucket[k].count += 1;
+      bucket[k].amount += toPaise(p.amount.toFixed(2));
+    }
   }
   const refunded = refunds.reduce((s, r) => s + toPaise(r.amount.toFixed(2)), 0n);
   const gross = Object.values(byProvider).reduce((s, v) => s + v.amount, 0n);
@@ -192,6 +253,7 @@ adminBookingsRouter.get('/payments/summary', requirePermission('finance:view'), 
     refunded: fromPaise(refunded),
     net: fromPaise(gross - refunded),
     byProvider: Object.entries(byProvider).map(([provider, v]) => ({ provider, count: v.count, amount: fromPaise(v.amount) })),
+    byMethod: Object.entries(byMethod).map(([method, v]) => ({ method, count: v.count, amount: fromPaise(v.amount) })),
     walletTopups: fromPaise(captured.filter((p) => p.purpose === 'WALLET_TOPUP').reduce((s, p) => s + toPaise(p.amount.toFixed(2)), 0n)),
   });
 });

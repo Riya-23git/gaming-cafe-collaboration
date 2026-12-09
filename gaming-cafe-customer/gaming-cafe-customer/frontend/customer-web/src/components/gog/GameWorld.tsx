@@ -327,7 +327,7 @@ export function GameWorld({ children, stations, eyebrow, ctaTitle, menu }: {
       r2.scale.setScalar(1.15);
       padWrap.add(r1, r2, sprite(haloTex, 7, 0.45));
       spinners.push({ o: r1, axis: 'z', speed: 0.4 }, { o: r2, axis: 'z', speed: -0.25 });
-      lobbyGroup.add(padWrap);
+      // The gold controller (and its rings) is no longer shown in the lobby; it is built but not added to the scene.
 
       /* ---------- station pods ---------- */
       const boxG = (w: number, h: number, d: number) => {

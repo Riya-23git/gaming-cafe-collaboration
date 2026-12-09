@@ -9,7 +9,7 @@ export const genreLabel = (g: string) => GENRE[g] ?? g;
 
 export function StationCard({ s, live, className = '', priority }: { s: Station; live?: 'FREE' | 'IN_USE' | 'MAINTENANCE'; className?: string; priority?: boolean }) {
   const t = useT();
-  const img = s.images?.[0];
+  const img = s.images?.[0] ?? '/images/default-station.webp';
   const spec = [s.screenSizeInches && `${Number(s.screenSizeInches)}″ ${s.screenType ?? ''}`.trim(), `${s.maxPlayers} ${s.maxPlayers > 1 ? t('players') : t('player')}`].filter(Boolean).join(', ');
   return (
     <a href={`/stations/${s.id}`} className={`group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-line bg-card transition-[border-color,transform] duration-300 hover:-translate-y-1 hover:border-brand/70 focus-visible:-translate-y-1 ${className}`}>

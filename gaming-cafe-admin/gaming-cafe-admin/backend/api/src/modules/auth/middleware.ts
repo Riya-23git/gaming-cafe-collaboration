@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 import { hasPermission, type Permission, type PermissionOverrides } from '@gcs/shared';
-import type { Principal } from '@gcs/types';
+import type { Principal, StaffRole } from '@gcs/types';
 import { PERMISSIONS } from '@gcs/shared';
 import { AppError } from '../../lib/errors.js';
 import { verifyAccessToken } from '../../lib/jwt.js';
@@ -14,7 +14,7 @@ export function bearerToken(req: Request): string {
   return match[1];
 }
 
-export function effectivePermissions(role: 'OWNER' | 'MANAGER' | 'STAFF', overrides: PermissionOverrides | null): Permission[] {
+export function effectivePermissions(role: StaffRole, overrides: PermissionOverrides | null): Permission[] {
   return PERMISSIONS.filter((p) => hasPermission(role, p, overrides ?? undefined));
 }
 

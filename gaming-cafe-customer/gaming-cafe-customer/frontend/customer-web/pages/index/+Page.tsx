@@ -43,7 +43,7 @@ export default function Page() {
     const k = own ?? d.games.map((g) => themeKey(g.title)).find(Boolean) ?? null;
     // pod monitor: the station's video uploaded in the admin, else the bundled clip for its game
     const video = s.videoUrl ?? (own ? themeVideoUrl(own) : null);
-    return { id: s.id, name: s.name, console: consoleLabel(s.consoleType), price: inr(s.basePricePerHour), video, poster: s.images?.[0] ?? (k ? themePosterUrl(k) : null) };
+    return { id: s.id, name: s.name, console: consoleLabel(s.consoleType), price: inr(s.basePricePerHour), video, poster: s.images?.[0] ?? (k ? themePosterUrl(k) : '/images/default-station.webp') };
   });
   const worldMenu = [
     { label: 'Stations', href: '/stations' },

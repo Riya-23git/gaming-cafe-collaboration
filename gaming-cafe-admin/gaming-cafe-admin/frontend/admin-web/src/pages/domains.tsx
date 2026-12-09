@@ -132,7 +132,7 @@ export function DomainsPage() {
                     add.mutate();
                   }}
                 >
-                  <Field label="Add a domain" className="min-w-64 flex-1">{(ids) => <Input {...ids} placeholder="www.mycafe.in" value={hostname} onChange={(e) => setHostname(e.target.value.trim().toLowerCase())} />}</Field>
+                  <Field label="Add a domain" className="min-w-0 flex-1 sm:min-w-64">{(ids) => <Input {...ids} placeholder="www.mycafe.in" value={hostname} onChange={(e) => setHostname(e.target.value.trim().toLowerCase())} />}</Field>
                   <Button type="submit" disabled={add.isPending || hostname.length < 4}>Add domain</Button>
                 </form>
               </Card>

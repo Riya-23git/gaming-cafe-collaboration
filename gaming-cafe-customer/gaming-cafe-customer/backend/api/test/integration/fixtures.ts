@@ -14,7 +14,8 @@ export async function resetDatabase(): Promise<void> {
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
     for (const { t } of tables) await tx.$executeRawUnsafe(`TRUNCATE TABLE \`${t}\``);
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 1');
-  });
+    // ~70 TRUNCATEs take longer than Prisma's 5 s default on slower databases (e.g. Docker on Windows).
+  }, { timeout: 120_000, maxWait: 30_000 });
   await (await redisReady()).flushdb();
 }
 

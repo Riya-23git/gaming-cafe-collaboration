@@ -37,7 +37,7 @@ export function GamesSection({ games, stations, live, timeZone, more = false }: 
         {games.slice(0, 5).map((g, i) => {
           const same = (name: string) => name.trim().toLowerCase() === g.title.trim().toLowerCase();
           const key = themeKey(g.title);
-          const img = g.coverImageUrl ?? stations.find((s) => same(s.name))?.images?.[0] ?? (key ? themePosterUrl(key) : null);
+          const img = g.coverImageUrl ?? stations.find((s) => same(s.name))?.images?.[0] ?? (key ? themePosterUrl(key) : '/images/default-station.webp');
           const board = live.stations.find((s) => same(s.name));
           return (
             <li key={g.id} className={i === 0 ? 'games-bento-big' : ''}>

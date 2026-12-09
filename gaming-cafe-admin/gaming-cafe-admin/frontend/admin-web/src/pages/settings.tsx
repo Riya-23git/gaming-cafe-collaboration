@@ -137,6 +137,9 @@ export function SettingsPage() {
             <Field label="Staff discount limit (%)" hint="Managers and owners are not limited" error={err(errors, 'operations.staffDiscountLimitPercent')}>
               {(ids) => <Input {...ids} type="number" inputMode="numeric" disabled={!editable} {...register('operations.staffDiscountLimitPercent', { valueAsNumber: true })} />}
             </Field>
+            <Field label="Staff late after (minutes)" hint="Check-ins later than the shift start plus this are marked late" error={err(errors, 'operations.attendanceGraceMinutes')}>
+              {(ids) => <Input {...ids} type="number" inputMode="numeric" disabled={!editable} {...register('operations.attendanceGraceMinutes', { valueAsNumber: true })} />}
+            </Field>
           </div>
           <Checkbox label="Allow staff to pause running sessions (paused time is added back)" disabled={!editable} {...register('operations.allowSessionPause')} />
           <Checkbox label="Mark bookings as no-show automatically when nobody checks in by the end of the grace period" disabled={!editable} {...register('operations.autoNoShow')} />

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { CircleAlert, Eye, EyeOff, LockKeyhole, UserRound, X } from 'lucide-react';
 import type { MfaChallenge, SessionTokens, StaffProfile } from '@gcs/types';
-import { AmbientBackground, Alert, Button, Field, GlassPanel, Input, OtpInput } from '@gcs/ui';
+import { AmbientBackground, Button, Field, GlassPanel, Input, OtpInput } from '@gcs/ui';
 import { api, ApiClientError } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
 import { CafeLogo } from '../components/cafe-logo.js';
@@ -76,28 +77,47 @@ export function LoginPage() {
       {/* Same black & gold split card as the customer sign-in: game art left, form right. */}
       <div className="adm-login-shell">
       <aside className="adm-login-art" aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}images/login-art.jpg`} alt="" />
-        <span className="adm-login-tag">● Cafe Admin</span>
+        <span className="adm-login-art-fill" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}images/login-hero-clean.png)` }} />
+        <img src={`${import.meta.env.BASE_URL}images/login-hero-clean.png`} alt="" />
+        <span className="adm-login-tag">● GOG admin</span>
       </aside>
       <GlassPanel className="adm-login-card relative w-full p-8">
-        <CafeLogo name="Cafe logo" className="mx-auto mb-4 h-12 w-auto max-w-[12rem] object-contain" />
-        <p className="adm-login-kicker">Staff only</p>
+        <CafeLogo name="Cafe logo" className="adm-login-logo mx-auto mb-5 h-24 w-auto max-w-[16rem] object-contain" />
+        <p className="adm-login-kicker">Sign in admin page</p>
         <h1 className="adm-login-title">{step.kind === 'mfa' ? 'Two-factor verification' : 'Welcome back'}</h1>
-        <p className="adm-login-sub">{step.kind === 'mfa' ? 'One more step to unlock the dashboard' : 'Sign in to run the cafe'}</p>
+        {step.kind === 'mfa' && <p className="adm-login-sub">One more step to unlock the dashboard</p>}
 
-        {error && <Alert className="mt-5">{error}</Alert>}
+        <div className="adm-login-error-slot" aria-live="polite">
+          {error && (
+            <div key={error} role="alert" className="adm-login-error">
+              <CircleAlert className="adm-login-error-icon" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="adm-login-error-text">{error}</p>
+              </div>
+              <button type="button" className="adm-login-error-close" aria-label="Dismiss message" onClick={() => setError(null)}><X className="h-4 w-4" aria-hidden /></button>
+            </div>
+          )}
+        </div>
+
+
 
         {step.kind === 'password' && (
-          <form onSubmit={signIn} className="mt-6 space-y-5" noValidate>
+          <form onSubmit={signIn} className="mt-2 space-y-4" noValidate>
             <Field label="Username">
-              {(ids) => <Input {...ids} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />}
+              {(ids) => (
+                <div className="relative">
+                  <UserRound className="adm-login-ico" aria-hidden />
+                  <Input {...ids} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Enter your username" value={username} onChange={(e) => setUsername(e.target.value)} className="pl-11" autoFocus />
+                </div>
+              )}
             </Field>
             <Field label="Password">
               {(ids) => (
                 <div className="relative">
-                  <Input {...ids} name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="pr-16" />
-                  <button type="button" className="absolute inset-y-0 right-3 text-xs font-semibold text-muted hover:text-ink" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                    {showPassword ? 'Hide' : 'Show'}
+                  <LockKeyhole className="adm-login-ico" aria-hidden />
+                  <Input {...ids} name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-11 pr-12" />
+                  <button type="button" className="adm-login-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} title={showPassword ? 'Hide password' : 'Show password'}>
+                    {showPassword ? <Eye className="h-5 w-5" aria-hidden /> : <EyeOff className="h-5 w-5" aria-hidden />}
                   </button>
                 </div>
               )}
@@ -105,12 +125,12 @@ export function LoginPage() {
             <Button type="submit" className="w-full" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
-            <p className="text-center text-xs text-muted">Forgot your password? Ask the cafe owner to reset it.</p>
+            <p className="adm-login-forgot">Forgot your password? Ask the cafe owner to reset it.</p>
           </form>
         )}
 
         {step.kind === 'mfa' && (
-          <form onSubmit={verifyMfa} className="mt-6 space-y-5">
+          <form onSubmit={verifyMfa} className="mt-2 space-y-5">
             <p className="text-sm text-muted">Enter the 6-digit code from your authenticator app.</p>
             <OtpInput value={code} onChange={setCode} disabled={busy} autoFocus label="Authenticator code" />
             <Button type="submit" className="w-full" disabled={busy || code.length !== 6}>

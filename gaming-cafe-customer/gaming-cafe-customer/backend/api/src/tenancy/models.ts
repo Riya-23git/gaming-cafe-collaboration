@@ -38,6 +38,8 @@ export const TENANT_MODELS = [
   'BookingStatusHistory',
   'GameSession',
   'SessionEvent',
+  'SessionExtension',
+  'SessionAlert',
   'MenuCategory',
   'MenuItem',
   'Order',

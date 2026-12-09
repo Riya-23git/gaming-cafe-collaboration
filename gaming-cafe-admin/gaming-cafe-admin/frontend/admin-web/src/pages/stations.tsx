@@ -125,7 +125,7 @@ export function StationsPage() {
           </Select>
         }
         columns={[
-          { header: 'Station', cell: (s) => <div className="flex items-center gap-3">{s.images[0] ? <img src={s.images[0]} alt="" className="h-10 w-14 rounded object-cover" /> : <div className="h-10 w-14 rounded bg-elevated" />}<div><p className="font-medium">{s.name}</p><p className="text-xs text-muted">{s.code} · {s.branch.name}{s.videoUrl ? ' · ▶ video' : ''}</p></div></div> },
+          { header: 'Station', cell: (s) => <div className="flex items-center gap-3"><img src={s.images[0] ?? `${import.meta.env.BASE_URL}images/default-station.webp`} alt="" className="h-10 w-14 rounded object-cover" /><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted">{s.code} · {s.branch.name}{s.videoUrl ? ' · ▶ video' : ''}</p></div></div> },
           { header: 'Console', cell: (s) => CONSOLE_LABEL[s.consoleType] },
           { header: 'Players', cell: (s) => s.maxPlayers },
           { header: 'Price / hr', cell: (s) => formatINR(s.basePricePerHour) },

@@ -53,6 +53,7 @@ async function readSettings() {
       overtimeGraceMinutes: t.overtimeGraceMinutes,
       autoNoShow: t.autoNoShow,
       staffDiscountLimitPercent: t.staffDiscountLimitPercent,
+      attendanceGraceMinutes: t.attendanceGraceMinutes,
     },
     growth: { referralReferrerPoints: t.referralReferrerPoints, referralRefereePoints: t.referralRefereePoints, birthdayOfferPercent: t.birthdayOfferPercent, birthdayOfferValidDays: t.birthdayOfferValidDays },
   };

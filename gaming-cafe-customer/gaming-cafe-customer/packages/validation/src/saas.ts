@@ -77,6 +77,8 @@ export const operationsSettingsSchema = z.object({
   overtimeGraceMinutes: z.coerce.number().int().min(0).max(30),
   autoNoShow: z.boolean(),
   staffDiscountLimitPercent: z.coerce.number().int().min(0).max(100),
+  /** Minutes after the shift start before a check-in counts as late (optional for older clients). */
+  attendanceGraceMinutes: z.coerce.number().int().min(0).max(240).optional(),
 });
 export type OperationsSettingsInput = z.infer<typeof operationsSettingsSchema>;
 

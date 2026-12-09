@@ -17,7 +17,7 @@ export default function Page() {
   const s = d.station;
   const tz = d.site.tenant.timezone;
   const live = d.live.stations.find((x) => x.id === s.id);
-  const images = s.images ?? [];
+  const images = s.images?.length ? s.images : ['/images/default-station.webp'];
   const [active, setActive] = useState(0);
   const branch = d.branches.filter((b) => b.id === s.branchId);
   const specs: Array<[string, string]> = [

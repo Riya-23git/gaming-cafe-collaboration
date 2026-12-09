@@ -120,7 +120,7 @@ export function GogHero({ hero, facilities, cafeName }: { hero: HeroContent; fac
 function stationImage(s: Station, games: Game[]): string | null {
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const key = themeKey(s.name);
-  return s.images?.[0] ?? games.find((g) => same(g.title, s.name))?.coverImageUrl ?? (key ? themePosterUrl(key) : null);
+  return s.images?.[0] ?? games.find((g) => same(g.title, s.name))?.coverImageUrl ?? (key ? themePosterUrl(key) : '/images/default-station.webp');
 }
 
 export function GogSetups({ stations, games }: { stations: Station[]; games: Game[] }) {

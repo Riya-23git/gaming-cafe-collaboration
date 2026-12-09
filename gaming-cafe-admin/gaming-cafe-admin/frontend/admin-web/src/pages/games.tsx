@@ -35,7 +35,7 @@ function GameForm({ initial, save, saving, error }: { initial: GameRow | null; s
       </div>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Consoles</legend>
-        <div className="grid grid-cols-3 gap-2">{CONSOLE_TYPES.map((c) => <Checkbox key={c} label={CONSOLE_LABEL[c]} value={c} {...register('supportedConsoles')} />)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{CONSOLE_TYPES.map((c) => <Checkbox key={c} label={CONSOLE_LABEL[c]} value={c} {...register('supportedConsoles')} />)}</div>
         {e.supportedConsoles && <p className="mt-1 text-xs text-danger">{e.supportedConsoles.message ?? 'Choose at least one'}</p>}
       </fieldset>
       <Field label="Description" error={e.description?.message}>{(ids) => <Textarea {...ids} {...register('description')} />}</Field>

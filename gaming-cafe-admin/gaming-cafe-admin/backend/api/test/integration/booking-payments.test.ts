@@ -87,6 +87,7 @@ beforeAll(async () => {
   await runAsTenant((await loadTenantSnapshot(A.tenantId))!, () => saveIntegration('RAZORPAY', { keyId: rz.keyId }, { keySecret: rz.keySecret, webhookSecret: rz.webhookSecret }));
   await addStaff(A.tenantId, '+919700000101', 'MANAGER');
   await addStaff(A.tenantId, '+919700000102', 'STAFF');
+  await basePrisma().staff.updateMany({ where: { tenantId: A.tenantId }, data: { allBranches: true } }); // staff bookings check branch access
   stop = startMessagingWorkers();
   for (const [who, phone, host, base] of [
     ['c1', '+919700000001', A.host, '/api/v1/auth'],

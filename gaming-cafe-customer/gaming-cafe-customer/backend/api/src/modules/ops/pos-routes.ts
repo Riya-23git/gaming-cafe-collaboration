@@ -2,8 +2,6 @@ import { Router } from 'express';
 import { addMinutes, ATOMIC_SLOT_MINUTES, ceilToSlot, compareMoney, floorToSlot, KITCHEN_OPEN_STATUSES, localIsoDate, subtractMoney, zonedDayRange, zonedParts } from '@gcs/shared';
 import {
   addFoodSchema,
-  attendanceListSchema,
-  attendanceSchema,
   calendarQuerySchema,
   cashMovementSchema,
   collectPaymentSchema,
@@ -330,30 +328,6 @@ posRouter.get('/shifts/:id', requirePermission('finance:view'), async (req, res)
   const s = await shiftSummary(idParam(req));
   await assertBranchAccess(s.branch.id);
   sendOk(res, plain(s));
-});
-
-posRouter.get('/attendance', requirePermission('staff:manage'), async (req, res) => {
-  const q = attendanceListSchema.parse(req.query);
-  const rows = await db().staffAttendance.findMany({
-    where: { date: { gte: new Date(`${q.from}T00:00:00Z`), lte: new Date(`${q.to}T00:00:00Z`) }, ...(q.branchId ? { branchId: q.branchId } : {}) },
-    orderBy: [{ date: 'desc' }],
-    include: { staff: { select: { role: true, user: { select: { name: true } } } }, branch: { select: { name: true } } },
-  });
-  sendOk(res, rows.map((a) => ({ id: a.id, date: a.date.toISOString().slice(0, 10), status: a.status, staffId: a.staffId, staff: a.staff.user.name, role: a.staff.role, branch: a.branch.name, clockInAt: a.clockInAt, clockOutAt: a.clockOutAt, notes: a.notes })));
-});
-
-posRouter.put('/attendance', requirePermission('staff:manage'), async (req, res) => {
-  const body = attendanceSchema.parse(req.body);
-  await assertBranchAccess(body.branchId);
-  const staff = await db().staff.findFirst({ where: { id: body.staffId }, select: { id: true } });
-  if (!staff) throw new AppError('NOT_FOUND', 'Staff member not found');
-  const date = new Date(`${body.date}T00:00:00Z`);
-  const existing = await db().staffAttendance.findFirst({ where: { staffId: body.staffId, date } });
-  const row = existing
-    ? await db().staffAttendance.update({ where: { id: existing.id }, data: { status: body.status, branchId: body.branchId, notes: body.notes ?? null } })
-    : await db().staffAttendance.create({ data: { tenantId: requireTenantId(), staffId: body.staffId, branchId: body.branchId, date, status: body.status, notes: body.notes ?? null } });
-  await audit({ action: 'attendance.saved', entityType: 'staff_attendance', entityId: row.id, after: { date: body.date, status: body.status } });
-  sendOk(res, { id: row.id });
 });
 
 // ------------------------------------------------------------------------------------------------ reports

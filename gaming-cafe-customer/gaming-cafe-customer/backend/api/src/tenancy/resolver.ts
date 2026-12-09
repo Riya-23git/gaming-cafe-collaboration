@@ -74,6 +74,7 @@ function toSnapshot(t: TenantRow): TenantSnapshot {
       overtimeGraceMinutes: t.overtimeGraceMinutes,
       autoNoShow: t.autoNoShow,
       staffDiscountLimitPercent: t.staffDiscountLimitPercent,
+      attendanceGraceMinutes: t.attendanceGraceMinutes,
     },
     growth: { referrerPoints: t.referralReferrerPoints, refereePoints: t.referralRefereePoints, birthdayOfferPercent: t.birthdayOfferPercent, birthdayOfferValidDays: t.birthdayOfferValidDays },
   };

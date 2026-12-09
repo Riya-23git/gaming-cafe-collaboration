@@ -7,6 +7,7 @@ import { enqueueNotification } from '../messaging/notify.js';
 import { submitRefund } from '../payments/engine.js';
 import { expireHold, sendReminder } from './engine.js';
 import { autoNoShow, flagOvertime, warnSession } from '../ops/sessions.js';
+import { markTimeUp, sendSessionReminder, SESSION_REMINDER_MINUTES } from '../ops/live-sessions.js';
 import { checkPaymentLink } from '../ops/pos.js';
 import { expireMembership, MEMBERSHIP_REMINDER_DAYS, remindMembershipExpiry } from '../growth/memberships.js';
 import { ENTRY_HOLD_MINUTES, expireUnpaidRegistration } from '../growth/tournaments.js';
@@ -23,7 +24,8 @@ import { SESSION_WARNING_MINUTES } from '@gcs/shared';
  *  3. resubmit refunds that never reached Razorpay (network/5xx at the time),
  *  4. send reminders ~2 hours before confirmed sessions (once per booking),
  *  5. five-minute warnings and overtime flags for running sessions, automatic no-shows (cafes that enable it),
- *  6. check counter payment links that are still open (in case the webhook never arrived).
+ *  6. check counter payment links that are still open (in case the webhook never arrived),
+ *  7. session pop-ups: the 15-minute "starts soon" alert and the "time is up" alert (END / CONTINUE).
  * Every step is idempotent, so overlapping runs or multiple worker processes are harmless.
  */
 export const REMINDER_LEAD_MINUTES = 120;
@@ -59,6 +61,8 @@ export interface MaintenanceResult {
   overtime: number;
   noShows: number;
   paymentLinks: number;
+  sessionReminders: number;
+  timeUps: number;
   memberships: number;
   membershipReminders: number;
   tournamentEntries: number;
@@ -95,7 +99,8 @@ export async function runBookingMaintenance(now = new Date()): Promise<Maintenan
     const done = new Set(sent.map((n) => (n.data as { bookingId?: string } | null)?.bookingId));
     const [warn, over, noShow, links] = await Promise.all([
       p.gameSession.findMany({ where: { status: 'ACTIVE', warningSentAt: null, scheduledEndAt: { gt: now, lte: addMinutes(now, SESSION_WARNING_MINUTES) } }, select: { tenantId: true, id: true }, take: 500 }),
-      p.gameSession.findMany({ where: { status: 'ACTIVE', scheduledEndAt: { lt: now }, sessionEvents: { none: { type: 'OVERTIME' } } }, select: { tenantId: true, id: true }, take: 500 }),
+      // A session whose customer has asked for more time is waiting for staff, not running over.
+      p.gameSession.findMany({ where: { status: 'ACTIVE', scheduledEndAt: { lt: now }, sessionEvents: { none: { type: 'OVERTIME' } }, extensions: { none: { status: 'REQUESTED' } } }, select: { tenantId: true, id: true }, take: 500 }),
       p.booking.findMany({ where: { status: 'CONFIRMED', checkedInAt: null, startAt: { lt: addMinutes(now, -5) }, tenant: { autoNoShow: true } }, select: { tenantId: true, id: true }, take: 500 }),
       p.payment.findMany({ where: { status: 'CREATED', provider: 'RAZORPAY', providerOrderId: { startsWith: 'plink_' }, createdAt: { lt: addMinutes(now, -2), gt: addMinutes(now, -180) } }, select: { tenantId: true, id: true }, take: 200 }),
     ]);
@@ -105,11 +110,15 @@ export async function runBookingMaintenance(now = new Date()): Promise<Maintenan
       p.tournamentRegistration.findMany({ where: { status: 'PENDING_PAYMENT', updatedAt: { lt: addMinutes(now, -ENTRY_HOLD_MINUTES) } }, select: { tenantId: true, id: true }, take: 500 }),
       p.waitlist.findMany({ where: { status: { in: ['WAITING', 'NOTIFIED'] } }, distinct: ['tenantId'], select: { tenantId: true } }),
     ]);
+    const [soon, timeUp] = await Promise.all([
+      p.booking.findMany({ where: { status: { in: ['CONFIRMED', 'CHECKED_IN'] }, sessionReminderAt: null, startAt: { gt: now, lte: addMinutes(now, SESSION_REMINDER_MINUTES) }, gameSession: { is: null } }, select: { tenantId: true, id: true }, take: 500 }),
+      p.gameSession.findMany({ where: { status: 'ACTIVE', timeUpAt: null, scheduledEndAt: { lte: now } }, select: { tenantId: true, id: true }, take: 500 }),
+    ]);
     const [dueCampaigns, birthdayTenants] = await Promise.all([
       p.campaign.findMany({ where: { status: 'SCHEDULED', scheduledAt: { lte: now } }, select: { tenantId: true, id: true }, take: 50 }),
       now.getTime() - lastBirthdayRun >= 3_600_000 ? p.tenant.findMany({ where: { birthdayOfferPercent: { gt: 0 }, status: { in: ['ACTIVE', 'TRIAL'] } }, select: { id: true } }) : Promise.resolve([] as Array<{ id: string }>),
     ]);
-    return { holds, queued, refunds, reminders: upcoming.filter((b) => !done.has(b.id)), warn, over, noShow, links, memExpired, memSoon, entries, waitTenants: waitTenants.map((t) => ({ tenantId: t.tenantId, id: t.tenantId })), dueCampaigns, birthdayTenants: birthdayTenants.map((t) => ({ tenantId: t.id, id: t.id })) };
+    return { soon, timeUp, holds, queued, refunds, reminders: upcoming.filter((b) => !done.has(b.id)), warn, over, noShow, links, memExpired, memSoon, entries, waitTenants: waitTenants.map((t) => ({ tenantId: t.tenantId, id: t.tenantId })), dueCampaigns, birthdayTenants: birthdayTenants.map((t) => ({ tenantId: t.id, id: t.id })) };
   });
   await forEachTenant(work.holds, (id) => expireHold(id, now), 'holds');
   await forEachTenant(work.queued, (id) => enqueueNotification(id), 'notifications');
@@ -120,6 +129,10 @@ export async function runBookingMaintenance(now = new Date()): Promise<Maintenan
   let noShows = 0;
   await forEachTenant(work.warn, async (id) => (warnings += (await warnSession(id, now)) ? 1 : 0), 'session-warnings');
   await forEachTenant(work.over, async (id) => (overtime += (await flagOvertime(id, now)) ? 1 : 0), 'overtime');
+  let sessionReminders = 0;
+  let timeUps = 0;
+  await forEachTenant(work.soon, async (id) => (sessionReminders += (await sendSessionReminder(id, now)) ? 1 : 0), 'session-reminders');
+  await forEachTenant(work.timeUp, async (id) => (timeUps += (await markTimeUp(id, now)) ? 1 : 0), 'time-up');
   await forEachTenant(work.noShow, async (id) => (noShows += (await autoNoShow(id, now)) ? 1 : 0), 'no-shows');
   await forEachTenant(work.links, (id) => checkPaymentLink(id), 'payment-links');
   await forEachTenant(work.memExpired, (id) => expireMembership(id, now), 'memberships');
@@ -152,7 +165,7 @@ export async function runBookingMaintenance(now = new Date()): Promise<Maintenan
       logger.error({ err }, 'domain re-check failed');
     }
   }
-  return { campaigns, birthdayOffers, billingSuspended, domainsChecked, expired: work.holds.length, requeued: work.queued.length, refunds: work.refunds.length, reminders: work.reminders.length, warnings, overtime, noShows, paymentLinks: work.links.length, memberships: work.memExpired.length, membershipReminders, tournamentEntries, waitlistNotified };
+  return { sessionReminders, timeUps, campaigns, birthdayOffers, billingSuspended, domainsChecked, expired: work.holds.length, requeued: work.queued.length, refunds: work.refunds.length, reminders: work.reminders.length, warnings, overtime, noShows, paymentLinks: work.links.length, memberships: work.memExpired.length, membershipReminders, tournamentEntries, waitlistNotified };
 }
 
 export function startBookingMaintenance(intervalMs = 60_000): () => void {

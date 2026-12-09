@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { errText, PageHeader } from '../components/kit.js';
+import { isMobile, PlayerPicker, MOBILE_INPUT, mobileDigits, mobileHint } from '../components/admin-ui.js';
 import { useLiveQueries } from '../services/live.js';
 import { BillDialog, BillPanel, cartLines, clock, FoodPicker, minutesLabel, newKey, rupees, TenderEditor, tendersPayload, usePosOptions, type BillTarget, type FoodCart, type Tender } from '../components/ops-kit.js';
 import { CONSOLE_LABEL } from '../types.js';
@@ -59,7 +60,7 @@ export function PosPage() {
   const body = useMemo(
     () => ({
       branchId: options.data?.branch.id,
-      customer: customer ? { userId: customer.id } : digits.length === 10 ? { phone: `+91${digits}`, ...(name.trim() ? { name: name.trim() } : {}) } : null,
+      customer: customer ? { userId: customer.id } : isMobile(digits) ? { phone: `+91${digits}`, ...(name.trim() ? { name: name.trim() } : {}) } : null,
       session: mode === 'session' && stationId ? { stationId, durationMinutes: duration, players } : null,
       food: cartLines(cart),
       discount: discount.value && discount.reason.trim().length >= 3 ? { type: discount.type, value: Number(discount.value).toFixed(2), reason: discount.reason } : null,
@@ -155,7 +156,7 @@ export function PosPage() {
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Mobile number">{(ids) => <Input {...ids} type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />}</Field>
+                <Field label="Mobile number" error={mobileHint(phone)}>{(ids) => <Input {...ids} {...MOBILE_INPUT} value={phone} onChange={(e) => setPhone(mobileDigits(e.target.value))} />}</Field>
                 <Field label="Name (new customers)">{(ids) => <Input {...ids} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
                 {search.data && search.data.length > 0 && (
                   <ul className="sm:col-span-2 space-y-1" aria-label="Matching customers">
@@ -201,7 +202,7 @@ export function PosPage() {
                     ))}
                     <Input aria-label="Custom minutes" className="w-28" type="number" step={15} min={o.rules.minMinutes} max={maxMinutes} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
                   </div>
-                  <Field label="Players" className="max-w-40">{(ids) => <Select {...ids} value={players} onChange={(e) => setPlayers(Number(e.target.value))}>{Array.from({ length: station.maxPlayers }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</Select>}</Field>
+                  <PlayerPicker value={players} max={station.maxPlayers} onChange={setPlayers} />
                 </>
               )}
             </Card>

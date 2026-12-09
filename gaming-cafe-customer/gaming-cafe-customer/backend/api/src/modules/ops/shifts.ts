@@ -1,4 +1,4 @@
-import { addMoney, compareMoney, expectedDrawerCash, localIsoDate, signedCash, subtractMoney, type CashTxnTypeName } from '@gcs/shared';
+import { addMoney, compareMoney, expectedDrawerCash, lateMinutes, localIsoDate, signedCash, subtractMoney, zonedParts, type CashTxnTypeName } from '@gcs/shared';
 import { AppError } from '../../lib/errors.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { requireTenant, requireTenantId } from '../../tenancy/context.js';
@@ -27,8 +27,11 @@ export async function openShift(staffId: string, input: { branchId: string; open
       await tx.cashTransaction.create({ data: { tenantId, branchId: input.branchId, shiftId: s.id, type: 'OPENING', amount: input.openingCash, reason: 'Opening float', createdById: staffId } });
       const date = dateOnly(today());
       const att = await tx.staffAttendance.findFirst({ where: { staffId, date } });
-      if (!att) await tx.staffAttendance.create({ data: { tenantId, staffId, branchId: input.branchId, date, status: 'PRESENT', clockInAt: now } });
-      else if (!att.clockInAt) await tx.staffAttendance.update({ where: { id: att.id }, data: { clockInAt: now, status: 'PRESENT' } });
+      // Opening a shift also checks the member in (lateness from their usual shift start and the cafe's grace period).
+      const member = await tx.staff.findFirstOrThrow({ where: { id: staffId }, select: { shiftStartMinute: true } });
+      const late = lateMinutes(zonedParts(now, requireTenant().timezone).minuteOfDay, member.shiftStartMinute, requireTenant().operations.attendanceGraceMinutes);
+      if (!att) await tx.staffAttendance.create({ data: { tenantId, staffId, branchId: input.branchId, date, status: 'PRESENT', clockInAt: now, lateMinutes: late } });
+      else if (!att.clockInAt) await tx.staffAttendance.update({ where: { id: att.id }, data: { clockInAt: now, status: 'PRESENT', lateMinutes: late } });
       return s;
     });
     await audit({ action: 'shift.opened', entityType: 'staff_shift', entityId: shift.id, after: { branchId: input.branchId, openingCash: input.openingCash } });

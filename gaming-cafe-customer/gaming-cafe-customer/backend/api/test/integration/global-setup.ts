@@ -27,6 +27,8 @@ export default async function setup(): Promise<void> {
 
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
     stdio: 'pipe',
+    // npx is npx.cmd on Windows, which only resolves through a shell.
+    shell: process.platform === 'win32',
     env: { ...process.env, DATABASE_URL: url.toString() },
   });
 }

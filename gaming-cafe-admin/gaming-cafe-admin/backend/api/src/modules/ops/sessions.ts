@@ -23,6 +23,8 @@ import { db, emitBooking, emitOrder, emitSession } from './common.js';
 import { maybeAutoInvoice } from './invoices.js';
 import { maybeRewardReferral } from '../growth/referrals.js';
 import { createOrder, fireBookingOrders } from './orders.js';
+import { alertKey, raiseSessionAlert } from './session-alerts.js';
+import { cancelPendingExtension } from './session-extensions.js';
 
 /**
  * Gaming sessions — what actually happens at the station. A session belongs to exactly one booking
@@ -87,7 +89,7 @@ export async function startSession(bookingId: string, actor: Actor, now = new Da
   try {
     sessionId = await db().$transaction(async (tx) => {
       const fresh = await tx.booking.findFirstOrThrow({ where: { id: bookingId } });
-      await applyTransition(tx, fresh, 'START_SESSION', actor, { data: { checkedInAt: fresh.checkedInAt ?? now }, reason: 'Session started' });
+      await applyTransition(tx, fresh, 'START_SESSION', actor, { data: { checkedInAt: fresh.checkedInAt ?? now, originalDurationMinutes: fresh.originalDurationMinutes ?? fresh.durationMinutes }, reason: 'Session started' });
       const s = await tx.gameSession.create({
         data: {
           tenantId: requireTenantId(),
@@ -113,7 +115,8 @@ export async function startSession(bookingId: string, actor: Actor, now = new Da
   await audit({ action: 'session.started', entityType: 'session', entityId: sessionId, after: { bookingId } });
   await emitSession(sessionId);
   for (const o of fired) await emitOrder(o);
-  return { sessionId, scheduledEndAt: b.endAt.toISOString() };
+  await raiseSessionAlert('STARTED', bookingId, alertKey.started(sessionId));
+  return { sessionId, scheduledEndAt: b.endAt.toISOString(), startedAt: now.toISOString() };
 }
 
 /* -------------------------------------------------------------- walk-ins -------------------------------------------- */
@@ -168,6 +171,7 @@ export async function startWalkIn(input: WalkInInput, actor: Actor, now = new Da
           startAt,
           endAt,
           durationMinutes: reservedMinutes,
+          originalDurationMinutes: input.durationMinutes,
           players: input.players,
           subtotal: price.subtotal,
           total: price.subtotal,
@@ -203,6 +207,7 @@ export async function startWalkIn(input: WalkInInput, actor: Actor, now = new Da
   await emitSession(ids.sessionId);
   await emitBooking(ids.bookingId);
   if (ids.orderId) await emitOrder(ids.orderId);
+  await raiseSessionAlert('STARTED', ids.bookingId, alertKey.started(ids.sessionId));
   return { ...ids, scheduledEndAt: playEnd.toISOString(), sessionAmount: price.subtotal, foodAmount: foodSubtotal };
 }
 
@@ -296,7 +301,7 @@ export async function extendSession(sessionId: string, minutes: number, actor: A
   const scheduledEndAt = addMinutes(s.scheduledEndAt, minutes);
   if (r.preview) return { ...r, scheduledEndAt: scheduledEndAt.toISOString() };
   await db().$transaction(async (tx) => {
-    await tx.gameSession.update({ where: { id: sessionId }, data: { scheduledEndAt, warningSentAt: null } });
+    await tx.gameSession.update({ where: { id: sessionId }, data: { scheduledEndAt, warningSentAt: null, timeUpAt: null } });
     await tx.sessionEvent.create({ data: { tenantId: requireTenantId(), sessionId, type: 'EXTEND', minutesDelta: minutes, amountDelta: r.extraAmount, actorType: actor.type, actorId: actor.id } });
   });
   await emitSession(sessionId);
@@ -323,14 +328,19 @@ export async function endPreview(sessionId: string, branchIds: string[], now = n
  */
 export async function endSession(sessionId: string, actor: Actor, branchIds: string[], opts: { waiveOvertime: boolean; reason?: string }, now = new Date()) {
   if (opts.waiveOvertime && !opts.reason) throw new AppError('VALIDATION_FAILED', 'Add a reason for waiving overtime', [{ path: 'reason', message: 'Required' }]);
+  await loadRunning(sessionId, branchIds);
+  // Extra time that was asked for but never started is not billed.
+  await cancelPendingExtension(sessionId, actor, 'Session ended before the extra time started');
   const preview = await endPreview(sessionId, branchIds, now);
   const charged = opts.waiveOvertime ? '0.00' : preview.overtimeAmount;
   const s = await loadRunning(sessionId, branchIds);
   await db().$transaction(async (tx) => {
     const tenantId = requireTenantId();
+    const pausedNow = s.status === 'PAUSED' && s.pausedAt ? Math.round((now.getTime() - s.pausedAt.getTime()) / 1000) : 0;
+    const playedSeconds = Math.max(0, Math.round((now.getTime() - s.startedAt.getTime()) / 1000) - s.totalPausedSeconds - pausedNow);
     const moved = await tx.gameSession.updateMany({
       where: { id: sessionId, status: s.status },
-      data: { status: 'ENDED', endedAt: now, pausedAt: null, runningStationId: null, overtimeMinutes: preview.overtimeMinutes, overtimeAmount: charged, endedById: actor.type === 'STAFF' ? actor.id : null },
+      data: { status: 'ENDED', endedAt: now, pausedAt: null, runningStationId: null, overtimeMinutes: preview.overtimeMinutes, overtimeAmount: charged, endedById: actor.type === 'STAFF' ? actor.id : null, playedSeconds },
     });
     if (!moved.count) throw new AppError('CONFLICT', 'The session was just updated');
     if (preview.overtimeMinutes) {
@@ -347,6 +357,7 @@ export async function endSession(sessionId: string, actor: Actor, branchIds: str
         pricingSnapshot: { ...snapshot, overtime: { minutes: preview.overtimeMinutes, amount: charged, waived: opts.waiveOvertime } } as Prisma.InputJsonValue,
       },
     });
+    await tx.gameSession.update({ where: { id: sessionId }, data: { finalAmount: Number(charged) > 0 ? addMoney(b.total.toFixed(2), charged) : b.total.toFixed(2) } });
   });
   if (opts.waiveOvertime && preview.overtimeMinutes) await audit({ action: 'session.overtime_waived', entityType: 'session', entityId: sessionId, after: { minutes: preview.overtimeMinutes, amount: preview.overtimeAmount, reason: opts.reason } });
   await audit({ action: 'session.ended', entityType: 'session', entityId: sessionId, after: { overtimeMinutes: preview.overtimeMinutes, overtimeAmount: charged } });
@@ -355,6 +366,7 @@ export async function endSession(sessionId: string, actor: Actor, branchIds: str
   // Already paid in full (prepaid online, or settled during play) → the invoice is issued now.
   const invoiceId = await maybeAutoInvoice({ bookingId: s.bookingId }, actor).catch(() => null);
   await maybeRewardReferral(s.bookingId).catch(() => false);
+  await raiseSessionAlert('COMPLETED', s.bookingId, alertKey.completed(sessionId));
   return { bookingId: s.bookingId, overtimeMinutes: preview.overtimeMinutes, overtimeAmount: charged, invoiceId };
 }
 

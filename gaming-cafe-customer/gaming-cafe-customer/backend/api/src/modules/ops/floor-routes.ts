@@ -11,6 +11,8 @@ import { idParam, plain } from '../admin/crud.js';
 import { balanceDue } from '../payments/engine.js';
 import { accessibleBranchIds, db, emitFloor, resolveBranch, staffActor } from './common.js';
 import { checkIn, endPreview, endSession, extendSession, findBookingByCode, pauseSession, resumeSession, startSession } from './sessions.js';
+import { liveBoard, markAlertSeen } from './live-sessions.js';
+import { cancelPendingExtension, startExtension } from './session-extensions.js';
 
 /**
  * Live floor (Cafe Admin): station states, running sessions with their clocks, reservations, check-in and
@@ -157,6 +159,37 @@ floorRouter.get('/sessions/:id/end-preview', requirePermission('session:operate'
 floorRouter.post('/sessions/:id/end', requirePermission('session:operate'), async (req, res) => {
   const body = sessionEndSchema.parse(req.body);
   sendOk(res, await endSession(idParam(req), staffActor(), await accessibleBranchIds(), { waiveOvertime: body.waiveOvertime, ...(body.reason ? { reason: body.reason } : {}) }));
+});
+
+/* ----------------------------------------------------------- live session board ----------------------------------- */
+
+const liveQuery = z.object({ branchId: z.string().max(30).optional() });
+
+/** Upcoming / running / just-finished sessions with server time (for synced countdowns) and unseen alerts. */
+floorRouter.get('/live-sessions', requirePermission('floor:view'), async (req, res) => {
+  const q = liveQuery.parse(req.query);
+  const ids = await accessibleBranchIds();
+  res.setHeader('Cache-Control', 'no-store');
+  sendOk(res, await liveBoard(q.branchId && ids.includes(q.branchId) ? [q.branchId] : ids));
+});
+
+/** START SESSION for extra time the customer asked for (the countdown runs again). */
+floorRouter.post('/sessions/:id/start-extension', requirePermission('session:operate'), async (req, res) => {
+  sendOk(res, await startExtension(idParam(req), staffActor(), await accessibleBranchIds()));
+});
+
+const cancelExtensionSchema = z.object({ reason: z.string().trim().min(2).max(300) });
+floorRouter.post('/sessions/:id/extensions/cancel', requirePermission('session:operate'), async (req, res) => {
+  const body = cancelExtensionSchema.parse(req.body ?? {});
+  const s = await db().gameSession.findFirst({ where: { id: idParam(req) }, select: { id: true, branchId: true } });
+  if (!s || !(await accessibleBranchIds()).includes(s.branchId)) throw new AppError('NOT_FOUND', 'Session not found');
+  const cancelled = await cancelPendingExtension(s.id, staffActor(), body.reason);
+  if (!cancelled) throw new AppError('CONFLICT', 'There is no extra time waiting to be started');
+  sendOk(res, { cancelled });
+});
+
+floorRouter.post('/session-alerts/:id/seen', requirePermission('floor:view'), async (req, res) => {
+  sendOk(res, await markAlertSeen(idParam(req), { branchIds: await accessibleBranchIds() }));
 });
 
 const historySchema = z.object({ branchId: z.string().optional(), stationId: z.string().optional(), page: z.coerce.number().int().min(1).default(1) });

@@ -8,6 +8,7 @@ import '../src/styles.css';
 import { CursorFx } from '../src/components/CursorFx.js';
 import { Footer } from '../src/components/Footer.js';
 import { Header } from '../src/components/Header.js';
+import { LiveSession } from '../src/components/LiveSession.js';
 import { InnerWorld3D } from '../src/components/gog/InnerWorld3D.js';
 import { HoloFX } from '../src/components/HoloFX.js';
 import { Preloader } from '../src/components/Preloader.js';
@@ -100,6 +101,8 @@ export function Layout({ children }: { children: ReactNode }) {
         <div key={pageContext.urlPathname} className={pageContext.urlPathname === '/' ? undefined : 'page-warp'}>{children}</div>
       </div>
       {DEMO && <DemoBadge />}
+      {/* Signed-in customers: live session timer and pop-ups (reminder, started, time up, completed) on every page. */}
+      {site && !DEMO && <LiveSession timeZone={site.tenant.timezone} />}
       {chrome && <Footer site={site} />}
     </div>
   );

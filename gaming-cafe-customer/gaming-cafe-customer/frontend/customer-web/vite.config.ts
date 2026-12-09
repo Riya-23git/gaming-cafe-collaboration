@@ -11,7 +11,8 @@ export default defineConfig({
   server: {
     // Browser calls /api on the same origin; the Host header (e.g. demo-cafe.localhost:3000) is
     // forwarded unchanged so the API resolves the tenant exactly as nginx does in production.
-    proxy: { '/api': { target: process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000', changeOrigin: false } },
+    // ws: live session updates (Socket.IO) upgrade to a WebSocket through the same /api path.
+    proxy: { '/api': { target: process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000', changeOrigin: false, ws: true } },
     allowedHosts: true,
   },
 });

@@ -17,6 +17,7 @@ import { assertBranchAccess, db, emitBooking, emitOrder } from './common.js';
 import { billSettleable, loadBill, type Bill, type BillTarget } from './invoices.js';
 import { createOrder } from './orders.js';
 import { startWalkIn } from './sessions.js';
+import { openShift } from './shifts.js';
 import { maybeRewardReferral } from '../growth/referrals.js';
 
 /**
@@ -106,15 +107,58 @@ async function openShiftFor(staffId: string, branchId: string) {
   return db().staffShift.findFirst({ where: { staffId, status: 'OPEN', branchId }, select: { id: true } });
 }
 
-/** Checks tenders before anything is written (cash drawer open, wallet balance, no overpayment). */
-async function validateTenders(tenders: TenderInput[], due: string, ctx: { branchId: string; userId: string | null }) {
+/**
+ * Cash goes into the signed-in member's drawer. If they have no shift open at this branch yet, one is opened for them
+ * (opening float ₹0, audited as an automatic opening) so the counter never has to stop to open a shift first; the
+ * float can be corrected with a cash deposit and the count is reconciled at close as usual.
+ */
+export async function ensureCashShift(branchId: string) {
+  const staffId = currentStaff().staffId;
+  const here = await openShiftFor(staffId, branchId);
+  if (here) return { id: here.id, autoOpened: false };
+  const elsewhere = await db().staffShift.findFirst({ where: { staffId, status: 'OPEN' }, select: { branch: { select: { name: true } } } });
+  if (elsewhere) throw new AppError('CONFLICT', `Your cash drawer is open at ${elsewhere.branch.name}. Close that shift before taking cash at this branch.`, [{ path: 'payments', message: 'Shift open at another branch' }]);
+  const id = await openShift(staffId, { branchId, openingCash: '0.00', notes: 'Opened automatically for a cash payment' });
+  return { id, autoOpened: true };
+}
+
+/** Methods whose reference (UPI UTR / bank transfer UTR) identifies one transaction and may be recorded only once. */
+const UNIQUE_REFERENCE_METHODS = new Set(['UPI', 'BANK_TRANSFER']);
+
+/**
+ * Duplicate-payment guard: a UPI or bank transfer reference already recorded in this cafe (or twice in the same
+ * request) is refused, so the same transfer cannot be counted against two bills or twice against one.
+ */
+export async function assertNewReferences(tenders: TenderInput[]) {
+  const refs = tenders.filter((t) => UNIQUE_REFERENCE_METHODS.has(t.method) && t.reference).map((t) => `${t.method}:${t.reference!.toUpperCase()}`);
+  if (new Set(refs).size !== refs.length) throw new AppError('VALIDATION_FAILED', 'The same transaction reference is entered twice', [{ path: 'payments', message: 'Duplicate reference' }]);
+  for (const t of tenders) {
+    if (!UNIQUE_REFERENCE_METHODS.has(t.method) || !t.reference) continue;
+    const clash = await db().payment.findFirst({
+      where: { method: t.method as 'UPI' | 'BANK_TRANSFER', provider: 'MANUAL', status: { in: ['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED'] }, OR: [{ metadata: { path: '$.reference', equals: t.reference } }, { metadata: { path: '$.reference', equals: t.reference.toUpperCase() } }] },
+      select: { booking: { select: { bookingNumber: true } }, order: { select: { orderNumber: true } } },
+    });
+    if (clash) {
+      const where = clash.booking?.bookingNumber ?? clash.order?.orderNumber;
+      throw new AppError('CONFLICT', `Reference ${t.reference} was already recorded${where ? ` for ${where}` : ''}`, [{ path: 'payments', message: 'Duplicate reference' }]);
+    }
+  }
+}
+
+/** Staff without pricing:manage may discount at most the cafe's staff discount limit of the gross. */
+export function assertDiscountWithinLimit(discount: string, gross: string) {
+  if (currentStaff().permissions.includes('pricing:manage')) return;
+  const limit = requireTenant().operations.staffDiscountLimitPercent;
+  if (compareMoney(discount, percentOf(gross, String(limit))) > 0) throw new AppError('FORBIDDEN', `Discounts above ${limit}% need a manager`, [{ path: 'discount', message: 'Over your limit' }]);
+}
+
+/** Checks tenders before anything is written (cash drawer open, wallet balance, no overpayment, no reused reference). */
+export async function validateTenders(tenders: TenderInput[], due: string, ctx: { branchId: string; userId: string | null }) {
   if (tenders.some((t) => t.method === 'ONLINE')) throw new AppError('VALIDATION_FAILED', 'For online payment, send a payment link', [{ path: 'payments', message: 'Use a payment link' }]);
   const sum = addMoney('0.00', ...tenders.map((t) => t.amount));
   if (compareMoney(sum, due) > 0) throw new AppError('VALIDATION_FAILED', `Only ${rupees(due)} is due`, [{ path: 'payments', message: 'More than the balance' }]);
-  const staffId = currentStaff().staffId;
-  if (tenders.some((t) => t.method === 'CASH') && !(await openShiftFor(staffId, ctx.branchId))) {
-    throw new AppError('CONFLICT', 'Open your shift (cash drawer) before taking cash', [{ path: 'payments', message: 'No open shift' }]);
-  }
+  await assertNewReferences(tenders);
+  if (tenders.some((t) => t.method === 'CASH')) await ensureCashShift(ctx.branchId);
   const wallet = addMoney('0.00', ...tenders.filter((t) => t.method === 'WALLET').map((t) => t.amount));
   if (compareMoney(wallet, '0.00') > 0) {
     if (!ctx.userId) throw new AppError('VALIDATION_FAILED', 'Wallet payments need a customer', [{ path: 'payments', message: 'No customer' }]);
@@ -188,7 +232,8 @@ export async function collectPayments(target: BillTarget, tenders: TenderInput[]
         out.push(p.id);
         continue;
       }
-      const p = await tx.payment.create({ data: { ...base, method: t.method === 'UPI' ? 'UPI' : 'CARD', provider: 'MANUAL', metadata: { reference: t.reference ?? null } } });
+      const method = t.method === 'UPI' || t.method === 'BANK_TRANSFER' ? t.method : 'CARD';
+      const p = await tx.payment.create({ data: { ...base, method, provider: 'MANUAL', metadata: { reference: t.reference ? (UNIQUE_REFERENCE_METHODS.has(t.method) ? t.reference.toUpperCase() : t.reference) : null } } });
       out.push(p.id);
     }
     return out;

@@ -16,6 +16,8 @@ import { razorpayCredentials } from '../payments/razorpay.js';
 import { cancelBooking, cancellationPreview, extendBooking, reserveBooking } from './engine.js';
 import { buildQuote } from './quote.js';
 import { addFoodToBooking } from '../ops/pos.js';
+import { customerEndSession, customerLive, extensionOptions, markAlertSeen } from '../ops/live-sessions.js';
+import { requestExtension } from '../ops/session-extensions.js';
 
 /** Customer booking, checkout, wallet and loyalty endpoints (mounted under /api/v1/me; customer token). */
 export const customerBookingRouter: Router = Router();
@@ -146,6 +148,36 @@ customerBookingRouter.post('/bookings/:id/cancel', async (req, res) => {
 customerBookingRouter.post('/bookings/:id/extend', async (req, res) => {
   const body = bookingExtendSchema.parse(req.body);
   sendOk(res, await extendBooking(idParam(req.params.id), body.minutes, actor(), { userId: me(), preview: body.preview }));
+});
+
+/* ------------------------------------------------------------- live session ------------------------------------- */
+
+/** The customer's session starting soon / running now (server time for the countdown) and unseen pop-ups. */
+customerBookingRouter.get('/live-session', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  sendOk(res, await customerLive(me()));
+});
+
+customerBookingRouter.get('/sessions/:id/extension-options', async (req, res) => {
+  sendOk(res, await extensionOptions(idParam(req.params.id), me()));
+});
+
+const extensionSchema = z.object({ minutes: z.number().int().min(15).max(480).refine((m) => m % 15 === 0, 'Use 15-minute steps') });
+/** CONTINUE SESSION: books and bills the extra time; staff start it (customers never start sessions). */
+customerBookingRouter.post('/sessions/:id/extensions', rateLimit({ name: 'session-extend', limit: 10, windowSeconds: 600, onRedisError: 'closed', key: byCustomer }), async (req, res) => {
+  const id = idParam(req.params.id);
+  const body = extensionSchema.parse(req.body);
+  const r = await idempotent(`extend:${me()}:${id}`, idempotencyKeyOf(req, false), body, async () => ({ status: 201, data: await requestExtension(id, body.minutes, actor(), { userId: me() }) }));
+  sendOk(res, r.data, undefined, r.status);
+});
+
+/** END SESSION: allowed once the countdown is over; returns the completion summary. */
+customerBookingRouter.post('/sessions/:id/end', async (req, res) => {
+  sendOk(res, await customerEndSession(idParam(req.params.id), me()));
+});
+
+customerBookingRouter.post('/session-alerts/:id/seen', async (req, res) => {
+  sendOk(res, await markAlertSeen(idParam(req.params.id), { userId: me() }));
 });
 
 customerBookingRouter.get('/wallet', async (_req, res) => {

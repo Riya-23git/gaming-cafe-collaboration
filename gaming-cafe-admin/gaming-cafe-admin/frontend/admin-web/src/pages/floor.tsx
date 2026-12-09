@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CircleSlash, Clock, LayoutGrid, Pause, Play, Plus, ScanLine, Square, UtensilsCrossed, Wrench } from 'lucide-react';
+import { CarFront, Camera, CircleSlash, Clock, Gamepad2, Glasses, LayoutGrid, Monitor, Pause, Play, Plus, ScanLine, Square, UtensilsCrossed, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Checkbox, Field, Input, Modal, Select, Spinner } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
@@ -42,12 +41,13 @@ interface Floor {
 }
 
 const STATE_STYLE: Record<State, { label: string; ring: string; chip: string }> = {
-  AVAILABLE: { label: 'Available', ring: 'border-lime-400/50', chip: 'bg-lime-400/15 text-lime-300' },
-  RESERVED: { label: 'Reserved', ring: 'border-cyan-400/50', chip: 'bg-cyan-400/15 text-cyan-300' },
-  IN_USE: { label: 'In use', ring: 'border-violet-400/60', chip: 'bg-violet-400/15 text-violet-200' },
-  MAINTENANCE: { label: 'Maintenance', ring: 'border-amber-400/50', chip: 'bg-amber-400/15 text-amber-300' },
-  OFFLINE: { label: 'Offline', ring: 'border-white/15', chip: 'bg-white/10 text-muted' },
+  AVAILABLE: { label: 'Available', ring: 'is-available', chip: 'fl-pill is-available' },
+  RESERVED: { label: 'Reserved', ring: 'is-reserved', chip: 'fl-pill is-reserved' },
+  IN_USE: { label: 'In use', ring: 'is-inuse', chip: 'fl-pill is-inuse' },
+  MAINTENANCE: { label: 'Maintenance', ring: 'is-maint', chip: 'fl-pill is-maint' },
+  OFFLINE: { label: 'Offline', ring: 'is-offline', chip: 'fl-pill is-offline' },
 };
+const CONSOLE_ICON: Record<string, LucideIcon> = { PC: Monitor, VR: Glasses, RACING_SIM: CarFront };
 
 function remaining(s: NonNullable<FloorStation['session']>, now: number): number {
   const at = s.status === 'PAUSED' && s.pausedAt ? new Date(s.pausedAt).getTime() : now;
@@ -81,9 +81,13 @@ export function FloorPage() {
       <PageHeader
         title="Live floor"
         description={
-          <span className="flex flex-wrap items-center gap-3">
+          <span className="flex flex-wrap items-center gap-2">
             <LiveDot connected={connected} />
-            <span>{f.counts.available} available · {f.counts.reserved} reserved · {f.counts.inUse} in use{f.counts.maintenance ? ` · ${f.counts.maintenance} maintenance` : ''}{f.counts.offline ? ` · ${f.counts.offline} offline` : ''}</span>
+            <span className="fl-pill is-available"><i aria-hidden />{f.counts.available} available</span>
+            <span className="fl-pill is-reserved"><i aria-hidden />{f.counts.reserved} reserved</span>
+            <span className="fl-pill is-inuse"><i aria-hidden />{f.counts.inUse} in use</span>
+            {f.counts.maintenance > 0 && <span className="fl-pill is-maint"><i aria-hidden />{f.counts.maintenance} maintenance</span>}
+            {f.counts.offline > 0 && <span className="fl-pill is-offline"><i aria-hidden />{f.counts.offline} offline</span>}
           </span>
         }
         actions={
@@ -94,7 +98,6 @@ export function FloorPage() {
               </Select>
             )}
             {can('session:operate') && <Button onClick={() => setCheckIn(true)}><ScanLine className="h-4 w-4" aria-hidden /> Check in</Button>}
-            {can('pos:operate') && <Link to="/pos" className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 text-sm font-semibold hover:bg-white/10"><Plus className="h-4 w-4" aria-hidden /> Walk-in</Link>}
             {can('station:manage') && <Button variant="ghost" onClick={() => setArrange(true)}><LayoutGrid className="h-4 w-4" aria-hidden /> Arrange</Button>}
           </div>
         }
@@ -137,25 +140,27 @@ function StationTile({ s, now, onOpen }: { s: FloorStation; now: number; onOpen:
   const pct = s.session ? Math.max(0, Math.min(100, (1 - left / total) * 100)) : 0;
   const over = s.session && left < 0;
   const warn = s.session && left >= 0 && left <= 300;
+  const ConsoleIcon = CONSOLE_ICON[s.consoleType] ?? Gamepad2;
   return (
-    <button type="button" onClick={onOpen} className={`relative flex h-full min-h-40 w-full flex-col rounded-2xl border-2 bg-card p-4 text-left transition hover:-translate-y-0.5 hover:bg-white/[0.04] focus-visible:outline-2 ${over ? 'border-red-400/80' : warn ? 'border-amber-400/70' : st.ring}`}>
-      <span className="flex items-start justify-between gap-2">
-        <span>
-          <span className="block font-heading text-lg font-semibold leading-tight">{s.name}<span className="sr-only">,</span></span>
-          <span className="text-xs text-muted">{s.code} · {CONSOLE_LABEL[s.consoleType] ?? s.consoleType}<span className="sr-only">,</span></span>
-        </span>
-        <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${st.chip}`}>{s.session?.status === 'PAUSED' ? 'Paused' : st.label}</span>
+    <button type="button" onClick={onOpen} className={`fl-tile ${over ? 'is-over' : warn ? 'is-warn' : st.ring}`}>
+      <span className="fl-head">
+        <span className="fl-icon" aria-hidden><ConsoleIcon className="h-5 w-5" /></span>
+        <span className={st.chip}><i aria-hidden />{s.session?.status === 'PAUSED' ? 'Paused' : st.label}</span>
+      </span>
+      <span className="fl-title">
+        <span className="fl-name">{s.name}<span className="sr-only">,</span></span>
+        <span className="fl-code">{s.code} · {CONSOLE_LABEL[s.consoleType] ?? s.consoleType}<span className="sr-only">,</span></span>
       </span>
       {/* The button's name is its visible text (WCAG 2.5.3); the countdown digits are visual, so say it in words. */}
       {s.session && <span className="sr-only">, {over ? 'overtime' : `${Math.max(0, Math.ceil(left / 60))} minutes left`}, </span>}
       {s.session ? (
         <span className="mt-3 flex flex-1 flex-col">
           <span className="truncate text-sm">{s.session.customerName ?? (s.session.walkIn ? 'Walk-in' : s.session.bookingNumber)}</span>
-          <span className={`font-stat text-4xl leading-none tabular-nums ${over ? 'text-red-300' : warn ? 'text-amber-300' : ''}`} aria-hidden>{countdown(left)}</span>
-          <span className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden><span className={`block h-full ${over ? 'bg-red-400' : warn ? 'bg-amber-400' : 'bg-violet-400'}`} style={{ width: `${over ? 100 : pct}%` }} /></span>
-          <span className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted">
+          <span className="fl-timer" aria-hidden>{countdown(left)}</span>
+          <span className="fl-bar" aria-hidden><span style={{ width: `${over ? 100 : pct}%` }} /></span>
+          <span className="fl-meta">
             <span>{clock(s.session.startedAt)}–{clock(s.session.scheduledEndAt)}</span>
-            <span className={Number(s.session.balanceDue) > 0 ? 'text-amber-300' : ''}>{Number(s.session.balanceDue) > 0 ? `${rupees(s.session.balanceDue)} due` : 'Paid'}</span>
+            <span className={Number(s.session.balanceDue) > 0 ? 'fl-due' : 'fl-paid'}>{Number(s.session.balanceDue) > 0 ? `${rupees(s.session.balanceDue)} due` : 'Paid'}</span>
             {s.session.openOrders > 0 && <span className="inline-flex items-center gap-1"><UtensilsCrossed className="h-3 w-3" aria-hidden />{s.session.openOrders}</span>}
           </span>
         </span>
@@ -167,9 +172,9 @@ function StationTile({ s, now, onOpen }: { s: FloorStation; now: number; onOpen:
       ) : s.state === 'MAINTENANCE' || s.state === 'OFFLINE' ? (
         <span className="mt-3 text-sm text-muted">{s.maintenanceReason ?? 'Not available'}</span>
       ) : (
-        <span className="mt-3 text-sm text-lime-300">Free now</span>
+        <span className="fl-free"><i aria-hidden />Free now · ready to play</span>
       )}
-      {s.next && <span className="mt-auto pt-2 text-xs text-muted"><Clock className="mr-1 inline h-3 w-3" aria-hidden />Next {clock(s.next.startAt)}{s.next.customerName ? ` · ${s.next.customerName}` : ''}</span>}
+      {s.next && <span className="fl-next"><Clock className="h-3.5 w-3.5" aria-hidden /><span>Next <b>{clock(s.next.startAt)}</b>{s.next.customerName ? ` · ${s.next.customerName}` : ''}</span></span>}
     </button>
   );
 }
@@ -177,7 +182,6 @@ function StationTile({ s, now, onOpen }: { s: FloorStation; now: number; onOpen:
 function StationPanel({ s, now, allowPause, onDone }: { s: FloorStation; now: number; allowPause: boolean; onDone: () => void }) {
   const { can } = useAuth();
   const qc = useQueryClient();
-  const nav = useNavigate();
   const [view, setView] = useState<'main' | 'extend' | 'end' | 'bill' | 'status'>('main');
   const [minutes, setMinutes] = useState(30);
   const [waive, setWaive] = useState(false);
@@ -271,9 +275,6 @@ function StationPanel({ s, now, allowPause, onDone }: { s: FloorStation; now: nu
           <p className="text-sm text-muted">{clock(s.reservation.startAt)}–{clock(s.reservation.endAt)} · {s.reservation.checkedInAt ? 'checked in' : 'not checked in yet'}</p>
           {op && <Button onClick={() => start.mutate(s.reservation!.id)} disabled={start.isPending}><Play className="h-4 w-4" aria-hidden /> Check in and start</Button>}
         </div>
-      )}
-      {!s.session && !s.reservation && s.state === 'AVAILABLE' && view === 'main' && can('pos:operate') && (
-        <Button onClick={() => nav(`/pos?station=${s.id}`)}><Plus className="h-4 w-4" aria-hidden /> Start a walk-in here</Button>
       )}
       {!s.session && view === 'main' && op && (
         <button type="button" className="flex items-center gap-2 text-sm text-muted hover:text-ink" onClick={() => setView('status')}>

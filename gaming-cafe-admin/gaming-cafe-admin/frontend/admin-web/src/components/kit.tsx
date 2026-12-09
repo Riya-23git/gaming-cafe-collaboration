@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { FieldErrors, FieldValues } from 'react-hook-form';
 import { Alert, Badge, Button, Card, Checkbox, Input, Modal, Spinner } from '@gcs/ui';
 import { api, ApiClientError } from '../services/api.js';
+import { Pagination, useConfirm } from './admin-ui.js';
 
 /** Shared building blocks for every Cafe Admin page (tables, resource CRUD, errors). */
 
@@ -22,12 +23,12 @@ export function apiFieldErrors(e: unknown): Record<string, string> {
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+    <div className="adm-page-head">
+      <div className="min-w-0">
+        <h1 className="adm-page-title">{title}</h1>
+        {description && <p className="adm-page-desc">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="adm-page-actions">{actions}</div>}
     </div>
   );
 }
@@ -40,30 +41,30 @@ export interface Column<T> {
 
 export function DataTable<T extends { id: string }>({ columns, rows, loading, empty = 'Nothing here yet.', onRowClick }: { columns: Column<T>[]; rows: T[] | undefined; loading?: boolean; empty?: ReactNode; onRowClick?: (row: T) => void }) {
   return (
-    <Card className="overflow-x-auto">
+    <Card className="adm-table-wrap">
       {loading ? (
         <div className="space-y-3 p-6" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-5 animate-pulse rounded bg-elevated" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-9 animate-pulse rounded-lg bg-elevated" />
           ))}
         </div>
       ) : !rows?.length ? (
-        <p className="p-6 text-sm text-muted">{empty}</p>
+        <div className="adm-empty">{empty}</div>
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-            <tr>{columns.map((c) => <th key={c.header} className={`p-3 font-medium ${c.className ?? ''}`}>{c.header}</th>)}</tr>
+        <table className="adm-table">
+          <thead>
+            <tr>{columns.map((c) => <th key={c.header} scope="col" className={c.className ?? ''}>{c.header}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {rows.map((r) => (
               <tr
                 key={r.id}
-                className={onRowClick ? 'cursor-pointer hover:bg-white/[0.03] focus-within:bg-white/[0.03]' : ''}
+                className={onRowClick ? 'is-clickable' : ''}
                 onClick={onRowClick ? () => onRowClick(r) : undefined}
                 onKeyDown={onRowClick ? (e) => e.key === 'Enter' && onRowClick(r) : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
               >
-                {columns.map((c) => <td key={c.header} className={`p-3 ${c.className ?? ''}`}>{c.cell(r)}</td>)}
+                {columns.map((c) => <td key={c.header} data-label={c.header} className={c.className ?? ''}>{c.cell(r)}</td>)}
               </tr>
             ))}
           </tbody>
@@ -119,6 +120,7 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   archivable?: boolean;
 }) {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const list = useList<T>(endpoint, params);
   const [editing, setEditing] = useState<T | null | 'new'>(null);
   const save = useMutation({
@@ -139,28 +141,22 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   return (
     <section aria-label={title}>
       <PageHeader title={title} description={description} actions={canManage && <Button onClick={() => { save.reset(); setEditing('new'); }}>{newLabel}</Button>} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Input aria-label={`Search ${title.toLowerCase()}`} placeholder="Search…" className="max-w-xs" value={list.q} onChange={(e) => list.setQ(e.target.value)} />
+      <div className="adm-toolbar">
+        <Input aria-label={`Search ${title.toLowerCase()}`} type="search" placeholder={`Search ${title.toLowerCase()}…`} className="adm-search" value={list.q} onChange={(e) => list.setQ(e.target.value)} />
         {filters}
         {archivable && <Checkbox label="Show archived" checked={list.includeInactive} onChange={(e) => list.setIncludeInactive(e.target.checked)} />}
       </div>
       {list.query.error && <Alert className="mb-4">{errText(list.query.error)}</Alert>}
       <DataTable columns={columns} rows={list.query.data?.data} loading={list.query.isPending} onRowClick={canManage ? (r) => { save.reset(); setEditing(r); } : undefined} />
-      {total > 25 && (
-        <div className="mt-3 flex items-center gap-3 text-sm">
-          <Button size="sm" variant="ghost" disabled={list.page === 1} onClick={() => list.setPage(list.page - 1)}>Previous</Button>
-          <span className="text-muted">Page {list.page} of {Math.ceil(total / 25)}</span>
-          <Button size="sm" variant="ghost" disabled={list.page * 25 >= total} onClick={() => list.setPage(list.page + 1)}>Next</Button>
-        </div>
-      )}
+      <Pagination page={list.page} pageSize={25} total={total} onPage={list.setPage} />
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? `${newLabel}` : `Edit`}>
         {editing !== null && (
-          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+          <div className="space-y-4">
             {renderForm({ initial: editing === 'new' ? null : editing, save: async (b) => { await save.mutateAsync(b).catch(() => undefined); }, saving: save.isPending, error: save.error })}
             {editing !== 'new' && (
               <div className="border-t border-line pt-4">
                 {errText(remove.error) && <Alert className="mb-3">{errText(remove.error)}</Alert>}
-                <Button variant="ghost" className="text-danger" disabled={remove.isPending} onClick={() => { if (window.confirm('Delete this item? Items with history are archived instead.')) remove.mutate(editing.id); }}>
+                <Button variant="ghost" className="text-danger" disabled={remove.isPending} onClick={() => { const id = editing.id; void confirm({ title: 'Delete this item?', body: 'Items with history are archived instead, so past records stay intact.', confirmLabel: 'Delete' }).then((r) => { if (r.ok) remove.mutate(id); }); }}>
                   {archivable ? 'Delete / archive' : 'Delete'}
                 </Button>
               </div>
@@ -172,12 +168,13 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   );
 }
 
-export function SaveBar({ saving, error, label = 'Save', invalid }: { saving: boolean; error: unknown; label?: string; invalid?: boolean }) {
+export function SaveBar({ saving, error, label = 'Save', invalid, disabled = false, hint }: { saving: boolean; error: unknown; label?: string; invalid?: boolean; disabled?: boolean; hint?: string }) {
   return (
-    <div className="space-y-3 pt-2">
+    <div className="adm-savebar">
       {invalid && <Alert tone="warning">Please fix the highlighted fields.</Alert>}
       {errText(error) && <Alert>{errText(error)}</Alert>}
-      <Button type="submit" disabled={saving}>{saving ? 'Saving…' : label}</Button>
+      <Button type="submit" disabled={saving || disabled} className="w-full sm:w-auto">{saving ? 'Saving…' : label}</Button>
+      {disabled && hint && <p className="adm-savebar-hint">{hint}</p>}
     </div>
   );
 }

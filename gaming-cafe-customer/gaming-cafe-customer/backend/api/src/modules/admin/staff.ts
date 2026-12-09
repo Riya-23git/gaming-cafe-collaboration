@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
-import { PERMISSIONS } from '@gcs/shared';
+import { hhmmToMinute, minuteToHhmm, PERMISSIONS } from '@gcs/shared';
 import { listQuery, staffCreateSchema, staffUpdateSchema } from '@gcs/validation';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
@@ -38,6 +38,9 @@ async function serialize(staffId: string) {
     phone: s.user.phone,
     role: s.role,
     employeeCode: s.employeeCode,
+    salary: s.salary?.toFixed(2) ?? null,
+    joiningDate: s.joiningDate?.toISOString().slice(0, 10) ?? null,
+    shiftStartTime: minuteToHhmm(s.shiftStartMinute),
     recoveryEmail: s.recoveryEmail,
     allBranches: s.allBranches,
     branchIds: s.staffBranches.map((b) => b.branchId),
@@ -81,7 +84,10 @@ staffRouter.post('/staff', requirePermission('staff:manage'), async (req, res) =
     if (await tx.staff.findFirst({ where: { userId: user.id } })) throw new AppError('CONFLICT', 'This number already has a staff account');
     if (!user.name) await tx.user.update({ where: { id: user.id }, data: { name: body.name } });
     const staff = await tx.staff.create({
-      data: { tenantId, userId: user.id, role: body.role, employeeCode: body.employeeCode, recoveryEmail: body.recoveryEmail ?? null, allBranches: body.allBranches, permissions: body.permissions },
+      data: {
+        tenantId, userId: user.id, role: body.role, employeeCode: body.employeeCode, recoveryEmail: body.recoveryEmail ?? null, allBranches: body.allBranches, permissions: body.permissions,
+        salary: body.salary ?? null, joiningDate: body.joiningDate ? new Date(`${body.joiningDate}T00:00:00Z`) : null, shiftStartMinute: hhmmToMinute(body.shiftStartTime ?? null),
+      },
     });
     if (!body.allBranches) await tx.staffBranch.createMany({ data: body.branchIds.map((branchId) => ({ tenantId, staffId: staff.id, branchId })) });
     return staff.id;
@@ -122,6 +128,9 @@ staffRouter.put('/staff/:id', requirePermission('staff:manage'), async (req, res
         ...(body.allBranches !== undefined ? { allBranches: body.allBranches } : {}),
         ...(body.permissions ? { permissions: body.permissions } : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+        ...(body.salary !== undefined ? { salary: body.salary } : {}),
+        ...(body.joiningDate !== undefined ? { joiningDate: body.joiningDate ? new Date(`${body.joiningDate}T00:00:00Z`) : null } : {}),
+        ...(body.shiftStartTime !== undefined ? { shiftStartMinute: hhmmToMinute(body.shiftStartTime) } : {}),
       },
     });
     if (body.name) await tx.user.update({ where: { id: target.userId }, data: { name: body.name } });
@@ -181,4 +190,43 @@ staffRouter.post('/staff/:id/revoke-sessions', requirePermission('staff:manage')
   for (const s of sessions) await revokeTenantSession(s.id, 'revoked_by_owner');
   await audit({ action: 'staff.sessions_revoked', entityType: 'staff', entityId: id, after: { count: sessions.length } });
   sendOk(res, { revoked: sessions.length });
+});
+
+/** One member's recent work: activity log entries, payments collected and attendance (last 30 days). */
+staffRouter.get('/staff/:id/activity', requirePermission('staff:manage'), async (req, res) => {
+  const id = idParam(req);
+  const db = tenantDb();
+  if (!(await db.staff.findFirst({ where: { id }, select: { id: true } }))) throw new AppError('NOT_FOUND', 'Staff not found');
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const [actions, payments, attendance, refunds] = await Promise.all([
+    db.auditLog.findMany({ where: { actorType: 'STAFF', actorId: id }, orderBy: { createdAt: 'desc' }, take: 40, select: { id: true, action: true, entityType: true, entityId: true, createdAt: true } }),
+    db.payment.findMany({ where: { receivedById: id, status: { in: ['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED'] }, capturedAt: { gte: since } }, orderBy: { capturedAt: 'desc' }, select: { id: true, method: true, amount: true, capturedAt: true, booking: { select: { id: true, bookingNumber: true } }, order: { select: { orderNumber: true } } } }),
+    db.staffAttendance.findMany({ where: { staffId: id, date: { gte: new Date(since.toISOString().slice(0, 10) + 'T00:00:00Z') } }, orderBy: { date: 'desc' }, select: { date: true, status: true, clockInAt: true, clockOutAt: true, lateMinutes: true } }),
+    db.refund.count({ where: { initiatedById: id, createdAt: { gte: since } } }),
+  ]);
+  const byMethod: Record<string, { count: number; amount: number }> = {};
+  for (const p of payments) {
+    byMethod[p.method] ??= { count: 0, amount: 0 };
+    byMethod[p.method]!.count += 1;
+    byMethod[p.method]!.amount = Math.round((byMethod[p.method]!.amount + Number(p.amount.toFixed(2))) * 100) / 100;
+  }
+  sendOk(res, {
+    actions,
+    collections: {
+      count: payments.length,
+      amount: payments.reduce((s, p) => Math.round((s + Number(p.amount.toFixed(2))) * 100) / 100, 0).toFixed(2),
+      byMethod: Object.entries(byMethod).map(([method, v]) => ({ method, count: v.count, amount: v.amount.toFixed(2) })),
+      recent: payments.slice(0, 15).map((p) => ({ id: p.id, method: p.method, amount: p.amount.toFixed(2), capturedAt: p.capturedAt, bookingId: p.booking?.id ?? null, reference: p.booking?.bookingNumber ?? p.order?.orderNumber ?? null })),
+    },
+    refundsInitiated: refunds,
+    attendance: attendance.map((a) => ({ date: a.date.toISOString().slice(0, 10), status: a.status, clockInAt: a.clockInAt, clockOutAt: a.clockOutAt, lateMinutes: a.lateMinutes, workedMinutes: a.clockInAt && a.clockOutAt ? Math.max(0, Math.floor((a.clockOutAt.getTime() - a.clockInAt.getTime()) / 60_000)) : 0 })),
+  });
+});
+
+/** Lightweight staff list for filters (names only), available to anyone who can see finance or the activity log. */
+staffRouter.get('/staff-directory', async (_req, res) => {
+  const p = currentStaff().permissions;
+  if (!p.includes('finance:view') && !p.includes('audit:view') && !p.includes('staff:manage') && !p.includes('attendance:manage')) throw new AppError('FORBIDDEN', 'Not allowed');
+  const rows = await tenantDb().staff.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, role: true, isActive: true, shiftStartMinute: true, allBranches: true, staffBranches: { select: { branchId: true } }, user: { select: { name: true } } } });
+  sendOk(res, rows.map((s) => ({ id: s.id, name: s.user.name, role: s.role, isActive: s.isActive, shiftStartTime: minuteToHhmm(s.shiftStartMinute), allBranches: s.allBranches, branchIds: s.staffBranches.map((b) => b.branchId) })));
 });

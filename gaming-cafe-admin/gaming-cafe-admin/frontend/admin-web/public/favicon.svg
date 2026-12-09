@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c0466c"/>
+      <stop offset="0.55" stop-color="#8a1c41"/>
+      <stop offset="1" stop-color="#5a112c"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="2"/>
+  <!-- gamepad -->
+  <path d="M20 21h24c6.6 0 11 5.6 11.6 13.2l.9 9.6c.4 4.4-4.9 6.9-8 3.7l-5.2-5.5H20.7l-5.2 5.5c-3.1 3.2-8.4.7-8-3.7l.9-9.6C9 26.6 13.4 21 20 21z" fill="#fff"/>
+  <path d="M21 28v8M17 32h8" stroke="#8a1c41" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="42" cy="29.5" r="2.4" fill="#8a1c41"/>
+  <circle cx="46.5" cy="34.5" r="2.4" fill="#e8955a"/>
+</svg>

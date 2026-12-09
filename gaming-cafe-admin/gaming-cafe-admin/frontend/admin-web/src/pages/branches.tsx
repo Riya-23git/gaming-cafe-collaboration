@@ -5,6 +5,7 @@ import { branchSchema, DAYS } from '@gcs/validation';
 import { Checkbox, Field, Input } from '@gcs/ui';
 import { useAuth } from '../context/auth.js';
 import { ActiveBadge, fieldError, ResourcePage, SaveBar } from '../components/kit.js';
+import { TimeSelect } from '../components/admin-ui.js';
 import type { BranchRow } from '../types.js';
 
 type V = z.input<typeof branchSchema>;
@@ -50,9 +51,9 @@ function BranchForm({ initial, save, saving, error }: { initial: BranchRow | nul
               <Checkbox label="Open" checked={Boolean(slot)} onChange={(ev) => setValue(`openingHours.${d}`, ev.target.checked ? [{ open: '10:00', close: '23:00' }] : [], { shouldDirty: true })} />
               {slot && (
                 <>
-                  <Input aria-label={`${DAY_LABEL[d]} opens`} type="time" className="w-32" {...register(`openingHours.${d}.0.open`)} />
+                  <TimeSelect label={`${DAY_LABEL[d]} opens`} step={30} value={slot.open} onChange={(t) => setValue(`openingHours.${d}.0.open`, t, { shouldDirty: true })} />
                   <span>–</span>
-                  <Input aria-label={`${DAY_LABEL[d]} closes`} type="time" className="w-32" {...register(`openingHours.${d}.0.close`)} />
+                  <TimeSelect label={`${DAY_LABEL[d]} closes`} step={30} value={slot.close} onChange={(t) => setValue(`openingHours.${d}.0.close`, t, { shouldDirty: true })} />
                 </>
               )}
             </div>

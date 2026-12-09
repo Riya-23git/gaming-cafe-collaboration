@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Minus, Plus, Printer, QrCode, Receipt, Send, Trash2 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Minus, Plus, Printer, QrCode, Receipt, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
 import { errText } from './kit.js';
 import { useLiveQueries } from '../services/live.js';
+import { useToast } from './admin-ui.js';
 
 /* Shared pieces of the counter screens (POS, floor, bookings): money formatting, the bill panel with split
  * payments, discounts, payment links, UPI QR and invoices, and the food picker. All amounts shown come from the
@@ -13,7 +14,7 @@ import { useLiveQueries } from '../services/live.js';
 
 export const rupees = (v: string | number) => `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, '');
-export const clock = (iso: string | Date) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+export const clock = (iso: string | Date) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
 export const minutesLabel = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 
 /** "1:23:45" / "12:05" / "-3:10" for a number of seconds. */
@@ -132,14 +133,17 @@ export const cartLines = (cart: FoodCart) => Object.entries(cart).map(([menuItem
 
 /* ------------------------------------------------------------------ tenders ------------------------------------------ */
 
-export type Method = 'CASH' | 'UPI' | 'CARD' | 'WALLET';
+export type Method = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'WALLET';
 export interface Tender {
   method: Method;
   amount: string;
   reference: string;
   tendered: string;
 }
-const METHOD_LABEL: Record<string, string> = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', WALLET: 'Wallet', ONLINE: 'Online' };
+const METHOD_LABEL: Record<string, string> = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', BANK_TRANSFER: 'Bank transfer', WALLET: 'Wallet', ONLINE: 'Online' };
+/** UPI and bank transfers need the transaction reference (UTR); the API refuses them without it or when reused. */
+export const needsReference = (m: string) => m === 'UPI' || m === 'BANK_TRANSFER';
+export const tendersMissingReference = (t: Tender[]) => t.some((x) => Number(x.amount) > 0 && needsReference(x.method) && !x.reference.trim());
 
 export function tendersPayload(t: Tender[]) {
   return t
@@ -157,13 +161,14 @@ export function TenderEditor({ due, tenders, onChange, allowWallet }: { due: str
       {tenders.map((t, i) => {
         const change = t.method === 'CASH' && Number(t.tendered) > Number(t.amount) ? Number(t.tendered) - Number(t.amount) : 0;
         return (
-          <div key={i} className="grid grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-end gap-2">
+          <div key={i} className="grid grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-end gap-2">
             <Field label={i === 0 ? 'Method' : ' '}>
               {(ids) => (
                 <Select {...ids} aria-label={`Payment ${i + 1} method`} value={t.method} onChange={(e) => update(i, { method: e.target.value as Method, reference: '', tendered: '' })}>
                   <option value="CASH">Cash</option>
                   <option value="UPI">UPI</option>
                   <option value="CARD">Card</option>
+                  <option value="BANK_TRANSFER">Bank transfer</option>
                   {allowWallet && <option value="WALLET">Wallet</option>}
                 </Select>
               )}
@@ -176,7 +181,7 @@ export function TenderEditor({ due, tenders, onChange, allowWallet }: { due: str
             ) : t.method === 'WALLET' ? (
               <span />
             ) : (
-              <Field label={i === 0 ? 'Reference' : ' '}>{(ids) => <Input {...ids} aria-label={`Payment ${i + 1} reference`} placeholder={t.method === 'UPI' ? 'UTR (optional)' : 'Slip no. (optional)'} value={t.reference} onChange={(e) => update(i, { reference: e.target.value.slice(0, 80) })} />}</Field>
+              <Field label={i === 0 ? 'Reference' : ' '}>{(ids) => <Input {...ids} aria-label={`Payment ${i + 1} reference`} placeholder={needsReference(t.method) ? 'UTR (required)' : 'Slip no. (optional)'} aria-required={needsReference(t.method)} value={t.reference} onChange={(e) => update(i, { reference: e.target.value.slice(0, 80) })} />}</Field>
             )}
             <button type="button" className="mb-1 grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-white/5 disabled:opacity-30" onClick={() => onChange(tenders.filter((_, j) => j !== i))} disabled={tenders.length === 1} aria-label={`Remove payment ${i + 1}`}>
               <Trash2 className="h-4 w-4" aria-hidden />
@@ -190,6 +195,154 @@ export function TenderEditor({ due, tenders, onChange, allowWallet }: { due: str
         </button>
         <span className={left === 0 ? 'text-emerald-300' : left < 0 ? 'text-red-300' : 'text-amber-300'}>{left === 0 ? 'Covers the amount due' : left < 0 ? `${rupees(-left)} more than due` : `${rupees(left)} still due`}</span>
       </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- quick pay -------------------------------------- */
+
+type PayPick = 'LATER' | 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'SPLIT';
+const PAY_BUTTONS: Array<[PayPick, string, string]> = [
+  ['CASH', '💵', 'Cash'],
+  ['UPI', '📱', 'UPI'],
+  ['CARD', '💳', 'Card'],
+  ['BANK_TRANSFER', '🏦', 'Bank'],
+  ['SPLIT', '➗', 'Split'],
+];
+
+/**
+ * One-tap payment: pick Cash / UPI / Card / Bank (full amount by default), or Split for several methods.
+ * Cash shows quick "received" amounts and the change; UPI and bank ask for the UTR. `onChange(null)` means pay later.
+ */
+export function QuickPay({ due, advance, allowLater = false, allowWallet = false, hideCash = false, onChange }: { due: string; advance?: string | null; allowLater?: boolean; allowWallet?: boolean; hideCash?: boolean; onChange: (t: Tender[] | null) => void }) {
+  const [pick, setPick] = useState<PayPick>(allowLater ? 'LATER' : hideCash ? 'UPI' : 'CASH');
+  const [amount, setAmount] = useState(due);
+  const [reference, setReference] = useState('');
+  const [tendered, setTendered] = useState('');
+  const [part, setPart] = useState(false);
+  const [split, setSplit] = useState<Tender[]>([{ method: 'CASH', amount: due, reference: '', tendered: '' }]);
+  const lastDue = useRef(due);
+  // The price changed (e.g. another station added): keep "full amount" in step with it.
+  useEffect(() => {
+    if (lastDue.current !== due) {
+      setAmount((a) => (a === lastDue.current || !a ? due : a));
+      setSplit((s) => (s.length === 1 ? [{ ...s[0]!, amount: due }] : s));
+      lastDue.current = due;
+    }
+  }, [due]);
+  // Report the payment to the parent whenever it changes (a ref, so an inline onChange cannot cause a render loop).
+  const report = useRef(onChange);
+  report.current = onChange;
+  useEffect(() => {
+    if (pick === 'LATER') report.current(null);
+    else if (pick === 'SPLIT') report.current(split);
+    else report.current([{ method: pick as Method, amount, reference: needsReference(pick) ? reference : '', tendered: pick === 'CASH' ? tendered : '' }]);
+  }, [pick, amount, reference, tendered, split]);
+
+  const amt = Number(amount) || 0;
+  const hasAdvance = advance && Number(advance) > 0 && Number(advance) < Number(due);
+  const btn = (on: boolean) => `qp-method ${on ? 'is-on' : ''}`;
+  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-gold-400 bg-gold-400/15 text-gold-200' : 'border-line text-muted hover:text-ink'}`;
+
+  return (
+    <div className="space-y-3">
+      <div role="radiogroup" aria-label="Payment method" className="qp-methods">
+        {allowLater && <button type="button" role="radio" aria-checked={pick === 'LATER'} className={btn(pick === 'LATER')} onClick={() => setPick('LATER')}><span aria-hidden>🕒</span>Pay later</button>}
+        {PAY_BUTTONS.filter(([k]) => !(hideCash && k === 'CASH')).map(([k, icon, label]) => (
+          <button key={k} type="button" role="radio" aria-checked={pick === k} className={btn(pick === k)} onClick={() => { setPick(k); setReference(''); setTendered(''); }}>
+            <span aria-hidden>{icon}</span>{label}
+          </button>
+        ))}
+      </div>
+
+      {pick === 'LATER' && <p className="text-sm text-muted">Booking is confirmed and shows as <strong>Unpaid</strong> until someone collects the money.</p>}
+
+      {pick !== 'LATER' && pick !== 'SPLIT' && (
+        <div className="qp-detail space-y-2">
+          <div className="qp-line">
+            <span className="text-sm">{amount === due ? <>Paying <strong>full {rupees(due)}</strong></> : <>Paying <strong>{rupees(amt)}</strong> of {rupees(due)}</>}</span>
+            <button type="button" className="qp-part" onClick={() => { if (part) setAmount(due); setPart(!part); }}>{part ? 'Pay full' : 'Part payment'}</button>
+          </div>
+          {part && (
+            <div className="flex flex-wrap items-center gap-2">
+              {hasAdvance && <button type="button" className={chip(amount === advance)} onClick={() => setAmount(advance!)}>Advance {rupees(advance!)}</button>}
+              <Input aria-label="Amount (₹)" inputMode="decimal" autoFocus className="w-32" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+            </div>
+          )}
+          {needsReference(pick) && (
+            <Input aria-label="UTR / transaction number" autoFocus autoComplete="off" className="uppercase" placeholder="UTR number (from the UPI / bank app)" value={reference} onChange={(e) => setReference(e.target.value.trim())} />
+          )}
+          {amt > Number(due) + 0.001 && <p className="text-sm text-red-300">More than the {rupees(due)} due.</p>}
+        </div>
+      )}
+
+      {pick === 'SPLIT' && <TenderEditor due={due} tenders={split} onChange={setSplit} allowWallet={allowWallet} />}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- quick collect ---------------------------------- */
+
+/**
+ * Collect a booking's balance right where it is listed, without opening the bill: Cash asks how much was received
+ * (all or part of the balance), Card collects the full amount in one tap; UPI asks for the UTR first (Enter to save).
+ * Every collection is its own payment row, so part payments build up a history and never overwrite each other. The API still checks the amount, the cash drawer and
+ * duplicate references; the payment is recorded against the signed-in staff member.
+ */
+export function QuickCollect({ bookingId, due, label, onDone }: { bookingId: string; due: string; label?: string; onDone?: (message: string) => void }) {
+  const toast = useToast();
+  const [utr, setUtr] = useState<string | null>(null);
+  const [cash, setCash] = useState<string | null>(null);
+  const duePaise = Math.round(Number(due) * 100);
+  const cashPaise = Math.round((Number(cash) || 0) * 100);
+  const cashProblem = cash === null ? null : cashPaise <= 0 ? 'Enter the cash received' : cashPaise > duePaise ? `Only ${rupees(due)} is due` : null;
+  const [key, setKey] = useState(newKey);
+  const [done, setDone] = useState<string | null>(null);
+  const pay = useMutation({
+    mutationFn: (p: { method: Method; reference?: string; amount?: string }) =>
+      api.post<{ change: string; collected: string }>('/api/v1/admin/pos/bill/pay', { target: { bookingId }, payments: [{ method: p.method, amount: p.amount ?? Number(due).toFixed(2), ...(p.reference ? { reference: p.reference } : {}) }] }, { 'Idempotency-Key': key }),
+    onSuccess: (r, p) => {
+      const left = Math.max(0, duePaise - Math.round(Number(r.collected) * 100)) / 100;
+      const msg = `${rupees(r.collected)} ${METHOD_LABEL[p.method] ?? p.method} collected${left > 0 ? ` · ${rupees(left)} still due` : ' · fully paid'}${Number(r.change) > 0 ? ` · give back ${rupees(r.change)}` : ''}`;
+      setDone(msg);
+      setCash(null);
+      toast({ title: left > 0 ? `Partial Payment Received Successfully! Remaining Balance: ${rupees(left)}.` : `Full Payment Received Successfully! · ${rupees(r.collected)}`, tone: left > 0 ? 'warning' : undefined, body: <>{METHOD_LABEL[p.method] ?? p.method}{label ? ` · ${label}` : ""}{Number(r.change) > 0 && <strong className="mt-1 block text-base text-emerald-300">Give back {rupees(r.change)} change</strong>}</> });
+      setUtr(null);
+      setKey(newKey());
+      onDone?.(msg);
+    },
+    onError: () => setKey(newKey()),
+  });
+  if (done) return <span className="text-sm font-medium text-emerald-300" role="status">✓ {done}</span>;
+  if (!(Number(due) > 0)) return null;
+  const btn = 'adm-qc-btn';
+  return (
+    <div className="flex flex-col items-end gap-1" onClick={(e) => e.stopPropagation()}>
+      {cash !== null ? (
+        <form className="flex flex-col items-end gap-1" onSubmit={(e) => { e.preventDefault(); if (!cashProblem && !pay.isPending) pay.mutate({ method: 'CASH', amount: (cashPaise / 100).toFixed(2) }); }}>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <Input aria-label={`Cash received (balance ${rupees(due)})`} autoFocus autoComplete="off" inputMode="decimal" className="adm-qc-input w-32" placeholder="Type amount ₹" onFocus={(e) => e.currentTarget.select()} value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').replace(/(\.\d{2})\d+/, '$1'))} />
+            <button type="button" className={btn} onClick={() => setCash(Number(due).toFixed(2))} title={`Fill the full balance ${rupees(due)}`}>Full {rupees(due)}</button>
+            <Button type="submit" size="sm" className="adm-qc-go" disabled={pay.isPending || Boolean(cashProblem)}>Collect</Button>
+            <Button type="button" size="sm" variant="ghost" className="adm-qc-go w-10 px-0" onClick={() => setCash(null)} aria-label="Cancel cash">✕</Button>
+          </div>
+          <span className={`text-right text-xs ${cashProblem && cashPaise > 0 ? 'text-red-300' : 'text-muted'}`}>{cashProblem && cashPaise > 0 ? cashProblem : cashPaise > 0 ? (cashPaise === duePaise ? 'Full payment · PAID' : `Part payment · ${rupees((duePaise - cashPaise) / 100)} stays due`) : `Type the cash received · balance ${rupees(due)}`}</span>
+        </form>
+      ) : utr === null ? (
+        <div className="flex flex-wrap justify-end gap-1.5" role="group" aria-label={`Collect ${rupees(due)}`}>
+          <button type="button" className={btn} disabled={pay.isPending} onClick={() => setCash('')} title={`Collect all or part of ${rupees(due)} in cash`}>💵 Cash</button>
+          <button type="button" className={btn} disabled={pay.isPending} onClick={() => setUtr('')} title={`Collect ${rupees(due)} by UPI`}>📱 UPI</button>
+          <button type="button" className={btn} disabled={pay.isPending} onClick={() => pay.mutate({ method: 'CARD' })} title={`Collect ${rupees(due)} by card`}>💳 Card</button>
+        </div>
+      ) : (
+        <form className="flex flex-wrap items-center justify-end gap-1.5" onSubmit={(e) => { e.preventDefault(); if (utr.trim()) pay.mutate({ method: 'UPI', reference: utr.trim().toUpperCase() }); }}>
+          <Input aria-label="UPI UTR number" autoFocus autoComplete="off" className="adm-qc-input w-40 uppercase" placeholder="UTR number" value={utr} onChange={(e) => setUtr(e.target.value.trim())} />
+          <Button type="submit" size="sm" className="adm-qc-go" disabled={pay.isPending || !utr.trim()}>Save</Button>
+          <Button type="button" size="sm" variant="ghost" className="adm-qc-go w-10 px-0" onClick={() => setUtr(null)} aria-label="Cancel UPI">✕</Button>
+        </form>
+      )}
+      {pay.isPending && <span className="text-xs text-muted">Saving…</span>}
+      {pay.error && <span className="max-w-64 text-right text-xs text-red-300">{errText(pay.error)}</span>}
     </div>
   );
 }
@@ -236,6 +389,7 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
   const [cart, setCart] = useState<FoodCart>({});
   const options = usePosOptions(bill.data?.branchId);
   const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['bill', id] });
     void qc.invalidateQueries({ queryKey: ['pos-bills'] });
@@ -246,6 +400,7 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
     mutationFn: () => api.post<{ change: string; collected: string }>('/api/v1/admin/pos/bill/pay', { target, payments: tendersPayload(tenders) }, { 'Idempotency-Key': payKey }),
     onSuccess: (r) => {
       setNotice(`Collected ${rupees(r.collected)}${Number(r.change) > 0 ? `. Give back ${rupees(r.change)} change.` : '.'}`);
+      toast({ title: `Payment collected · ${rupees(r.collected)}`, body: <>{[...new Set(tendersPayload(tenders).map((t) => METHOD_LABEL[t.method] ?? t.method))].join(" + ")}{bill.data ? ` · ${bill.data.number}` : ""}{Number(r.change) > 0 && <strong className="mt-1 block text-base text-emerald-300">Give back {rupees(r.change)} change</strong>}</> });
       setMode(null);
       setPayKey(newKey());
       refresh();
@@ -270,7 +425,6 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
       refresh();
     },
   });
-  const send = useMutation({ mutationFn: (invoiceId: string) => api.post<{ sent: boolean }>(`/api/v1/admin/invoices/${invoiceId}/send`), onSuccess: (r) => setNotice(r.sent ? 'Invoice sent on WhatsApp.' : 'Could not queue the WhatsApp message.') });
   const addFood = useMutation({
     mutationFn: () => api.post<{ orderNumber: string; status: string }>(`/api/v1/admin/pos/bookings/${id}/food`, { food: cartLines(cart) }),
     onSuccess: (r) => {
@@ -298,7 +452,7 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
   if (bill.isPending) return <Spinner />;
   if (bill.error) return <Alert>{errText(bill.error)}</Alert>;
   if (!b) return null;
-  const err = errText(pay.error ?? discount.error ?? link.error ?? upi.error ?? check.error ?? issue.error ?? send.error ?? addFood.error ?? pdf.error);
+  const err = errText(pay.error ?? discount.error ?? link.error ?? upi.error ?? check.error ?? issue.error ?? addFood.error ?? pdf.error);
 
   return (
     <div className="space-y-4" aria-label={`Bill ${b.number}`}>
@@ -360,7 +514,7 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
 
       {open && (
         <div className="flex flex-wrap gap-2">
-          {due && <Button onClick={startPay}>Take payment</Button>}
+          {due && mode !== null && mode !== 'pay' && can('pos:operate') && <Button onClick={startPay}>Collect {rupees(b.balance)}</Button>}
           {due && <Button variant="glass" onClick={() => { setMode('upi'); upi.mutate(); }}><QrCode className="h-4 w-4" aria-hidden /> UPI QR</Button>}
           {due && <Button variant="glass" onClick={() => { setMode('link'); link.mutate(); }}>Payment link</Button>}
           {due && <Button variant="ghost" onClick={() => setMode('discount')}>Discount</Button>}
@@ -373,17 +527,16 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
           <span className="mr-auto">Invoice <strong>{b.invoice.invoiceNumber}</strong></span>
           <Button size="sm" variant="glass" onClick={() => pdf.mutate({ invoiceId: b.invoice!.id, format: 'receipt' })}><Printer className="h-4 w-4" aria-hidden /> Receipt</Button>
           <Button size="sm" variant="glass" onClick={() => pdf.mutate({ invoiceId: b.invoice!.id, format: 'a4' })}>A4 PDF</Button>
-          {b.userId && <Button size="sm" variant="ghost" onClick={() => send.mutate(b.invoice!.id)} disabled={send.isPending}><Send className="h-4 w-4" aria-hidden /> WhatsApp</Button>}
         </div>
       )}
 
-      {mode === 'pay' && (
-        <form className="space-y-3 rounded-xl border border-line p-4" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }}>
-          <h3 className="font-semibold">Take payment</h3>
-          <TenderEditor due={b.balance} tenders={tenders} onChange={setTenders} allowWallet={Boolean(b.userId)} />
+      {(mode === 'pay' || (mode === null && open && due && can('pos:operate'))) && (
+        <form className="space-y-3 rounded-xl border border-gold-400/40 p-4" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }}>
+          <h3 className="font-semibold">Collect payment</h3>
+          <QuickPay due={b.balance} allowWallet={Boolean(b.userId)} onChange={(t) => setTenders(t ?? [])} />
           <div className="flex gap-2">
-            <Button type="submit" disabled={pay.isPending || !tendersPayload(tenders).length}>{pay.isPending ? 'Saving…' : `Collect ${rupees(tendersPayload(tenders).reduce((s, t) => s + Number(t.amount), 0))}`}</Button>
-            <Button type="button" variant="ghost" onClick={() => setMode(null)}>Cancel</Button>
+            <Button type="submit" disabled={pay.isPending || !tendersPayload(tenders).length || tendersMissingReference(tenders)}>{pay.isPending ? 'Saving…' : `Collect ${rupees(tendersPayload(tenders).reduce((s, t) => s + Number(t.amount), 0))}`}</Button>
+            {mode === 'pay' && <Button type="button" variant="ghost" onClick={() => setMode(null)}>Cancel</Button>}
           </div>
         </form>
       )}

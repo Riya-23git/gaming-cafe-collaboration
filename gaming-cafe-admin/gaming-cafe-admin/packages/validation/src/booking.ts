@@ -84,6 +84,10 @@ export const adminBookingListSchema = z.object({
   branchId: cuidId.optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
+  source: z.enum(['ONLINE', 'ADMIN', 'POS']).optional(),
+  /** Derived payment status (see @gcs/shared bookingPaymentStatus). */
+  paymentStatus: z.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
+  stationId: cuidId.optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
