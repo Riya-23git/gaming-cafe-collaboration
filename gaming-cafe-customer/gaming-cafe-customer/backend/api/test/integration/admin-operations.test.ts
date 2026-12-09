@@ -235,7 +235,7 @@ describe('H. roles and tenant isolation', () => {
 describe('I. no double booking', () => {
   it('the same station and slot cannot be booked twice, and a failed group leaves nothing behind', async () => {
     const r = await office('manager', { ...slot(0, day(2), 720), customerPhone: '+919800000509' }).expect(409);
-    expect(r.body.error.message).toMatch(/Already booked/);
+    expect(r.body.error.message).toMatch(/already booked/);
     const live = () => db().booking.count({ where: { tenantId: A.tenantId, status: { not: 'CANCELLED' } } });
     const before = await live();
     await office('manager', { ...slot(1, day(2), 720), extraStationIds: [A.stationIds[0]], customerPhone: '+919800000509' }).expect(409);

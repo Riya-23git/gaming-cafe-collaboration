@@ -77,11 +77,11 @@ export function DataTable<T extends { id: string }>({ columns, rows, loading, em
 export const ActiveBadge = ({ active }: { active: boolean }) => <Badge tone={active ? 'success' : 'muted'}>{active ? 'active' : 'archived'}</Badge>;
 
 /** Fetch a list endpoint with search/paging/archived toggle. */
-export function useList<T>(endpoint: string, params: Record<string, string | undefined> = {}) {
+export function useList<T>(endpoint: string, params: Record<string, string | undefined> = {}, initialIncludeInactive = false) {
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [page, setPage] = useState(1);
-  const [includeInactive, setIncludeInactive] = useState(false);
+  const [includeInactive, setIncludeInactive] = useState(initialIncludeInactive);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q), 250);
     return () => clearTimeout(t);
@@ -107,6 +107,9 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   params,
   newLabel = 'Add',
   archivable = true,
+  renderList,
+  inactiveLabel = 'Show archived',
+  showInactive = false,
 }: {
   title: string;
   description?: ReactNode;
@@ -118,10 +121,15 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   params?: Record<string, string | undefined>;
   newLabel?: string;
   archivable?: boolean;
+  /** Draw the rows yourself (e.g. a card grid) instead of the table; `edit` opens the edit dialog. */
+  renderList?: (rows: T[] | undefined, ctx: { loading: boolean; edit?: (row: T) => void }) => ReactNode;
+  inactiveLabel?: string;
+  /** List inactive rows too from the start (the checkbox still toggles it). */
+  showInactive?: boolean;
 }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const list = useList<T>(endpoint, params);
+  const list = useList<T>(endpoint, params, showInactive);
   const [editing, setEditing] = useState<T | null | 'new'>(null);
   const save = useMutation({
     mutationFn: (body: unknown) => (editing && editing !== 'new' ? api.put(`/api/v1/admin${endpoint}/${editing.id}`, body) : api.post(`/api/v1/admin${endpoint}`, body)),
@@ -144,10 +152,12 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
       <div className="adm-toolbar">
         <Input aria-label={`Search ${title.toLowerCase()}`} type="search" placeholder={`Search ${title.toLowerCase()}…`} className="adm-search" value={list.q} onChange={(e) => list.setQ(e.target.value)} />
         {filters}
-        {archivable && <Checkbox label="Show archived" checked={list.includeInactive} onChange={(e) => list.setIncludeInactive(e.target.checked)} />}
+        {archivable && <Checkbox label={inactiveLabel} checked={list.includeInactive} onChange={(e) => list.setIncludeInactive(e.target.checked)} />}
       </div>
       {list.query.error && <Alert className="mb-4">{errText(list.query.error)}</Alert>}
-      <DataTable columns={columns} rows={list.query.data?.data} loading={list.query.isPending} onRowClick={canManage ? (r) => { save.reset(); setEditing(r); } : undefined} />
+      {renderList
+        ? renderList(list.query.data?.data, { loading: list.query.isPending, edit: canManage ? (r) => { save.reset(); setEditing(r); } : undefined })
+        : <DataTable columns={columns} rows={list.query.data?.data} loading={list.query.isPending} onRowClick={canManage ? (r) => { save.reset(); setEditing(r); } : undefined} />}
       <Pagination page={list.page} pageSize={25} total={total} onPage={list.setPage} />
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? `${newLabel}` : `Edit`}>
         {editing !== null && (

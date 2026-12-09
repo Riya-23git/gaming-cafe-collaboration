@@ -84,6 +84,8 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
   const [loading, setLoading] = useState(true);
   const [reserving, setReserving] = useState(false);
   const [booked, setBooked] = useState<{ number: string; open: boolean } | null>(null);
+  // The setup was booked by someone else meanwhile: the server names the setups still free for this exact time.
+  const [alternatives, setAlternatives] = useState<Array<{ id: string; name: string }> | null>(null);
   const seq = useRef(0);
 
   const body = useCallback(
@@ -127,8 +129,15 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
       onReserved(r.id, r.status);
     } catch (e) {
       setError(errText(e));
+      const alts = e instanceof ApiClientError && e.status === 409 ? (e.details as Array<{ alternatives?: Array<{ id: string; name: string }> }> | undefined)?.[0]?.alternatives : undefined;
+      setAlternatives(alts ?? null);
       setReserving(false);
     }
+  };
+  const switchSetup = (id: string) => {
+    setAlternatives(null);
+    setError(null);
+    void navigate(`/checkout?${new URLSearchParams({ stationId: id, date: data.slot.date, startMinute: String(data.slot.startMinute), durationMinutes: String(data.slot.durationMinutes), players: String(data.slot.players) })}`);
   };
 
   if (!quote && loading) return <Loading label="Calculating your price" />;
@@ -265,6 +274,14 @@ function Review({ data, opts, onReserved }: { data: Data; opts: CheckoutOptions;
       <aside className="co-aside lg:sticky lg:top-24 lg:self-start">
         <PriceCard quote={quote} loading={loading} />
         {error && <Alert className="mt-4">{error}</Alert>}
+        {alternatives && (
+          <div className="co-alts mt-3">
+            {alternatives.map((a) => (
+              <button key={a.id} type="button" className="co-alt" onClick={() => switchSetup(a.id)}>Book {a.name} instead</button>
+            ))}
+            <a className="co-alt is-ghost" href={`/book?${new URLSearchParams({ setup: data.slot.stationId, date: data.slot.date })}`}>Choose another time</a>
+          </div>
+        )}
         <button type="button" onClick={reserve} disabled={blocked} className="co-cta mt-4 hidden w-full rounded-xl bg-brand-action px-6 py-4 text-base font-semibold text-on-brand shadow-glow transition-transform hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60 lg:block">
           ▶ {cta}
         </button>

@@ -16,6 +16,8 @@ export interface Station {
   images: string[] | null;
   /** Clip uploaded in the admin (Stations → Station clip); null → the bundled theme clip, if any. */
   videoUrl?: string | null;
+  /** Optional setup description written in the admin (Setup management). */
+  description?: string | null;
   basePricePerHour: string;
   status: string;
 }

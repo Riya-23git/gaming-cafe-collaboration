@@ -142,7 +142,7 @@ function Row({ s, timeZone, index }: { s: LiveStation; timeZone: string; index: 
             ? t('live_in_use')
             : t('live_maint')}
       </span>
-      <a href={`/book?game=${encodeURIComponent(s.name)}`} className="board-row-book">
+      <a href={`/book?setup=${encodeURIComponent(s.id)}`} className="board-row-book">
         {t('rn_book_now')} <span aria-hidden>→</span>
       </a>
     </li>

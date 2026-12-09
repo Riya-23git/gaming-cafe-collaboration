@@ -136,7 +136,7 @@ describe('mandatory #4: two customers cannot book the same slot', () => {
     const body = slot(1, day(2), 720);
     const results = await Promise.all([...Array(3).fill('c1'), ...Array(3).fill('c2')].map((who: string) => me(who, 'post', '/bookings', body)));
     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
-    expect(results.filter((r) => r.status === 409).every((r) => /just taken/.test(r.body.error.message))).toBe(true);
+    expect(results.filter((r) => r.status === 409).every((r) => /already booked/.test(r.body.error.message))).toBe(true);
     expect(await basePrisma().bookingSlot.count({ where: { stationId: A.stationIds[1], tenantId: A.tenantId } })).toBe(4);
     // Availability reflects the hold immediately.
     const av = await request(app).get(`/api/v1/public/availability?date=${day(2)}&startMinute=720&durationMinutes=60`).set('Host', A.host).expect(200);

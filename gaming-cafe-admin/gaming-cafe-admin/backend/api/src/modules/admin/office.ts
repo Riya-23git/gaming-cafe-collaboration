@@ -12,7 +12,7 @@ import { requireTenant, requireTenantId } from '../../tenancy/context.js';
 import { assertWithinLimit } from '../../tenancy/plan.js';
 import { audit } from '../audit/audit.js';
 import { currentStaff, requirePermission } from '../auth/middleware.js';
-import { cancelBooking, reserveBooking } from '../booking/engine.js';
+import { cancelBooking, freeAlternatives, reserveBooking, slotTakenMessage } from '../booking/engine.js';
 import { buildQuote, type BookingQuote } from '../booking/quote.js';
 import { rupees } from '../booking/state.js';
 import { accessibleBranchIds, assertBranchAccess, db, emitBooking, staffActor } from '../ops/common.js';
@@ -102,8 +102,11 @@ async function priceGroup(
     distinct: ['stationId'],
   });
   if (taken.length) {
+    // Same rule and wording as the customer side: name the free setups for the whole window, or ask for another time.
+    const alternatives = await freeAlternatives({ date: input.date, startMinute: input.startMinute, durationMinutes: input.durationMinutes, players: input.players, branchId: quotes[0]!.branchId }, input.stationIds);
+    const msg = slotTakenMessage(alternatives);
     const names = quotes.filter((q) => taken.some((t) => t.stationId === q.stationId)).map((q) => q.stationName);
-    throw new AppError('CONFLICT', `Already booked at that time: ${names.join(', ')}`, [{ path: 'stationId', message: 'Slot taken' }]);
+    throw new AppError('CONFLICT', input.stationIds.length > 1 ? `${names.join(', ')}: ${msg}` : msg, [{ path: 'stationId', message: 'Slot taken', alternatives }]);
   }
   const gross = addMoney('0.00', ...quotes.map((q) => q.total));
   const d = input.discount;

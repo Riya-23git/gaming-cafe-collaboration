@@ -1,105 +1,56 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { minuteLabel } from '../lib/format.js';
 import { useT } from '../lib/i18n.js';
+import { setupFreeFor, type DaySchedule } from './useDaySchedule.js';
 
-/** Response of GET /api/v1/public/schedule?date= (minutes are from the cafe's local midnight). */
-export interface DaySchedule {
-  date: string;
-  slotMinutes: number;
-  nowMinute: number;
-  stations: Array<{
-    id: string;
-    name: string;
-    code: string;
-    consoleType: string;
-    branchId: string;
-    maxPlayers: number;
-    operational: boolean;
-    hours: Array<{ open: number; close: number }>;
-    busy: number[];
-    maintenance: Array<{ from: number; to: number }>;
-  }>;
-}
+export type { DaySchedule } from './useDaySchedule.js';
 
 const CELL = 60; // minutes per seat (1-hour slots)
 const ROW = 360; // minutes per row (6 hours = 6 seats)
 
 type CellState = 'free' | 'booked' | 'closed' | 'past';
 
-const cache = new Map<string, DaySchedule>();
-
 /**
- * Day timeline like a cinema seat map: 1-hour seats in 6-hour rows, the whole day at once (opening hours only).
- * Free blocks are clickable and pick the start time; booked, closed and past blocks are not.
- * "Free" means at least one matching station (the chosen game's station, or any station) has that block open.
+ * One setup's day, like a cinema seat map: 1-hour seats in 6-hour rows (opening hours only). Every setup has its
+ * own slots, so only the chosen setup's bookings colour the seats. Free seats pick the time; a booked seat is
+ * tappable too and asks the page to suggest the other setups free at that time; closed and past seats do nothing.
  */
-export function SlotTimeline({ date, game, players, branchId, start, duration, onPick }: {
-  date: string;
-  game: string;
-  players: number;
-  branchId?: string;
+export function SlotTimeline({ data, error, stationId, start, duration, onPick, onBooked }: {
+  data: DaySchedule | null;
+  error: boolean;
+  stationId: string;
   start: number;
   duration: number;
   onPick: (minute: number) => void;
+  onBooked: (minute: number) => void;
 }) {
   const t = useT();
-  const [data, setData] = useState<DaySchedule | null>(cache.get(`${date}|${branchId ?? ''}`) ?? null);
-  const [error, setError] = useState(false);
-  const key = `${date}|${branchId ?? ''}`;
-  const req = useRef(0);
-
-  useEffect(() => {
-    const hit = cache.get(key);
-    if (hit) { setData(hit); setError(false); return; }
-    const id = ++req.current;
-    setData(null);
-    setError(false);
-    const qs = new URLSearchParams({ date, ...(branchId ? { branchId } : {}) });
-    fetch(`/api/v1/public/schedule?${qs}`, { headers: { accept: 'application/json' } })
-      .then((r) => r.json() as Promise<{ ok: boolean; data: DaySchedule }>)
-      .then((b) => {
-        if (id !== req.current) return;
-        if (!b.ok) throw new Error('schedule');
-        cache.set(key, b.data);
-        setData(b.data);
-      })
-      .catch(() => id === req.current && setError(true));
-  }, [key, date, branchId]);
-
-  const stations = useMemo(() => {
-    if (!data) return [];
-    const fit = data.stations.filter((s) => s.maxPlayers >= players);
-    return game ? fit.filter((s) => s.name.trim().toLowerCase() === game.trim().toLowerCase()) : fit;
-  }, [data, game, players]);
+  const station = data?.stations.find((s) => s.id === stationId);
 
   const stateOf = (m: number): CellState => {
-    if (!data) return 'closed';
-    const isOpen = (s: DaySchedule['stations'][number]) => s.hours.some((h) => m >= h.open && m + CELL <= h.close);
-    const openSt = stations.filter(isOpen);
-    if (!openSt.length) return 'closed';
+    if (!data || !station) return 'closed';
+    if (!station.hours.some((h) => m >= h.open && m + CELL <= h.close)) return 'closed';
     if (m < data.nowMinute) return 'past';
-    const free = openSt.some((s) => s.operational && !s.busy.some((b) => b >= m && b < m + CELL) && !s.maintenance.some((x) => x.from < m + CELL && x.to > m));
-    return free ? 'free' : 'booked';
+    return setupFreeFor(station, m, m + CELL, data.nowMinute) ? 'free' : 'booked';
   };
 
   if (error) return <p className="tl-msg">{t('tl_error')}</p>;
   if (!data) return <div className="tl-loading" aria-busy="true">{Array.from({ length: 12 }, (_, i) => <span key={i} />)}</div>;
+  if (!station) return <p className="tl-msg">This setup is not taking bookings right now. Please pick another setup.</p>;
 
-  // The whole day at once (no Morning / Noon / Evening tabs): every 3-hour row that has at least one opening block,
-  // so e.g. 6-9 am is skipped when the cafe opens at 10.
   const rows: number[] = [];
   for (let r = 0; r < 1440; r += ROW) {
     if (Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).some((m) => stateOf(m) !== 'closed')) rows.push(r);
   }
   if (!rows.length) return <p className="tl-msg">{t('tl_closed_day')}</p>;
-  const inPick = (m: number) => start >= 0 && m >= start && m < start + duration;
+  // Any seat the picked window touches (a 4:30 start lights the 4:00 seat too).
+  const inPick = (m: number) => start >= 0 && m < start + duration && m + CELL > start;
 
   return (
     <div className="tl">
       {rows.map((r) => (
         <div key={r} className="tl-row">
           <span className="tl-rowlabel" aria-hidden>{minuteLabel(r % 1440).replace(':00', '')}</span>
-          <div className="tl-bar" role="group" aria-label={`${minuteLabel(r)} to ${minuteLabel(r + ROW)}`}>
+          <div className="tl-bar" role="group" aria-label={`${station.name}: ${minuteLabel(r)} to ${minuteLabel(r + ROW)}`}>
             {Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).map((m) => {
               const st = stateOf(m);
               const pick = inPick(m);
@@ -107,12 +58,12 @@ export function SlotTimeline({ date, game, players, branchId, start, duration, o
                 <button
                   key={m}
                   type="button"
-                  className={`tl-cell is-${st}${pick ? ' is-pick' : ''}${pick && m === start ? ' is-start' : ''}`}
-                  disabled={st !== 'free'}
+                  className={`tl-cell is-${st}${pick ? ' is-pick' : ''}${pick && m <= start && start < m + CELL ? ' is-start' : ''}`}
+                  disabled={st === 'closed' || st === 'past'}
                   aria-pressed={pick}
-                  aria-label={`${minuteLabel(m)}: ${st === 'free' ? 'available' : st}`}
+                  aria-label={`${station.name} ${minuteLabel(m)}: ${st === 'free' ? 'available' : st}`}
                   title={`${minuteLabel(m)} to ${minuteLabel(m + CELL)} · ${st === 'free' ? 'Available' : st === 'booked' ? 'Booked' : st === 'past' ? 'Past' : 'Closed'}`}
-                  onClick={() => onPick(m)}
+                  onClick={() => (st === 'booked' ? onBooked(m) : onPick(m))}
                 >
                   <Seat />
                   <span className="tl-seat-time" aria-hidden>{seatTime(m)}</span>

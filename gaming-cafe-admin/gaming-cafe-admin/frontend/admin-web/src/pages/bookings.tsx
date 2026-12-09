@@ -5,13 +5,14 @@ import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Spinner, Texta
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
 import { apiFieldErrors, DataTable, errText, PageHeader, ResourcePage, SaveBar } from '../components/kit.js';
-import { CONSOLE_LABEL, hhmmToMinutes, minutesToHhmm, type StationRow } from '../types.js';
+import { SETUP_TYPE_LABEL, hhmmToMinutes, minutesToHhmm, type StationRow } from '../types.js';
+import { clearBookingDraft, readBookingDraft, saveBookingDraft } from '../components/booking-draft.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BOOKING_PAYMENT_STATUSES, PAYMENT_STATUS_LABEL } from '@gcs/shared';
 import { BillDialog, openPdf, QuickCollect, QuickPay, tendersMissingReference, tendersPayload, type Tender } from '../components/ops-kit.js';
 import { BOOKING_STATUS_LABEL, BookingStatusBadge, DateRangeFilter, FilterSelect, fmtDateTime, METHOD_LABEL, Pagination, PaymentStatusBadge, rangeFor, SOURCE_LABEL, StatCard, useConfirm, type DateRange, isMobile, MOBILE_ERROR, PlayerPicker, MOBILE_INPUT, mobileDigits, mobileHint, TimeSelect, to12h, useToast } from '../components/admin-ui.js';
 import { useLiveQueries } from '../services/live.js';
-import { SlotSeats } from '../components/slot-seats.js';
+import { SlotSeats, type DaySchedule } from '../components/slot-seats.js';
 import { SnackPicker, type SnackCart } from '../components/snack-picker.js';
 
 /*
@@ -92,6 +93,9 @@ export function BookingsPage() {
   const [status, setStatus] = useState('');
   const [paymentStatus, setPaymentStatus] = useState(search.get('payment') ?? '');
   const [source, setSource] = useState('');
+  // Setup filter: each setup (station) has its own bookings and slots.
+  const [setupId, setSetupId] = useState(() => search.get('setup') ?? ''); // Setup management → "View bookings"
+  const setupList = useQuery({ queryKey: ['stations-all'], queryFn: () => api.get<StationRow[]>('/api/v1/admin/stations?pageSize=100') });
   const [q, setQ] = useState(() => search.get('q') ?? '');
   const [page, setPage] = useState(1);
   const open = search.get('open');
@@ -104,6 +108,7 @@ export function BookingsPage() {
   useEffect(() => {
     if (!wantsNew) return;
     if (can('booking:manage')) setCreating(true);
+    else clearBookingDraft();
     const next = new URLSearchParams(search);
     next.delete('new');
     setSearch(next, { replace: true });
@@ -125,7 +130,7 @@ export function BookingsPage() {
     void qcPage.invalidateQueries({ queryKey: ['bookings'], refetchType: 'all' });
     void qcPage.invalidateQueries({ queryKey: ['payments-outstanding'] });
   };
-  const params = new URLSearchParams({ page: String(page), pageSize: '25', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(status ? { status } : {}), ...(paymentStatus ? { paymentStatus } : {}), ...(source ? { source } : {}), ...(q ? { q } : {}) });
+  const params = new URLSearchParams({ page: String(page), pageSize: '25', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(status ? { status } : {}), ...(paymentStatus ? { paymentStatus } : {}), ...(source ? { source } : {}), ...(setupId ? { stationId: setupId } : {}), ...(q ? { q } : {}) });
   const list = useQuery({ queryKey: ['bookings', params.toString()], queryFn: () => api.getPage<BookingRow[]>(`/api/v1/admin/bookings?${params}`), refetchOnMount: 'always', refetchOnWindowFocus: true, refetchInterval: 30_000 });
   const reset = (fn: () => void) => { fn(); setPage(1); };
 
@@ -137,6 +142,7 @@ export function BookingsPage() {
         <Field label="To">{(ids) => <Input {...ids} type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} />}</Field>
         <FilterSelect label="Booking status" value={status} onChange={(v) => reset(() => setStatus(v))} options={[['', 'All'], ...Object.entries(BOOKING_STATUS_LABEL)]} />
         <FilterSelect label="Payment" value={paymentStatus} onChange={(v) => reset(() => setPaymentStatus(v))} options={[['', 'All'], ...BOOKING_PAYMENT_STATUSES.map((s) => [s, PAYMENT_STATUS_LABEL[s]] as [string, string])]} />
+        <FilterSelect label="Setup" value={setupId} onChange={(v) => reset(() => setSetupId(v))} options={[['', 'All setups'], ...(setupList.data ?? []).map((st) => [st.id, st.name] as [string, string])]} className="w-44" />
         <FilterSelect label="Source" value={source} onChange={(v) => reset(() => setSource(v))} options={[['', 'All'], ...Object.entries(SOURCE_LABEL)]} className="w-36" />
         <Field label="Search">{(ids) => <Input {...ids} placeholder="Booking no., phone, name" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />}</Field>
         {(from || to) && <Button size="sm" variant="ghost" onClick={() => reset(() => { setFrom(''); setTo(''); })}>All dates</Button>}
@@ -198,7 +204,7 @@ export function BookingsPage() {
       <Modal open={open !== null} onClose={() => setOpen(null)} title="Booking" size="lg">
         {open && <BookingPanel id={open} />}
       </Modal>
-      <Modal open={creating} onClose={() => setCreating(false)} title="New booking" size="md">
+      <Modal open={creating} onClose={() => setCreating(false)} title="New booking" size="lg">
         {creating && <NewBooking onDone={(id) => { setCreating(false); setOpen(id); }} onBooked={afterBooking} onPaid={() => { setCreating(false); navigate('/bookings'); }} />}
       </Modal>
     </section>
@@ -437,10 +443,10 @@ const cleanName = (v: string) => v.trim().replace(/\s+/g, ' ');
 
 /**
  * New booking, step 1: name + mobile, then CONTINUE checks the customer database (nothing is saved).
- *  - found (same mobile and name)  → "Existing Customer Found Successfully!" → CHOOSE GAME
- *  - not found                     → NEW CUSTOMER saves the same name + mobile once → CHOOSE GAME
+ *  - found (same mobile and name)  → "Existing Customer Found Successfully!" → CHOOSE SETUP
+ *  - not found                     → NEW CUSTOMER saves the same name + mobile once → CHOOSE SETUP
  *  - mobile belongs to another name, or the customer is blocked → explained; nothing is created.
- * Editing either field clears the result, so CHOOSE GAME always matches what is on screen.
+ * Editing either field clears the result, so CHOOSE SETUP always matches what is on screen.
  */
 function CustomerStep({ initial, onChosen }: { initial: { name: string; phone: string } | null; onChosen: (c: ChosenCustomer) => void }) {
   const [name, setName] = useState(initial?.name ?? '');
@@ -515,7 +521,7 @@ function CustomerStep({ initial, onChosen }: { initial: { name: string; phone: s
 
       <div className="flex flex-wrap justify-end gap-2">
         {chosen ? (
-          <Button type="submit" autoFocus>CHOOSE GAME</Button>
+          <Button type="submit" autoFocus>CHOOSE SETUP</Button>
         ) : verified?.result === 'NOT_FOUND' ? (
           <Button type="button" disabled={register.isPending} onClick={() => register.mutate()}>{register.isPending ? <><Spinner /> Saving…</> : 'NEW CUSTOMER'}</Button>
         ) : (
@@ -529,9 +535,10 @@ function CustomerStep({ initial, onChosen }: { initial: { name: string; phone: s
 const pill = (on: boolean) => `cursor-pointer select-none rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? 'border-gold-400 bg-gold-400/15 text-gold-200' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`;
 
 /**
- * Front-office booking on one screen: customer → games → when → live price → payment → Confirm.
- * One or several stations share the slot; payment is now (any method, full or part) or later. The API re-checks
- * everything (free slot, limits, cash drawer, references) before writing.
+ * Front-office booking wizard: Customer → Setup → Date & Time → Duration → Payment → Confirmation.
+ * One active setup per booking (no game step). Availability is Setup + Date + Start + Duration, from the same day
+ * schedule the customer website uses (live via realtime). The API re-checks everything on Confirm (free slot on the
+ * database's unique slot grid, limits, cash drawer, references) and the Idempotency-Key stops a double submit.
  */
 function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void; onPaid?: () => void; onBooked?: (r: OfficeResult) => void }) {
   const { can } = useAuth();
@@ -539,12 +546,23 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const stations = useQuery({ queryKey: ['stations-all'], queryFn: () => api.get<StationRow[]>('/api/v1/admin/stations?pageSize=100') });
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<{ booking: { slotIncrementMinutes: number; minBookingMinutes: number; maxBookingMinutes: number } }>('/api/v1/admin/settings') });
   const today = localDate();
-  const [f, setF] = useState({ phone: '', name: '', date: today, startTime: '', durationMinutes: 60, players: 1, couponCode: '', notes: '' });
+  const [f, setF] = useState({ phone: readBookingDraft()?.customer.phone ?? '', name: readBookingDraft()?.customer.name ?? '', date: today, startTime: '', durationMinutes: 60, players: 1, couponCode: '', notes: '' });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const [customer, setCustomer] = useState<ChosenCustomer | null>(null);
-  const chooseCustomer = useCallback((c: ChosenCustomer) => { setCustomer(c); setF((x) => ({ ...x, phone: c.phone, name: c.name })); }, []);
-  const [picked, setPicked] = useState<string[]>([]);
+  // Back from Setup management ("Book this setup"): the customer and setup chosen there, used once.
+  const [draft] = useState(() => { const d = readBookingDraft(); return d?.setupId ? d : null; });
+  useEffect(() => { clearBookingDraft(); }, []);
+  const [customer, setCustomer] = useState<ChosenCustomer | null>(draft?.customer ?? null);
+  const navigate = useNavigate();
+  /** Step 2 is the Setup management page itself: remember the customer and go there to pick a setup. */
+  const toSetupPage = useCallback((c: ChosenCustomer) => { saveBookingDraft({ customer: c }); navigate('/stations?book=1'); }, [navigate]);
+  const chooseCustomer = useCallback((c: ChosenCustomer) => { setF((x) => ({ ...x, phone: c.phone, name: c.name })); toSetupPage(c); }, [toSetupPage]);
+  const [picked, setPicked] = useState<string[]>(draft?.setupId ? [draft.setupId] : []);
   const [more, setMore] = useState(false);
+  const [stage, setStage] = useState<WizStage>('when');
+  // Same day plan as the seat map (shared cache, refreshed live): used to block durations that overlap a booking.
+  const sched = useQuery({ queryKey: ['desk-schedule', f.date], queryFn: () => api.get<DaySchedule>(`/api/v1/public/schedule?date=${f.date}`), enabled: /^\d{4}-\d{2}-\d{2}$/.test(f.date), refetchInterval: 30_000, retry: false });
+  /** Tapped a booked seat: that hour and the other setups free then. */
+  const [taken, setTaken] = useState<{ minute: number; options: Array<{ id: string; name: string }> } | null>(null);
   const [disc, setDisc] = useState({ on: false, type: 'PERCENT' as 'PERCENT' | 'AMOUNT', value: '', reason: '' });
   const [tenders, setTenders] = useState<Tender[] | null>(null);
   const [key, setKey] = useState(newKey);
@@ -564,15 +582,10 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   for (let d = settings.data?.booking.minBookingMinutes ?? 60; d <= Math.min(settings.data?.booking.maxBookingMinutes ?? 480, 300); d += step) if (d % 30 === 0 || d < 60) durations.push(d);
 
   const active = stations.data?.filter((s) => s.isActive) ?? [];
-  const branchNames = [...new Set(active.map((s) => s.branch.name))];
   const primary = active.find((s) => s.id === picked[0]);
   /** The smallest limit among the picked stations, so every station in a group can take that many players. */
   const maxPlayers = Math.min(4, ...active.filter((s) => picked.includes(s.id)).map((s) => s.maxPlayers));
   useEffect(() => { if (f.players > maxPlayers) setF((x) => ({ ...x, players: Math.max(1, maxPlayers) })); }, [maxPlayers, f.players]);
-  const toggleStation = (id: string) => {
-    const st = active.find((x) => x.id === id);
-    setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : primary && st && st.branch.name !== primary.branch.name ? [id] : picked.length >= 6 ? picked : [...picked, id]);
-  };
 
   const discount = disc.on && Number(disc.value) > 0 && disc.reason.trim().length >= 3 ? { type: disc.type, value: Number(disc.value).toFixed(2), reason: disc.reason.trim() } : null;
   const startMinute = hhmmToMinutes(f.startTime || '00:00');
@@ -620,7 +633,6 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         toast(left <= 0.004
           ? { title: 'Booking Confirmed! Full Payment Received Successfully.', body: <>{r.bookings.map((x) => x.bookingNumber).join(', ')} · {rupees(r.collected)} cash · Status: PAID{receipt}</>, ms: 12000 }
           : { title: `Partial Payment Received Successfully! Remaining Balance: ${rupees(left)}.`, body: <>{r.bookings.map((x) => x.bookingNumber).join(', ')} · {rupees(r.collected)} cash of {rupees(r.total)} · Status: PARTIALLY PAID{receipt}</>, tone: 'warning', ms: 12000 });
-        if (onPaid) { onPaid(); return; }
       }
       setCreated(r);
       toast(Number(r.collected) > 0
@@ -634,7 +646,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const paySum = payTenders ? tendersPayload(payTenders).reduce((s, t) => s + Number(t.amount), 0) : 0;
   const problems = [
     !isMobile(f.phone) && 'customer mobile',
-    !picked.length && 'a game',
+    !picked.length && 'a setup',
     !f.startTime && 'start time',
     !quote && !pricing && quoteBody && 'a free slot',
   ].filter(Boolean) as string[];
@@ -663,144 +675,232 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button variant="glass" onClick={() => void openPdf(`/api/v1/admin/bookings/${created.id}/receipt`)}>Print receipt</Button>
           <Button variant="ghost" onClick={() => onDone(created.id)}>Open booking</Button>
+          {onPaid && <Button onClick={onPaid}>Done</Button>}
         </div>
       </div>
     );
   }
 
-  const num = (n: number, label: string) => <span className="mr-2 inline-grid h-6 w-6 place-items-center rounded-full bg-gold-400/20 text-xs font-bold text-gold-200" aria-label={label}>{n}</span>;
+  const setup = primary;
+  const startMin = f.startTime ? hhmmToMinutes(f.startTime) : null;
+  const endLabel = (len: number) => (startMin === null ? '' : to12h(minutesToHhmm((startMin + len) % 1440)));
+  const liveSetup = sched.data?.stations.find((s) => s.id === picked[0]);
+  /** The whole window [from, from+len) is free on the chosen setup: open hours, no booking, no maintenance. */
+  const fits = (from: number, len: number) => !liveSetup || (liveSetup.operational
+    && liveSetup.hours.some((h) => from >= h.open && from + len <= h.close)
+    && !liveSetup.busy.some((b) => b < from + len && b + 15 > from)
+    && !liveSetup.maintenance.some((x) => x.from < from + len && x.to > from));
+  const durationOk = (d: number) => startMin === null || fits(startMin, d);
+  /** Pick a start; keep the chosen length if it still fits there, otherwise the longest that does (shortest first). */
+  const pickStart = (mm: number) => {
+    setTaken(null);
+    const keep = fits(mm, f.durationMinutes) ? f.durationMinutes : durations.find((d) => fits(mm, d)) ?? f.durationMinutes;
+    setF((x) => ({ ...x, startTime: minutesToHhmm(mm), durationMinutes: keep }));
+  };
+
+  const quoteError = quoteQ.error && quoteKey === quoteBody ? quoteQ.error : null;
+  const collecting = cashMode ? totalPaise / 100 : payTenders ? paySum : 0;
+  const payStatus = !quote ? null : collecting >= Number(quote.total) - 0.004 && Number(quote.total) > 0 ? 'PAID' : collecting > 0 ? 'PARTIALLY_PAID' : 'UNPAID';
+  const payStatusLabel = { PAID: 'Paid', PARTIALLY_PAID: 'Partially paid', UNPAID: 'Unpaid (pay later)' } as const;
+  const payMethodLabel = !canPay ? 'Collect at the desk' : cashMode ? 'Cash' : payTenders?.length ? [...new Set(payTenders.map((t) => METHOD_LABEL[t.method] ?? t.method))].join(' + ') : 'Pay later';
+
+  const canGo: Record<WizStage, boolean> = {
+    setup: Boolean(setup),
+    when: Boolean(setup && f.startTime),
+    duration: Boolean(setup && f.startTime && quote && !pricing && !quoteError && durationOk(f.durationMinutes)),
+    pay: Boolean(quote && !pricing && !payProblem),
+    review: Boolean(ready),
+  };
+  const at = WIZ.indexOf(stage);
+  const go = (to: WizStage) => { m.reset(); if (to === 'setup') { if (customer) toSetupPage(customer); return; } setStage(to); };
+  const next = () => { setTried(true); if (canGo[stage] && at < WIZ.length - 1) { setTried(false); go(WIZ[at + 1]!); } };
+  const back = () => (at > 0 ? go(WIZ[at - 1]!) : setCustomer(null));
+  // Steps the admin can jump back to: everything before the current one (and forward only through valid steps).
+  const reachable = (i: number) => i <= at || WIZ.slice(0, i).every((k) => canGo[k]);
+
   return (
-    <form className="nb max-h-[80vh] space-y-5 overflow-y-auto pr-1" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (ready) m.mutate(); }}>
-      <section>
-        <h3 className="mb-2 font-semibold">{num(1, 'Step 1')}Customer</h3>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/5 px-4 py-3">
-          <p className="text-sm">
-            <strong>{customer?.name}</strong> · {customer?.phone}
-            <Badge tone={customer?.isNew ? 'brand' : 'success'} className="ml-2">{customer?.isNew ? 'New customer' : 'Existing customer'}</Badge>
-          </p>
-          <button type="button" className="text-sm text-gold-300 underline-offset-4 hover:underline" onClick={() => setCustomer(null)}>Change customer</button>
-        </div>
-        {fe.customerPhone && <p className="mt-1 text-sm text-danger">{fe.customerPhone}</p>}
-      </section>
-
-      <section>
-        <h3 className="mb-2 font-semibold">{num(2, 'Step 2')}Game <span className="text-sm font-normal text-muted">(tap one, or more for a group)</span></h3>
-        {stations.isPending ? <p className="text-sm text-muted">Loading games…</p> : !active.length ? <p className="text-sm text-muted">No active stations. Add one in Station setup.</p> : branchNames.map((bn) => (
-          <div key={bn} className="mb-2">
-            {branchNames.length > 1 && <p className="mb-1 text-xs text-muted">{bn}</p>}
-            <div className="flex flex-wrap gap-2">
-              {active.filter((st) => st.branch.name === bn).map((st) => {
-                const on = picked.includes(st.id);
-                return (
-                  <label key={st.id} className={pill(on)}>
-                    <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleStation(st.id)} />
-                    {on && <span aria-hidden>✓ </span>}{st.name} <span className="text-xs opacity-70">· {CONSOLE_LABEL[st.consoleType] ?? st.consoleType}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+    <form className="nbw" noValidate onSubmit={(e) => { e.preventDefault(); if (stage !== 'review') return next(); setTried(true); if (ready) m.mutate(); }}>
+      <ol className="nbw-progress" aria-label="Booking steps">
+        <li className="is-done"><button type="button" onClick={() => setCustomer(null)}><span className="nbw-dot">✓</span><span className="nbw-lbl">Customer</span></button></li>
+        {WIZ.map((k, i) => (
+          <li key={k} className={i < at ? 'is-done' : i === at ? 'is-on' : ''} aria-current={i === at ? 'step' : undefined}>
+            <button type="button" disabled={!reachable(i)} onClick={() => go(k)}>
+              <span className="nbw-dot">{i < at ? '✓' : i + 2}</span>
+              <span className="nbw-lbl">{WIZ_LABEL[k]}</span>
+            </button>
+          </li>
         ))}
-        {tried && !picked.length && <p className="mt-1 text-sm text-danger">Choose at least one game</p>}
-        {(fe.stationId || fe.extraStationIds) && <p className="mt-1 text-sm text-danger">{fe.stationId ?? fe.extraStationIds}</p>}
-      </section>
+      </ol>
 
-      <section className="space-y-3">
-        <h3 className="font-semibold">{num(3, 'Step 3')}When</h3>
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value) setF((x) => ({ ...x, date: e.target.value, startTime: '' })); }} />}</Field>
-          <PlayerPicker label="Players" value={f.players} max={maxPlayers} error={fe.players} onChange={(n) => set('players', n)} />
-        </div>
-        <div>
-          <p className="mb-2 text-sm font-medium">
-            Start time{' '}
-            {f.startTime ? <span className="text-violet-300">· {to12h(f.startTime)} to {to12h(minutesToHhmm((hhmmToMinutes(f.startTime) + f.durationMinutes) % 1440))}</span> : <span className="font-normal text-muted">· tap a green seat{picked.length ? '' : ' (pick a game first to see its own free times)'}</span>}
-          </p>
-          <SlotSeats date={f.date} stationIds={picked} start={f.startTime ? hhmmToMinutes(f.startTime) : null} duration={f.durationMinutes} onPick={(m) => set('startTime', minutesToHhmm(m))} />
-          {(fe.startMinute || (tried && !f.startTime)) && <p className="mt-1 text-sm text-danger">{fe.startMinute ?? 'Tap a green seat to pick the start time'}</p>}
-        </div>
-        <div>
-          <p className="mb-1 text-sm font-medium">How long</p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Duration">
-            {durations.map((d) => <button key={d} type="button" role="radio" aria-checked={f.durationMinutes === d} className={pill(f.durationMinutes === d)} onClick={() => set('durationMinutes', d)}>{durLabel(d)}</button>)}
-          </div>
-          {fe.durationMinutes && <p className="mt-1 text-sm text-danger">{fe.durationMinutes}</p>}
-        </div>
-        <button type="button" className="text-sm text-gold-300 underline-offset-4 hover:underline" onClick={() => setMore(!more)} aria-expanded={more}>{more ? '− Hide' : '+ Coupon, discount, notes'}</button>
-        {more && (
-          <div className="space-y-3 rounded-xl border border-line p-3">
-            <Field label="Coupon code" error={fe.couponCode}>{(ids) => <Input {...ids} className="w-48 uppercase" value={f.couponCode} onChange={(e) => set('couponCode', e.target.value.toUpperCase())} />}</Field>
-            {canPay && (
-              <div>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={disc.on} onChange={(e) => setDisc({ ...disc, on: e.target.checked })} /> Give a discount</label>
-                {disc.on && (
-                  <div className="mt-2 flex flex-wrap items-end gap-2">
-                    <div className="flex gap-1" role="radiogroup" aria-label="Discount type">
-                      {(['PERCENT', 'AMOUNT'] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={disc.type === t} className={pill(disc.type === t)} onClick={() => setDisc({ ...disc, type: t })}>{t === 'PERCENT' ? '%' : '₹'}</button>)}
-                    </div>
-                    <Input aria-label="Discount value" inputMode="decimal" className="w-24" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value.replace(/[^\d.]/g, '') })} />
-                    <Input aria-label="Discount reason" className="min-w-0 flex-1 sm:min-w-48" placeholder="Reason (required)" value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} />
+      <div className="nbw-cust">
+        <span><strong>{customer?.name}</strong> · {customer?.phone}</span>
+        <Badge tone={customer?.isNew ? 'brand' : 'success'}>{customer?.isNew ? 'New customer' : 'Existing customer'}</Badge>
+        <button type="button" className="ml-auto text-sm text-gold-300 underline-offset-4 hover:underline" onClick={() => setCustomer(null)}>Change customer</button>
+      </div>
+      {fe.customerPhone && <p className="text-sm text-danger">{fe.customerPhone}</p>}
+
+      <div className="nbw-body">
+        {stage === 'when' && !setup && (
+          <p className="text-sm text-muted">{stations.isPending ? 'Loading setup…' : <>This setup is not available now. <button type="button" className="font-semibold text-gold-300 underline" onClick={() => go('setup')}>Choose another setup</button></>}</p>
+        )}
+        {stage === 'when' && setup && (
+          <section aria-label="Date and time" className="space-y-3">
+            <h3 className="nbw-h">{setup.name} · date &amp; start time <button type="button" className="ml-2 text-xs font-semibold normal-case tracking-normal text-gold-300 underline-offset-4 hover:underline" onClick={() => go('setup')}>Change setup</button></h3>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value && e.target.value >= today) { setTaken(null); setF((x) => ({ ...x, date: e.target.value, startTime: '' })); } }} />}</Field>
+              <PlayerPicker label="Players" value={f.players} max={maxPlayers} error={fe.players} onChange={(n) => set('players', n)} />
+            </div>
+            <p className="text-sm font-medium">
+              Start time{' '}
+              {f.startTime ? <span className="text-violet-300">· {to12h(f.startTime)}</span> : <span className="font-normal text-muted">· tap a green seat</span>}
+            </p>
+            <SlotSeats date={f.date} stationIds={picked} start={startMin} duration={f.durationMinutes} onPick={pickStart} onBooked={(minute, options) => setTaken({ minute, options })} />
+            {taken && (
+              <div className="nb-taken" role="alert">
+                <p>{taken.options.length ? `This time slot is already booked. Please select another setup (${taken.options.slice(0, 3).map((o) => o.name).join(' or ')}).` : 'This time slot is already booked. No other setups are available for the selected time. Please choose another time.'}</p>
+                {taken.options.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {taken.options.map((o) => (
+                      <button key={o.id} type="button" className={pill(false)} onClick={() => { setPicked([o.id]); setTaken(null); setF((x) => ({ ...x, startTime: minutesToHhmm(taken.minute), durationMinutes: durations[0] ?? x.durationMinutes })); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
+                    ))}
                   </div>
                 )}
-                {fe.discount && <p className="mt-1 text-sm text-danger">{fe.discount}</p>}
               </div>
             )}
-            <Field label="Notes">{(ids) => <Textarea {...ids} rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} />}</Field>
-          </div>
+            {(fe.startMinute || (tried && !f.startTime)) && <p className="text-sm text-danger">{fe.startMinute ?? 'Tap a green seat to pick the start time'}</p>}
+          </section>
         )}
-      </section>
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">{num(4, 'Step 4')}Payment</h3>
-          <Button type="button" variant="glass" size="sm" onClick={() => setSnackOpen(true)}>🍿 ADD SNACKS{food.length ? ` (${food.reduce((a, x) => a + x.quantity, 0)})` : ''}</Button>
-        </div>
-        <SnackPicker open={snackOpen} onClose={() => setSnackOpen(false)} cart={snacks} onChange={setSnacks} />
-        {canPay ? (
-          <div className="space-y-3">
-            <div role="radiogroup" aria-label="Payment method" className="grid max-w-xs grid-cols-2 gap-2">
-              <button type="button" role="radio" aria-checked={payMode === 'CASH'} className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${payMode === 'CASH' ? 'border-gold-400 bg-gold-400/15 text-gold-200 shadow-[0_0_18px_-8px_rgb(246_196_83/0.9)]' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`} onClick={() => setPayMode('CASH')}><span aria-hidden className="text-base leading-none">💵</span>CASH</button>
-              <button type="button" role="radio" aria-checked={payMode === 'OTHER'} className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${payMode === 'OTHER' ? 'border-gold-400 bg-gold-400/15 text-gold-200 shadow-[0_0_18px_-8px_rgb(246_196_83/0.9)]' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`} onClick={() => setPayMode('OTHER')}><span aria-hidden className="text-base leading-none">📱</span>UPI / Card / Later</button>
+        {stage === 'duration' && setup && startMin !== null && (
+          <section aria-label="Duration" className="space-y-4">
+            <h3 className="nbw-h">How long?</h3>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Duration">
+              {durations.map((d) => {
+                const ok = durationOk(d);
+                return <button key={d} type="button" role="radio" aria-checked={f.durationMinutes === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot or closing time'} className={`${pill(f.durationMinutes === d)} disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through`} onClick={() => set('durationMinutes', d)}>{durLabel(d)}</button>;
+              })}
             </div>
-            {payMode === 'CASH' ? null : (
-              <QuickPay due={quote?.total ?? '0.00'} advance={quote && quote.advanceSuggested !== quote.total ? quote.advanceSuggested : null} allowLater hideCash onChange={setTenders} />
+            {fe.durationMinutes && <p className="text-sm text-danger">{fe.durationMinutes}</p>}
+            <div className="nbw-time">
+              <div><span>Start</span><strong>{to12h(f.startTime)}</strong></div>
+              <span aria-hidden>→</span>
+              <div><span>End</span><strong>{endLabel(f.durationMinutes)}</strong></div>
+              <div><span>Duration</span><strong>{durLabel(f.durationMinutes)}</strong></div>
+            </div>
+            <div aria-live="polite">
+              {quoteError ? (
+                <Alert>{errText(quoteError)}</Alert>
+              ) : !quote || pricing ? (
+                <p className="text-sm text-muted"><Spinner /> Checking {setup.name} is free for the whole time…</p>
+              ) : (
+                <p className="nbw-ok">✓ {setup.name} is free {to12h(f.startTime)} – {endLabel(f.durationMinutes)} · {rupees(quote.gamingAmount)}</p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {stage === 'pay' && (
+          <section aria-label="Payment" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="nbw-h">Payment</h3>
+              <Button type="button" variant="glass" size="sm" onClick={() => setSnackOpen(true)}>🍿 ADD SNACKS{food.length ? ` (${food.reduce((a, x) => a + x.quantity, 0)})` : ''}</Button>
+            </div>
+            <SnackPicker open={snackOpen} onClose={() => setSnackOpen(false)} cart={snacks} onChange={setSnacks} />
+            {canPay ? (
+              <div className="space-y-3">
+                <div role="radiogroup" aria-label="Payment method" className="grid max-w-xs grid-cols-2 gap-2">
+                  <button type="button" role="radio" aria-checked={payMode === 'CASH'} className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${payMode === 'CASH' ? 'border-gold-400 bg-gold-400/15 text-gold-200' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`} onClick={() => setPayMode('CASH')}><span aria-hidden className="text-base leading-none">💵</span>CASH</button>
+                  <button type="button" role="radio" aria-checked={payMode === 'OTHER'} className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${payMode === 'OTHER' ? 'border-gold-400 bg-gold-400/15 text-gold-200' : 'border-line text-muted hover:border-gold-400/50 hover:text-ink'}`} onClick={() => setPayMode('OTHER')}><span aria-hidden className="text-base leading-none">📱</span>UPI / Card / Later</button>
+                </div>
+                {payMode === 'OTHER' && <QuickPay due={quote?.total ?? '0.00'} advance={quote && quote.advanceSuggested !== quote.total ? quote.advanceSuggested : null} allowLater hideCash onChange={setTenders} />}
+              </div>
+            ) : (
+              <p className="text-sm text-muted">The booking is confirmed unpaid; the front desk collects the payment.</p>
             )}
-          </div>
-        ) : (
-          <p className="text-sm text-muted">The booking is confirmed unpaid; the front desk collects the payment.</p>
+            {fe.payments && <p className="text-sm text-danger">{fe.payments}</p>}
+            <button type="button" className="text-sm text-gold-300 underline-offset-4 hover:underline" onClick={() => setMore(!more)} aria-expanded={more}>{more ? '− Hide' : '+ Coupon, discount, notes'}</button>
+            {more && (
+              <div className="space-y-3 rounded-xl border border-line p-3">
+                <Field label="Coupon code" error={fe.couponCode}>{(ids) => <Input {...ids} className="w-48 uppercase" value={f.couponCode} onChange={(e) => set('couponCode', e.target.value.toUpperCase())} />}</Field>
+                {canPay && (
+                  <div>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={disc.on} onChange={(e) => setDisc({ ...disc, on: e.target.checked })} /> Give a discount</label>
+                    {disc.on && (
+                      <div className="mt-2 flex flex-wrap items-end gap-2">
+                        <div className="flex gap-1" role="radiogroup" aria-label="Discount type">
+                          {(['PERCENT', 'AMOUNT'] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={disc.type === t} className={pill(disc.type === t)} onClick={() => setDisc({ ...disc, type: t })}>{t === 'PERCENT' ? '%' : '₹'}</button>)}
+                        </div>
+                        <Input aria-label="Discount value" inputMode="decimal" className="w-24" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value.replace(/[^\d.]/g, '') })} />
+                        <Input aria-label="Discount reason" className="min-w-0 flex-1 sm:min-w-48" placeholder="Reason (required)" value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} />
+                      </div>
+                    )}
+                    {fe.discount && <p className="mt-1 text-sm text-danger">{fe.discount}</p>}
+                  </div>
+                )}
+                <Field label="Notes">{(ids) => <Textarea {...ids} rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} />}</Field>
+              </div>
+            )}
+            {quote && (
+              <div className="nbw-paybar">
+                <span>Total <strong>{rupees(quote.total)}</strong></span>
+                {payStatus && <PaymentStatusBadge status={payStatus} />}
+              </div>
+            )}
+            {quote?.coupon.status === 'INVALID' && <Alert tone="warning">{quote.coupon.message}</Alert>}
+            {tried && payProblem && <p className="text-sm text-amber-300">{payProblem}</p>}
+          </section>
         )}
-        {fe.payments && <p className="mt-1 text-sm text-danger">{fe.payments}</p>}
-      </section>
 
-      <section className="nb-mission" aria-live="polite" aria-label="Price">
-        {!quoteBody ? (
-          <p className="text-muted">Pick a game and time to see the price.</p>
-        ) : quoteQ.error && quoteKey === quoteBody ? (
-          <Alert>{errText(quoteQ.error)}</Alert>
-        ) : !quote ? (
-          <p className="text-muted">Checking price and free slot…</p>
-        ) : (
-          <>
-            <div className="nb-sum-amt">
-              <p><span>Games</span><strong>{rupees(quote.gamingAmount)}</strong></p>
-              {Number(quote.snacksAmount) > 0 && <p><span>Snacks ({quote.food.reduce((a, x) => a + x.quantity, 0)})</span><strong>{rupees(quote.snacksAmount)}</strong></p>}
-              {Number(quote.discount) > 0 && <p><span>Discount</span><strong>−{rupees(quote.discount)}</strong></p>}
-              <p className="nb-sum-total"><span>Total</span><strong>{rupees(quote.total)}</strong></p>
-            </div>
-            {quote.coupon.status === 'INVALID' && <Alert tone="warning" className="mt-2">{quote.coupon.message}</Alert>}
-          </>
+        {stage === 'review' && setup && (
+          <section aria-label="Booking summary" className="nb-mission">
+            <p className="nb-kicker">Booking summary</p>
+            <dl className="nbw-sum">
+              <div><dt>Customer</dt><dd>{customer?.name} · {customer?.phone}</dd></div>
+              <div><dt>Setup</dt><dd>{setup.name} · {SETUP_TYPE_LABEL[setup.consoleType] ?? setup.consoleType}</dd></div>
+              <div><dt>Date</dt><dd>{new Date(`${f.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
+              <div><dt>Time</dt><dd>{to12h(f.startTime)} – {endLabel(f.durationMinutes)} ({durLabel(f.durationMinutes)})</dd></div>
+              <div><dt>Players</dt><dd>{f.players}</dd></div>
+              <div><dt>Payment</dt><dd>{payMethodLabel}{collecting > 0 ? ` · ${rupees(collecting)} now` : ''}</dd></div>
+              <div><dt>Payment status</dt><dd>{payStatus ? payStatusLabel[payStatus] : '…'}</dd></div>
+            </dl>
+            {quote && (
+              <div className="nb-sum-amt mt-4">
+                <p><span>Gaming ({rupees(setup.basePricePerHour)}/hr pricing)</span><strong>{rupees(quote.gamingAmount)}</strong></p>
+                {Number(quote.snacksAmount) > 0 && <p><span>Snacks ({quote.food.reduce((a, x) => a + x.quantity, 0)})</span><strong>{rupees(quote.snacksAmount)}</strong></p>}
+                {Number(quote.discount) > 0 && <p><span>Discount</span><strong>−{rupees(quote.discount)}</strong></p>}
+                <p className="nb-sum-total"><span>Total</span><strong>{rupees(quote.total)}</strong></p>
+              </div>
+            )}
+            {quoteError && <Alert className="mt-3">{errText(quoteError)}</Alert>}
+          </section>
         )}
-      </section>
+      </div>
 
+      {m.error && (
+        <Alert>
+          {errText(m.error)}{' '}
+          <button type="button" className="font-semibold underline" onClick={() => go('when')}>Pick another setup or time</button>
+        </Alert>
+      )}
+      {stage === 'review' && tried && problems.length > 0 && <p className="text-sm text-amber-300">Still needed: {problems.join(', ')}.</p>}
 
-      {m.error && <Alert>{errText(m.error)}</Alert>}
-      {tried && (problems.length > 0 || payProblem) && <p className="text-sm text-amber-300">{problems.length ? `Still needed: ${problems.join(', ')}.` : payProblem}</p>}
-      <button type="submit" className="nb-cta" disabled={m.isPending || pricing}>
-        ▶ {m.isPending ? 'Confirming…' : pricing ? 'Updating price…' : cashMode ? `CONFIRM PAYMENT${cashPaise > 0 && cashPaise <= totalPaise ? ` · ${rupees(cashPaise / 100)} cash` : ''}` : payTenders && paySum > 0 ? `Confirm booking & collect ${rupees(paySum)}` : `Confirm booking${quote ? ` · ${rupees(quote.total)} unpaid` : ''}`}
-      </button>
+      <div className="nbw-nav">
+        <Button type="button" variant="ghost" onClick={back}>‹ Back</Button>
+        {stage === 'review' ? (
+          <button type="submit" className="nb-cta" disabled={m.isPending || pricing || !ready}>
+            ▶ {m.isPending ? 'Confirming…' : pricing ? 'Updating price…' : `CONFIRM BOOKING${quote ? ` · ${rupees(quote.total)}` : ''}`}
+          </button>
+        ) : (
+          <Button type="submit" disabled={!canGo[stage]}>Next: {WIZ_LABEL[WIZ[at + 1]!]} ›</Button>
+        )}
+      </div>
     </form>
   );
 }
+
+type WizStage = 'setup' | 'when' | 'duration' | 'pay' | 'review';
+const WIZ: WizStage[] = ['setup', 'when', 'duration', 'pay', 'review'];
+const WIZ_LABEL: Record<WizStage, string> = { setup: 'Setup', when: 'Date & Time', duration: 'Duration', pay: 'Payment', review: 'Confirmation' };
 
 // ---------------------------------------------------------------- Payments
 interface PaymentRow extends Payment {

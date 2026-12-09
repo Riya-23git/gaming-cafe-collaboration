@@ -292,7 +292,7 @@ export function PlayerPicker({ value, onChange, max = MAX_PLAYERS, label = 'Play
           );
         })}
       </div>
-      {max < MAX_PLAYERS && <p className="mt-1 text-xs text-muted">This station allows up to {max} player{max > 1 ? 's' : ''}. To allow more, change “Max players” in Station setup.</p>}
+      {max < MAX_PLAYERS && <p className="mt-1 text-xs text-muted">This station allows up to {max} player{max > 1 ? 's' : ''}. To allow more, change “Max players” in Setup management.</p>}
       {error && <p className="mt-1 text-sm text-danger">{error}</p>}
     </fieldset>
   );

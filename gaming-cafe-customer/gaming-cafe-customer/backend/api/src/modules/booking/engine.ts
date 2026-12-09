@@ -14,7 +14,7 @@ import { scheduleHoldExpiry } from './jobs.js';
 import { emitBooking } from '../ops/common.js';
 import { markWaitlistConverted } from '../growth/waitlist.js';
 import { loadBookableStation, priceSession, buildQuote, type BookingQuote } from './quote.js';
-import { withinOpeningHours } from './availability.js';
+import { searchAvailability, withinOpeningHours } from './availability.js';
 import { afterConfirmed, applyTransition, formatSlot, nextNumber, pointsLedger, releaseResources, rupees, type Actor } from './state.js';
 
 /**
@@ -136,7 +136,7 @@ export async function reserveBooking(input: BookingCreateInput, opts: ReserveOpt
       return b.id;
     });
   } catch (err) {
-    if (isUnique(err)) throw new AppError('CONFLICT', 'Sorry, that slot was just taken. Please pick another time or station.', [{ path: 'startMinute', message: 'Slot taken' }]);
+    if (isUnique(err)) throw await slotTakenError(input, quote.stationId, quote.branchId, now);
     throw err;
   }
 
@@ -152,6 +152,36 @@ export async function reserveBooking(input: BookingCreateInput, opts: ReserveOpt
  * Releases an unpaid hold whose time is up (BullMQ delayed job + DB sweep both call this; idempotent).
  * For a booking waiting on Razorpay, the order is checked first so a captured payment confirms it instead.
  */
+/**
+ * The setup (station) is already booked for part of the requested time. Each setup has its own slots, so the other
+ * setups that are free for the WHOLE requested window (same date, start, duration and players; open, not under
+ * maintenance) are offered by name. Only genuinely free setups are listed; none free → ask for another time.
+ */
+export interface SetupAlternative { id: string; name: string; consoleType: string; total: string }
+export function slotTakenMessage(alternatives: Array<{ name: string }>): string {
+  if (!alternatives.length) return 'This time slot is already booked. No other setups are available for the selected time. Please choose another time.';
+  const names = alternatives.map((a) => a.name);
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]!}`;
+  return `This time slot is already booked. Please select another setup (${list}).`;
+}
+/** Setups free for the whole window, other than `exclude` (same rules as the customer availability search). */
+export async function freeAlternatives(
+  q: { date: string; startMinute: number; durationMinutes: number; players: number; branchId: string },
+  exclude: string[],
+  now = new Date(),
+): Promise<SetupAlternative[]> {
+  try {
+    const r = await searchAvailability(q, now);
+    return r.available.filter((s) => !exclude.includes(s.id)).map((s) => ({ id: s.id, name: s.name, consoleType: s.consoleType, total: s.quote.subtotal }));
+  } catch {
+    return []; // e.g. a walk-in whose start has passed: no suggestions, the plain message still applies
+  }
+}
+async function slotTakenError(input: BookingCreateInput, stationId: string, branchId: string, now: Date): Promise<AppError> {
+  const alternatives = await freeAlternatives({ date: input.date, startMinute: input.startMinute, durationMinutes: input.durationMinutes, players: input.players, branchId }, [stationId], now);
+  return new AppError('CONFLICT', slotTakenMessage(alternatives), [{ path: 'startMinute', message: 'Slot taken', alternatives }]);
+}
+
 export async function expireHold(bookingId: string, now = new Date()): Promise<'EXPIRED' | 'CONFIRMED' | 'SKIPPED'> {
   const b = await db().booking.findFirst({ where: { id: bookingId } });
   if (!b || (b.status !== 'HELD' && b.status !== 'PENDING_PAYMENT') || !b.holdExpiresAt || b.holdExpiresAt > now) return 'SKIPPED';

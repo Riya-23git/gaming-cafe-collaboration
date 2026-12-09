@@ -3,7 +3,7 @@ import { api } from '../services/api.js';
 import { useLiveQueries } from '../services/live.js';
 
 /** GET /api/v1/public/schedule?date= — the same day plan the customer website shows (minutes from local midnight). */
-interface DaySchedule {
+export interface DaySchedule {
   date: string;
   nowMinute: number;
   stations: Array<{ id: string; name: string; operational: boolean; hours: Array<{ open: number; close: number }>; busy: number[]; maintenance: Array<{ from: number; to: number }> }>;
@@ -19,13 +19,14 @@ const label = (m: number) => {
 };
 const seatTime = (m: number) => `${Math.floor((m % 1440) / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`;
 
+/** Shared status colours (same as the customer booking page): booked #DC3545 · available #22C55E · your slot #8B5CF6 · closed #6B7280. */
 const TONE: Record<State | 'pick' | 'clash', string> = {
-  free: 'text-[#fbe3ea] hover:-translate-y-0.5 hover:text-white cursor-pointer',
-  booked: 'text-[#ef4444] cursor-not-allowed',
-  closed: 'text-[#1a0a10] cursor-not-allowed',
-  past: 'text-[#1a0a10] cursor-not-allowed',
-  pick: 'text-[#22c55e] drop-shadow-[0_0_12px_rgba(34,197,94,0.75)] cursor-pointer',
-  clash: 'text-[#ef4444] ring-2 ring-white rounded-xl cursor-pointer',
+  free: 'text-[#22c55e] hover:-translate-y-0.5 hover:drop-shadow-[0_0_8px_rgba(34,197,94,0.6)] cursor-pointer',
+  booked: 'text-[#dc3545] cursor-pointer',
+  closed: 'text-[#6b7280] cursor-not-allowed',
+  past: 'text-[#6b7280] opacity-50 cursor-not-allowed',
+  pick: 'text-[#8b5cf6] drop-shadow-[0_0_12px_rgba(139,92,246,0.75)] cursor-pointer',
+  clash: 'text-[#dc3545] ring-2 ring-[#8b5cf6] rounded-xl cursor-pointer',
 };
 
 function Seat() {
@@ -44,7 +45,15 @@ function Seat() {
  * Green = free on every picked game (or on any game when none is picked yet), red = booked, grey = closed or past,
  * purple = the selected time (start + duration). Tapping a green seat sets the start time.
  */
-export function SlotSeats({ date, stationIds, start, duration, onPick }: { date: string; stationIds: string[]; start: number | null; duration: number; onPick: (minute: number) => void }) {
+export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked }: {
+  date: string;
+  stationIds: string[];
+  start: number | null;
+  duration: number;
+  onPick: (minute: number) => void;
+  /** A booked seat was tapped: the other setups that are free for that hour (empty = none). */
+  onBooked?: (minute: number, freeSetups: Array<{ id: string; name: string }>) => void;
+}) {
   const q = useQuery({
     queryKey: ['desk-schedule', date],
     queryFn: () => api.get<DaySchedule>(`/api/v1/public/schedule?date=${date}`),
@@ -88,15 +97,21 @@ export function SlotSeats({ date, stationIds, start, duration, onPick }: { date:
                   <button
                     key={m}
                     type="button"
-                    disabled={st !== 'free' && !pick}
+                    disabled={st !== 'free' && !pick && !(st === 'booked' && onBooked)}
                     aria-pressed={pick}
                     aria-label={`${seatTime(m)} ${m % 1440 < 720 ? 'AM' : 'PM'}: ${pick ? 'selected' : st === 'free' ? 'available' : st}`}
                     title={`${seatTime(m)} · ${st === 'free' ? 'Available' : st === 'booked' ? 'Booked' : st === 'past' ? 'Past' : 'Closed'}`}
-                    onClick={() => st === 'free' && onPick(m)}
+                    onClick={() => {
+                      if (st === 'free') onPick(m);
+                      else if (st === 'booked' && onBooked) {
+                        const others = d.stations.filter((s) => !stationIds.includes(s.id) && isOpen(s, m) && isFree(s, m) && m + CELL > d.nowMinute);
+                        onBooked(m, others.map((s) => ({ id: s.id, name: s.name })));
+                      }
+                    }}
                     className={`relative mx-auto aspect-square w-full max-w-[3.25rem] transition ${tone}`}
                   >
                     <Seat />
-                    <span className={`absolute inset-x-0 top-[24%] text-center text-[9px] font-bold sm:text-[10px] ${pick ? 'text-[#052e16]' : st === 'free' ? 'text-[#4a0d24]' : 'text-transparent'}`} aria-hidden>{seatTime(m)}</span>
+                    <span className={`absolute inset-x-0 top-[24%] text-center text-[9px] font-bold sm:text-[10px] ${pick ? 'text-white' : st === 'free' ? 'text-[#052e16]' : st === 'booked' ? 'text-white' : 'text-transparent'}`} aria-hidden>{seatTime(m)}</span>
                   </button>
                 );
               })}
@@ -106,7 +121,7 @@ export function SlotSeats({ date, stationIds, start, duration, onPick }: { date:
         ))}
       </div>
       <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-muted" aria-label="Legend">
-        {([['free', 'Available'], ['booked', 'Booked'], ['pick', 'Selected'], ['closed', 'Closed / past']] as const).map(([k, t]) => (
+        {([['free', 'Available'], ['booked', 'Booked'], ['pick', 'Your slot'], ['closed', 'Closed / past']] as const).map(([k, t]) => (
           <li key={k} className="flex items-center gap-1.5"><span className={`inline-block h-5 w-5 ${TONE[k].split(' ')[0]}`}><Seat /></span>{t}</li>
         ))}
       </ul>

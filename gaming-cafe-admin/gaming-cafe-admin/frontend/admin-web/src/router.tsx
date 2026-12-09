@@ -97,7 +97,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Set up',
     items: [
-      { to: '/stations', label: 'Station setup', icon: Monitor, perm: 'floor:view', element: <StationsPage /> },
+      { to: '/stations', label: 'Setup management', icon: Monitor, perm: 'floor:view', element: <StationsPage /> },
       { to: '/games', label: 'Games', icon: Gamepad2, perm: 'dashboard:view', element: <GamesPage /> },
       { to: '/pricing', label: 'Pricing', icon: Tags, perm: 'dashboard:view', element: <PricingPage /> },
       { to: '/menu', label: 'Food & drinks', icon: UtensilsCrossed, perm: 'dashboard:view', element: <MenuPage /> },

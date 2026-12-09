@@ -68,7 +68,7 @@ catalogueRouter.use(
     archive: true,
     beforeCreate: async () => assertWithinLimit('maxStations', await tenantDb().station.count({ where: { isActive: true } })),
     beforeWrite: async (input) => assertOwned(tenantDb(), 'branch', [input.branchId]),
-    toData: (i) => ({ ...i, screenSizeInches: i.screenSizeInches ?? null, videoUrl: i.videoUrl ?? null }),
+    toData: (i) => ({ ...i, screenSizeInches: i.screenSizeInches ?? null, videoUrl: i.videoUrl ?? null, description: i.description ?? null }),
   }),
 );
 

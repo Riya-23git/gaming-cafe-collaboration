@@ -90,6 +90,7 @@ export async function listPublicStations(filter: { branchId?: string; consoleTyp
       features: true,
       images: true,
       videoUrl: true,
+      description: true,
       basePricePerHour: true,
       status: true,
     },

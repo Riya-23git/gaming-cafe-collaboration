@@ -857,6 +857,8 @@ model Station {
   specifications    Json
   images            Json
   videoUrl          String?       @map("video_url") @db.VarChar(500)
+  // Setup description shown on the booking page (optional)
+  description       String?       @db.VarChar(1000)
   basePricePerHour  Decimal       @map("base_price_per_hour") @db.Decimal(12, 2)
   status            StationStatus @default(ACTIVE)
   isActive          Boolean       @default(true) @map("is_active")

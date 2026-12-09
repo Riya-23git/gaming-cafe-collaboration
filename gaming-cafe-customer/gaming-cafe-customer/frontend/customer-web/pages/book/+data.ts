@@ -41,6 +41,10 @@ export async function data(pageContext: PageContextServer) {
     ...cafeClock(d.site.tenant.timezone),
     branches: d.branches as Branch[],
     consoles: [...new Set(stations.map((x) => x.consoleType))] as ConsoleType[],
+    /** Setups for step 1: every active station created in the admin (Station setup). */
+    stations,
+    /** Preselected setup from a link (/book?setup=<id>). */
+    setup: s.setup && stations.some((x) => x.id === s.setup) ? s.setup : null,
     games,
     game,
     gameClip,

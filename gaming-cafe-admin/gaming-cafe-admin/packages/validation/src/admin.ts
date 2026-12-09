@@ -66,6 +66,8 @@ export const stationSchema = z.object({
   specifications: z.record(z.string().max(60), z.string().max(200)).default({}),
   images: z.array(imageUrl).max(10).default([]),
   videoUrl: videoUrl.nullable().optional(),
+  /** Setup description shown to customers on the booking page (optional). */
+  description: nullableText(1000),
   basePricePerHour: money,
   isActive: z.boolean().default(true),
   floorX: z.number().int().min(0).max(100).nullable().optional(),

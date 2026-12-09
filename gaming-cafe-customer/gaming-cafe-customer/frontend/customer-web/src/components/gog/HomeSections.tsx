@@ -142,7 +142,7 @@ export function GogSetups({ stations, games }: { stations: Station[]; games: Gam
                 <h3 className="gog-setup-name"><a href={`/stations/${s.id}`}>{s.name}</a></h3>
                 <p className="gog-setup-meta">{consoleLabel(s.consoleType)} Gaming Station{s.maxPlayers > 1 ? ` · up to ${s.maxPlayers}` : ''}</p>
                 <p className="gog-setup-price"><strong>{inr(s.basePricePerHour)}</strong> / Hour</p>
-                <a href={`/book?game=${encodeURIComponent(s.name)}`} className="gog-btn gog-btn-gold gog-btn-sm">Book Now</a>
+                <a href={`/book?setup=${encodeURIComponent(s.id)}`} className="gog-btn gog-btn-gold gog-btn-sm">Book Now</a>
               </div>
             </li>
           );

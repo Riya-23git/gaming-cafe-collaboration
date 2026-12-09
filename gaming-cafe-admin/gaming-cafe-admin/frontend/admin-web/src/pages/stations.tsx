@@ -1,17 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { formatINR } from '@gcs/shared';
 import { CONSOLE_TYPES } from '@gcs/types';
 import { stationSchema } from '@gcs/validation';
-import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@gcs/ui';
+import { Alert, Badge, Button, Field, Input, Modal, Select, Textarea } from '@gcs/ui';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/auth.js';
 import { MultiImageUpload, VideoUpload } from '../components/image-upload.js';
 import { errText, ResourcePage, SaveBar } from '../components/kit.js';
-import { CONSOLE_LABEL, type BranchRow, type StationRow } from '../types.js';
+import { SETUP_TYPE_LABEL, type BranchRow, type StationRow } from '../types.js';
+import { SetupCard } from '../components/setup-card.js';
+import { clearBookingDraft, readBookingDraft, saveBookingDraft } from '../components/booking-draft.js';
 
 type V = z.input<typeof stationSchema>;
 
@@ -25,7 +28,7 @@ function StationForm({ initial, save, saving, error }: { initial: StationRow | n
     resolver: zodResolver(stationSchema),
     defaultValues: initial
       ? { ...initial, consoleType: initial.consoleType as V['consoleType'], screenSizeInches: initial.screenSizeInches ? Number(initial.screenSizeInches) : null }
-      : { branchId: '', name: '', code: '', consoleType: 'PS5', maxPlayers: 4, controllerCount: 2, basePricePerHour: '', features: [], images: [], isActive: true, sortOrder: 0 },
+      : { branchId: '', name: '', code: '', consoleType: 'PS5', maxPlayers: 4, controllerCount: 2, basePricePerHour: '', features: [], images: [], isActive: true, sortOrder: 0, description: null },
   });
   const e = formState.errors;
   return (
@@ -39,18 +42,21 @@ function StationForm({ initial, save, saving, error }: { initial: StationRow | n
             </Select>
           )}
         </Field>
-        <Field label="Console" error={e.consoleType?.message}>
-          {(ids) => <Select {...ids} {...register('consoleType')}>{CONSOLE_TYPES.map((c) => <option key={c} value={c}>{CONSOLE_LABEL[c]}</option>)}</Select>}
+        <Field label="Setup type" error={e.consoleType?.message}>
+          {(ids) => <Select {...ids} {...register('consoleType')}>{CONSOLE_TYPES.map((c) => <option key={c} value={c}>{SETUP_TYPE_LABEL[c]}</option>)}</Select>}
         </Field>
-        <Field label="Station name" error={e.name?.message}>{(ids) => <Input {...ids} placeholder="PS5 Bay 1" {...register('name')} />}</Field>
+        <Field label="Setup name" error={e.name?.message}>{(ids) => <Input {...ids} placeholder="Setup 1" {...register('name')} />}</Field>
         <Field label="Code" hint="Short label on the floor map" error={e.code?.message}>{(ids) => <Input {...ids} placeholder="PS5-01" {...register('code')} />}</Field>
-        <Field label="Hourly price (₹)" error={e.basePricePerHour?.message}>{(ids) => <Input {...ids} inputMode="decimal" {...register('basePricePerHour')} />}</Field>
+        <Field label="Price per hour (₹)" error={e.basePricePerHour?.message}>{(ids) => <Input {...ids} inputMode="decimal" {...register('basePricePerHour')} />}</Field>
         <Field label="Console / hardware" error={e.consoleGeneration?.message}>{(ids) => <Input {...ids} placeholder="PlayStation 5" {...register('consoleGeneration')} />}</Field>
         <Field label="Screen size (inches)" error={e.screenSizeInches?.message}>{(ids) => <Input {...ids} type="number" step="0.1" {...register('screenSizeInches', { setValueAs: (v: string) => (v === '' ? null : Number(v)) })} />}</Field>
         <Field label="Screen type" error={e.screenType?.message}>{(ids) => <Input {...ids} placeholder="4K HDR 120Hz" {...register('screenType')} />}</Field>
         <Field label="Max players" error={e.maxPlayers?.message}>{(ids) => <Input {...ids} type="number" {...register('maxPlayers', { valueAsNumber: true })} />}</Field>
         <Field label="Controllers" error={e.controllerCount?.message}>{(ids) => <Input {...ids} type="number" {...register('controllerCount', { valueAsNumber: true })} />}</Field>
       </div>
+      <Field label="Setup description" hint="Optional. Shown to customers on the booking page." error={e.description?.message}>
+        {(ids) => <Textarea {...ids} rows={3} maxLength={1000} placeholder="e.g. 55-inch 4K TV, 2 DualSense controllers, recliner seats" {...register('description', { setValueAs: (v: string) => (v?.trim() ? v : null) })} />}
+      </Field>
       <Controller
         control={control}
         name="features"
@@ -64,7 +70,20 @@ function StationForm({ initial, save, saving, error }: { initial: StationRow | n
       {e.images && <p role="alert" className="text-xs text-danger">{e.images.message ?? 'One of the photos is invalid'}</p>}
       <Controller control={control} name="videoUrl" render={({ field }) => <VideoUpload purpose="station" label="Station clip" value={field.value} onChange={field.onChange} />} />
       {e.videoUrl && <p role="alert" className="text-xs text-danger">{e.videoUrl.message}</p>}
-      <Checkbox label="Bookable (shown on the website)" {...register('isActive')} />
+      <Controller
+        control={control}
+        name="isActive"
+        render={({ field }) => (
+          <Field label="Setup status" hint="Inactive setups are hidden from customers and take no new bookings. Their past bookings stay.">
+            {(ids) => (
+              <Select {...ids} value={field.value === false ? 'false' : 'true'} onChange={(ev) => field.onChange(ev.target.value === 'true')}>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </Select>
+            )}
+          </Field>
+        )}
+      />
       <SaveBar saving={saving} error={error} invalid={Object.keys(formState.errors).length > 0} />
     </form>
   );
@@ -110,14 +129,59 @@ export function StationsPage() {
   const branches = useBranches();
   const [branchId, setBranchId] = useState('');
   const [maint, setMaint] = useState<StationRow | null>(null);
+  const navigate = useNavigate();
+  // New booking, step 2: Bookings sends the chosen customer here (?book=1) to pick a setup.
+  const [search, setSearch] = useSearchParams();
+  const draft = search.get('book') === '1' ? readBookingDraft() : null;
+  const bookIt = (setupId: string) => { if (draft) { saveBookingDraft({ customer: draft.customer, setupId }); navigate('/bookings?new=1'); } };
+  const cancelBooking = () => { clearBookingDraft(); const n = new URLSearchParams(search); n.delete('book'); setSearch(n, { replace: true }); };
   return (
     <>
       <ResourcePage<StationRow>
-        title="Gaming stations"
+        title="Setup management"
         endpoint="/stations"
         params={{ branchId }}
         canManage={can('station:manage')}
-        newLabel="Add station"
+        newLabel="Add setup"
+        inactiveLabel="Show inactive"
+        renderList={(rows, { loading, edit }) => (
+          <div className="setup-wrap">
+            {draft && (
+              <div className="setup-book-banner" role="status">
+                <span className="setup-book-step">Step 2 of 6 · Setup</span>
+                <p>New booking for <strong>{draft.customer.name}</strong> · {draft.customer.phone}. Choose a setup to continue to date &amp; time.</p>
+                <button type="button" onClick={cancelBooking}>Cancel booking</button>
+              </div>
+            )}
+            <div className="setup-grid-head">
+              <h2>All gaming setups</h2>
+              {rows && <span>{rows.length} {rows.length === 1 ? 'setup' : 'setups'}</span>}
+            </div>
+            {loading ? (
+              <div className="setup-grid" aria-busy="true">{Array.from({ length: 3 }, (_, i) => <div key={i} className="setup-card is-skel" />)}</div>
+            ) : !rows?.length ? (
+              <p className="setup-empty">No setups yet. Use “Add setup” to create Setup 1.</p>
+            ) : (
+              <div className="setup-grid">
+                {rows.map((s) => (
+                  <SetupCard
+                    key={s.id}
+                    setup={s}
+                    branchName={branches.data && branches.data.length > 1 ? s.branch.name : undefined}
+                    actions={
+                      <>
+                        {draft && s.isActive && s.status === 'ACTIVE' && <button type="button" className="is-primary" onClick={() => bookIt(s.id)}>Book this setup ›</button>}
+                        <button type="button" onClick={() => navigate(`/bookings?setup=${s.id}`)}>{s.isActive ? 'View bookings' : 'View history'}</button>
+                        {edit && <button type="button" onClick={() => edit(s)}>Edit</button>}
+                        {can('station:manage') && s.isActive && <button type="button" className="is-soft" onClick={() => setMaint(s)}>{s.status === 'MAINTENANCE' ? 'Mark fixed' : 'Maintenance'}</button>}
+                      </>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         filters={
           <Select aria-label="Filter by branch" className="max-w-xs" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             <option value="">All branches</option>
@@ -125,17 +189,20 @@ export function StationsPage() {
           </Select>
         }
         columns={[
-          { header: 'Station', cell: (s) => <div className="flex items-center gap-3"><img src={s.images[0] ?? `${import.meta.env.BASE_URL}images/default-station.webp`} alt="" className="h-10 w-14 rounded object-cover" /><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted">{s.code} · {s.branch.name}{s.videoUrl ? ' · ▶ video' : ''}</p></div></div> },
-          { header: 'Console', cell: (s) => CONSOLE_LABEL[s.consoleType] },
+          { header: 'Setup', cell: (s) => <div className="flex items-center gap-3"><img src={s.images[0] ?? `${import.meta.env.BASE_URL}images/default-station.webp`} alt="" className="h-10 w-14 rounded object-cover" /><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted">{s.code} · {s.branch.name}{s.videoUrl ? ' · ▶ video' : ''}</p></div></div> },
+          { header: 'Type', cell: (s) => SETUP_TYPE_LABEL[s.consoleType] ?? s.consoleType },
           { header: 'Players', cell: (s) => s.maxPlayers },
           { header: 'Price / hr', cell: (s) => formatINR(s.basePricePerHour) },
-          { header: 'Status', cell: (s) => !s.isActive ? <Badge>archived</Badge> : <Badge tone={s.status === 'ACTIVE' ? 'success' : 'warning'}>{s.status.toLowerCase()}</Badge> },
+          { header: 'Status', cell: (s) => !s.isActive ? <Badge>Inactive</Badge> : s.status === 'ACTIVE' ? <Badge tone="success">Active</Badge> : <Badge tone="warning">{s.status === 'MAINTENANCE' ? 'Maintenance' : 'Offline'}</Badge> },
           {
             header: '',
             className: 'text-right',
-            cell: (s) => can('station:manage') && s.isActive ? (
-              <Button size="sm" variant="ghost" onClick={(ev) => { ev.stopPropagation(); setMaint(s); }}>{s.status === 'MAINTENANCE' ? 'Mark fixed' : 'Maintenance'}</Button>
-            ) : null,
+            cell: (s) => (
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button size="sm" variant="glass" onClick={(ev) => { ev.stopPropagation(); navigate(`/bookings?setup=${s.id}`); }}>View bookings</Button>
+                {can('station:manage') && s.isActive && <Button size="sm" variant="ghost" onClick={(ev) => { ev.stopPropagation(); setMaint(s); }}>{s.status === 'MAINTENANCE' ? 'Mark fixed' : 'Maintenance'}</Button>}
+              </div>
+            ),
           },
         ]}
         renderForm={(p) => <StationForm {...p} />}

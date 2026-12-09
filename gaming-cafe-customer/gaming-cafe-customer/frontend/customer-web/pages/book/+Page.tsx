@@ -28,13 +28,13 @@ export default function Page() {
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <div className="bk-panel">
           <BookingSteps
-            key={JSON.stringify(d.query) + (d.game ?? '')}
+            key={JSON.stringify(d.query) + (d.game ?? '') + (d.setup ?? '')}
             branches={d.branches}
             rules={d.site.tenant.booking}
-            games={d.games}
+            stations={d.stations}
             today={d.today}
             nowMinute={d.nowMinute}
-            initial={{ date: d.query.date, ...(d.query.startMinute >= 0 ? { startMinute: d.query.startMinute } : {}), ...(d.query.durationMinutes ? { durationMinutes: d.query.durationMinutes } : {}), players: d.query.players, ...(d.game ? { game: d.game } : {}), ...(d.query.branchId ? { branchId: d.query.branchId } : {}), ...(d.query.consoleType ? { consoleType: d.query.consoleType } : {}) }}
+            initial={{ date: d.query.date, ...(d.query.startMinute >= 0 ? { startMinute: d.query.startMinute } : {}), ...(d.query.durationMinutes ? { durationMinutes: d.query.durationMinutes } : {}), players: d.query.players, ...(d.game ? { game: d.game } : {}), ...(d.query.branchId ? { branchId: d.query.branchId } : {}), ...(d.query.consoleType ? { consoleType: d.query.consoleType } : {}), ...(d.setup ? { stationId: d.setup } : {}) }}
           />
         </div>
       </div>

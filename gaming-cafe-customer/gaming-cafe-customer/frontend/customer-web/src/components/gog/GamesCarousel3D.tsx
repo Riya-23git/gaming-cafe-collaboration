@@ -1,7 +1,8 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { themeKey, themePosterUrl, themeVideoUrl } from '../../lib/theme-video.js';
 import type { Game, Station } from '../../lib/types.js';
 import { Img } from '../Img.js';
+import { GamePreviewOverlay, type GamePreview } from './GamePreviewOverlay.js';
 import { IconArrow, IconGamepad } from './icons.js';
 import { InViewVideo } from './InViewVideo.js';
 
@@ -18,6 +19,52 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
   const api = useRef<{ go: (dir: number) => void; focus: (i: number) => void } | null>(null);
   const n = Math.max(items.length, 1);
   const step = 360 / n;
+
+  // Full-screen clip preview: its own state, its own <video> (GamePreviewOverlay). Mouse: hover a card for a moment;
+  // touch: tap the card (the "Book now" label still books). One preview at a time; the background video is untouched.
+  const [preview, setPreview] = useState<GamePreview | null>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const lastPointer = useRef<string>('mouse');
+  // After closing, the pointer is usually still on that card: do not reopen it until the pointer has left it.
+  const suppress = useRef<string | null>(null);
+  const closePreview = useCallback(() => setPreview((p) => {
+    if (p) suppress.current = p.id;
+    return null;
+  }), []);
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
+  const hoverIn = (e: ReactPointerEvent, p: GamePreview | null) => {
+    lastPointer.current = e.pointerType;
+    if (!p || e.pointerType !== 'mouse' || e.buttons !== 0 || suppress.current === p.id) return;
+    window.clearTimeout(hoverTimer.current);
+    // A short dwell so a mouse passing over the ring (or dragging it) does not pop a video.
+    hoverTimer.current = window.setTimeout(() => {
+      if (!stage.current?.classList.contains('is-dragging')) setPreview(p);
+    }, 450);
+  };
+  const hoverOut = (id: string) => {
+    window.clearTimeout(hoverTimer.current);
+    if (suppress.current === id) suppress.current = null;
+  };
+  // Touch / pen: a tap on a card previews its clip ("Book now" on the card, or the button in the preview, still books).
+  // Handled natively in the capture phase so the site's link router never sees the tap as a navigation.
+  const previews = useRef<Array<GamePreview | null>>([]);
+  useEffect(() => {
+    const st = stage.current;
+    if (!st) return;
+    const onTap = (e: MouseEvent) => {
+      if (lastPointer.current === 'mouse' || st.dataset.justDragged) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('.gc3-cta')) return;
+      const a = t.closest<HTMLElement>('[data-preview-idx]');
+      const p = a ? previews.current[Number(a.dataset.previewIdx)] : null;
+      if (!p) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPreview(p);
+    };
+    st.addEventListener('click', onTap, true);
+    return () => st.removeEventListener('click', onTap, true);
+  }, []);
 
   useEffect(() => {
     const r = ring.current;
@@ -166,9 +213,21 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
             const img = g.coverImageUrl ?? station?.images?.[0] ?? (key ? themePosterUrl(key) : '/images/default-station.webp');
             // Clip uploaded in the admin (game, else its station), else the bundled clip for well-known titles.
             const clip = g.videoUrl ?? station?.videoUrl ?? (key ? themeVideoUrl(key) : null);
+            const href = `/book?game=${encodeURIComponent(g.title)}`;
+            const pv: GamePreview | null = clip ? { id: g.id, title: g.title, clip, poster: (key ? themePosterUrl(key) : img) ?? undefined, href } : null;
+            previews.current[i] = pv;
             return (
               <div key={g.id} className="gc3-card" style={{ ['--i' as string]: i } as CSSProperties}>
-                <a href={`/book?game=${encodeURIComponent(g.title)}`} aria-label={`Book ${g.title}`} onFocus={() => api.current?.focus(i)} draggable={false}>
+                <a
+                  href={href}
+                  aria-label={`Book ${g.title}`}
+                  onFocus={() => api.current?.focus(i)}
+                  draggable={false}
+                  onPointerDown={(e) => (lastPointer.current = e.pointerType)}
+                  onPointerEnter={(e) => hoverIn(e, pv)}
+                  onPointerLeave={() => hoverOut(g.id)}
+                  data-preview-idx={i}
+                >
                   {clip ? (
                     <InViewVideo src={clip} poster={(key ? themePosterUrl(key) : img) ?? undefined} className="gc3-media" />
                   ) : img ? (
@@ -190,6 +249,7 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
         <span className="gc3-hint" aria-hidden>Drag to spin</span>
         <button type="button" className="gc3-btn" aria-label="Next game" onClick={() => api.current?.go(1)}><IconArrow /></button>
       </div>
+      {preview && <GamePreviewOverlay preview={preview} onClose={closePreview} />}
     </div>
   );
 }
