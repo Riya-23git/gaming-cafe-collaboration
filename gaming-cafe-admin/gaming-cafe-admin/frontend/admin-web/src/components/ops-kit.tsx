@@ -428,7 +428,10 @@ export function BillPanel({ target, footer }: { target: BillTarget; footer?: Rea
   const addFood = useMutation({
     mutationFn: () => api.post<{ orderNumber: string; status: string }>(`/api/v1/admin/pos/bookings/${id}/food`, { food: cartLines(cart) }),
     onSuccess: (r) => {
-      setNotice(`Order ${r.orderNumber} ${r.status === 'CONFIRMED' ? 'sent to the kitchen' : 'saved; it goes to the kitchen when the session starts'}.`);
+      toast({
+        title: r.status === 'CONFIRMED' ? 'Food order confirmed' : 'Food order saved',
+        body: `Order ${r.orderNumber} ${r.status === 'CONFIRMED' ? 'sent to the kitchen. It is added to the bill.' : 'goes to the kitchen when the session starts.'}`,
+      });
       setCart({});
       setMode(null);
       refresh();

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { navigate } from 'vike/client/router';
 import { useData } from 'vike-react/useData';
 import { usePageContext } from 'vike-react/usePageContext';
 import { addMoney, compareMoney, subtractMoney } from '@gcs/shared';
@@ -7,6 +8,7 @@ import { api, ApiClientError } from '../../../../src/services/api.js';
 import { AccountShell, Loading, useCustomer } from '../../../../src/account/AccountShell.js';
 import { STATUS_LABEL, statusTone, type BookingDetail, type CheckoutOptions } from '../../../../src/account/types.js';
 import { Meta } from '../../../../src/components/Meta.js';
+import { takeStationToast, Toast, type ToastMsg } from '../../../../src/components/Toast.js';
 import { consoleLabel, durationLabel, fmtDate, fmtDateTime, fmtTime, inr, telLink } from '../../../../src/lib/format.js';
 import { mmss, useCountdown } from '../../../../src/lib/useCountdown.js';
 import type { Data } from './+data.js';
@@ -22,7 +24,9 @@ export default function Page() {
   const [opts, setOpts] = useState<CheckoutOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'cancel' | 'extend' | 'food' | null>(null);
+  const [toast, setToast] = useState<ToastMsg | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  const [dialog, setDialog] = useState<'cancel' | 'extend' | null>(null);
   const tz = site.tenant.timezone;
   const id = routeParams.id!;
 
@@ -32,6 +36,8 @@ export default function Page() {
     void load();
     void api.get<CheckoutOptions>('/api/v1/me/checkout-options').then(setOpts, () => undefined);
     if (new URLSearchParams(window.location.search).get('confirmed')) setNotice('Booking confirmed. Show this code at the counter when you arrive.');
+    const sent = takeStationToast();
+    if (sent) setToast(sent);
   }, [profile, load]);
 
   // While the customer is at the cafe, keep the page current (session time, food status, payments).
@@ -62,11 +68,12 @@ export default function Page() {
         <span className="text-sm text-muted">{b.bookingNumber}</span>
       </div>
       {notice && <Alert tone="success" className="mt-6">{notice}</Alert>}
+      <Toast msg={toast} onClose={closeToast} />
       {error && <Alert className="mt-6">{error}</Alert>}
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
-          {b.session && b.session.status !== 'ENDED' && <PlayingNow s={b.session} tz={tz} canOrder={b.canOrderFood} onOrder={() => setDialog('food')} />}
+          {b.session && b.session.status !== 'ENDED' && <PlayingNow s={b.session} tz={tz} canOrder={b.canOrderFood} onOrder={() => void navigate(`/menu?station=${encodeURIComponent(b.id)}#cafe-menu`)} />}
           <section className="rounded-[1.75rem] border border-line bg-card p-6">
             <p className="text-2xl font-semibold">{fmtDateTime(b.startAt, tz)} to {fmtTime(b.endAt, tz)}</p>
             <p className="mt-1 text-muted">
@@ -180,9 +187,6 @@ export default function Page() {
 
       <Modal open={dialog === 'cancel'} onClose={() => setDialog(null)} title={holding ? 'Release this slot?' : 'Cancel this booking?'}>
         <CancelDialog b={b} onDone={(msg) => { setDialog(null); setNotice(msg); void load(); }} />
-      </Modal>
-      <Modal open={dialog === 'food'} onClose={() => setDialog(null)} title="Order to your station">
-        {dialog === 'food' && <FoodDialog bookingId={b.id} onDone={(msg) => { setDialog(null); setNotice(msg); void load(); }} />}
       </Modal>
       <Modal open={dialog === 'extend'} onClose={() => setDialog(null)} title="Extend your session">
         {opts && <ExtendDialog b={b} opts={opts} tz={tz} onDone={(msg) => { setDialog(null); setNotice(msg); void load(); }} />}
@@ -309,54 +313,5 @@ function PlayingNow({ s, tz, canOrder, onOrder }: { s: NonNullable<BookingDetail
       <p className="mt-2 text-sm text-muted">Started {fmtTime(s.startedAt, tz)} · ends {fmtTime(s.scheduledEndAt, tz)}{over ? '. Overtime is added to your bill.' : ''}</p>
       {canOrder && <Button className="mt-4" onClick={onOrder}>Order food to your station</Button>}
     </section>
-  );
-}
-
-interface MenuCategory { id: string; name: string; menuItems: Array<{ id: string; name: string; price: string; isVeg: boolean; isAvailable: boolean }> }
-
-/** Food and drinks during a running session: added to the bill, paid at the counter. */
-function FoodDialog({ bookingId, onDone }: { bookingId: string; onDone: (msg: string) => void }) {
-  const [menu, setMenu] = useState<MenuCategory[] | null>(null);
-  const [cart, setCart] = useState<Record<string, number>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    void api.get<MenuCategory[]>('/api/v1/public/menu').then(setMenu, (e) => setError(errText(e)));
-  }, []);
-  const items = menu?.flatMap((c) => c.menuItems.filter((i) => i.isAvailable)) ?? [];
-  const total = items.reduce((s, i) => s + Number(i.price) * (cart[i.id] ?? 0), 0);
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post(`/api/v1/me/bookings/${bookingId}/food`, { food: Object.entries(cart).filter(([, n]) => n > 0).map(([menuItemId, quantity]) => ({ menuItemId, quantity })) });
-      onDone('Order sent to the kitchen. It is added to your bill.');
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (!menu && !error) return <Loading />;
-  return (
-    <div className="space-y-4">
-      {error && <Alert>{error}</Alert>}
-      {!items.length ? <p className="text-sm text-muted">Nothing is available right now.</p> : (
-        <ul className="max-h-[50vh] divide-y divide-line/60 overflow-y-auto">
-          {items.map((i) => {
-            const n = cart[i.id] ?? 0;
-            return (
-              <li key={i.id} className="flex items-center gap-3 py-2.5">
-                <span className="min-w-0 flex-1"><span className="block truncate">{i.name}</span><span className="text-sm text-muted">{inr(i.price)}</span></span>
-                <button type="button" className="h-10 w-10 rounded-xl border border-line disabled:opacity-40" disabled={!n} onClick={() => setCart({ ...cart, [i.id]: n - 1 })} aria-label={`One less ${i.name}`}>−</button>
-                <span className="w-6 text-center font-stat text-lg" aria-live="polite">{n}</span>
-                <button type="button" className="h-10 w-10 rounded-xl border border-line disabled:opacity-40" disabled={n >= 20} onClick={() => setCart({ ...cart, [i.id]: n + 1 })} aria-label={`One more ${i.name}`}>+</button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <Button className="w-full" disabled={busy || total <= 0} onClick={() => void submit()}>{busy ? 'Sending…' : `Order for ${inr(total.toFixed(2))} (pay at the counter)`}</Button>
-    </div>
   );
 }

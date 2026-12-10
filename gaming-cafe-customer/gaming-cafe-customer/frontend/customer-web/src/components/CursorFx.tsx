@@ -23,12 +23,28 @@ export function CursorFx() {
     document.body.appendChild(el);
     document.documentElement.classList.add('cfx-on');
 
+    // Pop-ups (<dialog> opened with showModal, e.g. "Order to your station") sit in the browser's top layer, above
+    // any z-index. The crosshair is a manual popover so it can join that layer, and it is re-shown whenever the
+    // topmost open dialog changes, which puts it back above the newest pop-up.
+    const canPopover = typeof el.showPopover === 'function';
+    if (canPopover) { el.setAttribute('popover', 'manual'); el.showPopover(); }
+    let topDialog: Element | null = null;
+    const raise = () => {
+      if (!canPopover) return;
+      const open = document.querySelectorAll('dialog[open]');
+      const top = open.length ? open[open.length - 1]! : null;
+      if (top === topDialog) return;
+      topDialog = top;
+      try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch { /* not connected: ignore */ }
+    };
+
     let pending: ReturnType<typeof setTimeout> | null = null;
     const TEXT = 'input:not([type="checkbox"],[type="radio"],[type="range"],[type="button"],[type="submit"]), textarea, [contenteditable="true"], :disabled';
     const clickable = (t: EventTarget | null) => (t instanceof Element && !t.closest(TEXT) ? t.closest(CLICKABLE) : null);
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
+      raise();
       el.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
       el.classList.toggle('is-on', !!clickable(e.target) || pending !== null);
     };

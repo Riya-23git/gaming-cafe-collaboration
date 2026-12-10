@@ -41,24 +41,24 @@
  * normal text cursor in text fields. Files: public/fx/cursor-*.svg (hotspot = centre).
  */
 @media (hover: hover) and (pointer: fine) {
-  .site-bg { cursor: url("/fx/cursor-gamepad.svg") 16 16, default; }
-  .site-bg :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer) {
+  :is(.site-bg, .gpv) { cursor: url("/fx/cursor-gamepad.svg") 16 16, default; }
+  :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer) {
     cursor: url("/fx/cursor-crosshair.svg") 16 16, pointer;
   }
   /* While pressing a link/button the crosshair zooms out a little and its circle fills in (cursor-crosshair-active.svg). */
-  .site-bg :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
-  .site-bg :is(a[href], button, summary, label, [role="button"], .cursor-pointer):active * {
+  :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
+  :is(.site-bg, .gpv) :is(a[href], button, summary, label, [role="button"], .cursor-pointer):active * {
     cursor: url("/fx/cursor-crosshair-active.svg") 20 20, pointer;
   }
   /* Animated crosshair (CursorFx.tsx): over clickables the native cursor hides and .cfx follows the mouse. */
-  .cfx-on .site-bg :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer),
-  .cfx-on .site-bg :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
-  .cfx-on .site-bg :is(a[href], button, summary, label, [role="button"], .cursor-pointer) * { cursor: none; }
+  .cfx-on :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer),
+  .cfx-on :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
+  .cfx-on :is(.site-bg, .gpv) :is(a[href], button, summary, label, [role="button"], .cursor-pointer) * { cursor: none; }
   /* Text fields and disabled controls keep their normal cursors (also inside labels). */
-  .cfx-on .site-bg :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]),
-  .site-bg :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]) { cursor: text; }
-  .site-bg :is(button, input, select):disabled, .site-bg .cursor-not-allowed,
-  .cfx-on .site-bg :is(button, input, select):disabled, .cfx-on .site-bg .cursor-not-allowed { cursor: not-allowed; }
+  .cfx-on :is(.site-bg, .gpv) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]),
+  :is(.site-bg, .gpv) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]) { cursor: text; }
+  :is(.site-bg, .gpv) :is(button, input, select):disabled, :is(.site-bg, .gpv) .cursor-not-allowed,
+  .cfx-on :is(.site-bg, .gpv) :is(button, input, select):disabled, .cfx-on :is(.site-bg, .gpv) .cursor-not-allowed { cursor: not-allowed; }
 }
 .cfx { position: fixed; left: 0; top: 0; z-index: 2147483647; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.12s ease; }
 .cfx.is-on { opacity: 1; }
@@ -3851,4 +3851,53 @@ html[data-world] .site-bg header.fixed.gog-header {
 }
 @media (max-width: 639px) {
   .site-bg header .gog-header-actions:has(.ls-pill-nav) .gog-header-book .gog-header-book-ic { display: block; width: 1.3rem; height: 1.3rem; min-width: 1.3rem; }
+}
+
+/* Crosshair as a top-layer popover: drop the browser's popover box styles */
+.cfx[popover] { inset: 0 auto auto 0; margin: 0; border: 0; padding: 0; background: none; overflow: visible; color: inherit; width: 0; height: 0; }
+.cfx[popover]::backdrop { display: none; }
+
+/* ---- Alert toast (e.g. food order confirmed) ---- */
+.gog-toast {
+  position: fixed; top: 5.5rem; right: 1rem; z-index: 2147483000;
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  width: min(24rem, calc(100vw - 2rem)); padding: 0.9rem 1rem 1.05rem;
+  border: 1px solid rgb(74 222 128 / 0.45); border-radius: 0.9rem; overflow: hidden;
+  background: linear-gradient(135deg, rgb(10 30 18 / 0.97), rgb(14 14 18 / 0.97));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(74 222 128 / 0.1);
+  color: #e8fbe9; animation: gog-toast-in 0.28s ease-out;
+}
+.gog-toast-icon {
+  flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px;
+  background: rgb(74 222 128 / 0.18); color: #4ade80; font-weight: 700;
+}
+.gog-toast-text { flex: 1; min-width: 0; }
+.gog-toast-title { font-weight: 700; font-size: 0.95rem; color: #fff; }
+.gog-toast-body { margin-top: 0.15rem; font-size: 0.85rem; line-height: 1.35; color: #bfe9c6; }
+.gog-toast-close { flex: none; padding: 0.15rem 0.3rem; color: #9ca3af; border-radius: 0.4rem; }
+.gog-toast-close:hover { color: #fff; }
+.gog-toast-timer {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #4ade80;
+  transform-origin: left; animation: gog-toast-timer linear forwards;
+}
+@keyframes gog-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes gog-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (max-width: 640px) { .gog-toast { top: 4.75rem; left: 50%; right: auto; transform: translateX(-50%); animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gog-toast, .gog-toast-timer { animation: none; } }
+
+/* ---- Menu opened from "Order food to your station" ---- */
+.cm-station {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+  max-width: 72rem; margin: 0 auto 1.25rem; padding: 0.75rem 1rem;
+  border: 1px solid rgb(224 165 38 / 0.45); border-radius: 0.9rem;
+  background: rgb(224 165 38 / 0.08); color: #f5e6c4; font-size: 0.9rem;
+}
+.cm-station > span:nth-child(2) { flex: 1 1 16rem; }
+.cm-station a { color: #f0c04a; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.cm-station-error { margin: 0.75rem 0 0; padding: 0.6rem 0.8rem; border-radius: 0.6rem; background: rgb(239 68 68 / 0.12); color: #fca5a5; font-size: 0.875rem; }
+.cm-station-order { border: 0; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; }
+.cm-station-order:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+@media (max-width: 639px) {
+  .cm-picks-foot.is-station { flex-direction: column; align-items: stretch; gap: 0.6rem; }
+  .cm-picks-foot.is-station .cm-station-order { width: 100%; white-space: normal; }
 }

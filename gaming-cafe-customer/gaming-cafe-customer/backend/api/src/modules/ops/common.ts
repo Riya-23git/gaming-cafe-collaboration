@@ -65,10 +65,25 @@ export async function emitSession(sessionId: string): Promise<void> {
   }
 }
 
-export async function emitOrder(orderId: string): Promise<void> {
+/** Announces an order change. Pass `created` when the order was just placed: the event then carries what to show. */
+export async function emitOrder(orderId: string, created?: { byCustomer: boolean }): Promise<void> {
   try {
-    const o = await db().order.findFirst({ where: { id: orderId }, select: { branchId: true, status: true, bookingId: true } });
-    if (o) emit({ type: 'order', branchId: o.branchId, orderId, status: o.status, bookingId: o.bookingId });
+    const o = await db().order.findFirst({
+      where: { id: orderId },
+      select: { branchId: true, status: true, bookingId: true, orderNumber: true, total: true, source: true, booking: { select: { bookingNumber: true, customerName: true, station: { select: { name: true } } } } },
+    });
+    if (o) {
+      emit({
+        type: 'order',
+        branchId: o.branchId,
+        orderId,
+        status: o.status,
+        bookingId: o.bookingId,
+        ...(created
+          ? { created: { orderNumber: o.orderNumber, total: o.total.toFixed(2), source: o.source, byCustomer: created.byCustomer, bookingNumber: o.booking?.bookingNumber ?? null, customer: o.booking?.customerName ?? null, station: o.booking?.station.name ?? null } }
+          : {}),
+      });
+    }
   } catch (err) {
     logger.warn({ orderId, err: (err as Error).message }, 'could not publish order event');
   }

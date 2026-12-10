@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { navigate } from 'vike/client/router';
+import { api, ApiClientError } from '../services/api.js';
 import { inr } from '../lib/format.js';
-import { useFoodCart } from '../lib/food-cart.js';
+import { clearCart, useFoodCart } from '../lib/food-cart.js';
 import { useT } from '../lib/i18n.js';
 import type { MenuCategory } from '../lib/types.js';
 import { Img } from './Img.js';
+import { keepStationToast } from './Toast.js';
 
 /** Emoji + glow colour per item, guessed from the item / category name (used when an item has no photo). */
 const KINDS: Array<{ re: RegExp; icon: string; tone: string }> = [
@@ -34,7 +37,13 @@ export function MenuCarousel({ cats, title: titleProp, as = 'h2', linkTo, varian
   useEffect(() => {
     const r = new URLSearchParams(window.location.search).get('return') ?? '';
     setBack(/^\/checkout\?[^\s]*$/.test(r) ? r : null);
+    // Came from "Order food to your station" on a running session: the picks are sent straight to the kitchen.
+    const st = new URLSearchParams(window.location.search).get('station') ?? '';
+    setStation(/^[A-Za-z0-9_-]{6,40}$/.test(st) ? st : null);
   }, []);
+  const [station, setStation] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   // Open on a category when the URL says so (/menu#menu-snacks).
   useEffect(() => {
     const slug = window.location.hash.replace(/^#menu-/, '');
@@ -47,6 +56,22 @@ export function MenuCarousel({ cats, title: titleProp, as = 'h2', linkTo, varian
   const count = Object.values(cart).reduce((s, q) => s + q, 0);
   const total = all.reduce((s, i) => s + (cart[i.id] ?? 0) * Number(i.price), 0);
 
+  const sendToStation = async () => {
+    if (!station || sending) return;
+    setSending(true);
+    setSendError(null);
+    try {
+      const food = all.filter((i) => (cart[i.id] ?? 0) > 0).map((i) => ({ menuItemId: i.id, quantity: cart[i.id]! }));
+      const r = await api.post<{ orderNumber: string; total: string }>(`/api/v1/me/bookings/${station}/food`, { food });
+      clearCart();
+      keepStationToast({ title: 'Food order confirmed', body: `Order ${r.orderNumber} · ${inr(r.total)} sent to the kitchen. It is added to your bill.` });
+      void navigate(`/account/bookings/${station}`);
+    } catch (e) {
+      setSendError(e instanceof ApiClientError ? e.message : 'Could not send the order. Please try again.');
+      setSending(false);
+    }
+  };
+
   if (variant === 'carousel') return <Strip all={all} title={title} as={as} linkTo={linkTo} />;
   const Title = as;
   const words = title.trim().split(/\s+/);
@@ -58,6 +83,14 @@ export function MenuCarousel({ cats, title: titleProp, as = 'h2', linkTo, varian
         <Title id="cm-title" className="cm-title">{first} <span>{last}</span></Title>
         <p className="cm-sub">{t('cm_sub')}</p>
       </div>
+
+      {station && (
+        <p className="cm-station" role="note">
+          <span aria-hidden>🎮</span>
+          <span>Ordering to your station. Pick your food, then tap <b>Order</b>. You pay at the counter.</span>
+          <a href={`/account/bookings/${station}`}>Back to my session</a>
+        </p>
+      )}
 
       <div className="cm-chips" role="tablist" aria-label="Menu categories">
         <button type="button" role="tab" aria-selected={filter === 'all'} className={`cm-chip${filter === 'all' ? ' is-on' : ''}`} onClick={() => setFilter('all')}><span aria-hidden>🎮</span>{t('cm_all')}</button>
@@ -114,7 +147,7 @@ export function MenuCarousel({ cats, title: titleProp, as = 'h2', linkTo, varian
 
       {/* Your picks: every selected item with its price and quantity, the total, and Next (back to Review when
           the visitor came from checkout, otherwise on to booking). */}
-      {(count > 0 || back) && (
+      {(count > 0 || back || station) && (
         <aside className="cm-picks" aria-labelledby="cm-picks-title">
           <div className="cm-picks-head">
             <h3 id="cm-picks-title"><span aria-hidden>🛒</span>{t('cm_picks')}</h3>
@@ -138,9 +171,16 @@ export function MenuCarousel({ cats, title: titleProp, as = 'h2', linkTo, varian
           ) : (
             <p className="cm-picks-empty">{t('cm_empty')}</p>
           )}
-          <div className="cm-picks-foot">
+          {station && sendError && <p className="cm-station-error" role="alert">{sendError}</p>}
+          <div className={`cm-picks-foot${station ? ' is-station' : ''}`}>
             <p>{t('cm_total')} <strong>{inr(total.toFixed(2))}</strong></p>
-            <a href={back ?? '/book'} className="cm-picks-next">{back ? t('cm_next_review') : t('cm_next_book')}</a>
+            {station ? (
+              <button type="button" className="cm-picks-next cm-station-order" disabled={sending || total <= 0} onClick={() => void sendToStation()}>
+                {sending ? 'Sending…' : `Order for ${inr(total.toFixed(2))} (pay at the counter)`}
+              </button>
+            ) : (
+              <a href={back ?? '/book'} className="cm-picks-next">{back ? t('cm_next_review') : t('cm_next_book')}</a>
+            )}
           </div>
         </aside>
       )}

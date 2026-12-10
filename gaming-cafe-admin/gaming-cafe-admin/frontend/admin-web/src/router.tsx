@@ -11,6 +11,7 @@ import { RouteError } from './components/route-error.js';
 import { LiveAlerts } from './components/live-alerts.js';
 import { SessionAlertCenter } from './components/live-sessions.js';
 import { closeLive } from './services/live.js';
+import { OrderAlerts } from './components/order-alerts.js';
 import { useCafeLogo } from './components/cafe-logo.js';
 import { ConfirmProvider, localDate, ROLE_LABEL, ToastProvider } from './components/admin-ui.js';
 import { NotificationBell } from './components/notifications.js';
@@ -335,6 +336,7 @@ function SignedIn() {
   return (
     <ToastProvider>
     <ConfirmProvider>
+      <OrderAlerts />
       <div className="app-shell">
         {/* Desktop sidebar (collapsible). Below 1024px it is a slide-in drawer. */}
         <aside className={cn('sb hidden md:flex', mini && 'is-collapsed')} aria-label="Sidebar">

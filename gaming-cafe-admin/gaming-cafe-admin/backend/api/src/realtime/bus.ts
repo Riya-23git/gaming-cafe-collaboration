@@ -19,7 +19,7 @@ export const RT_CHANNEL = 'gcs:rt';
 export type RtEvent =
   | { type: 'floor'; branchId: string; stationId?: string }
   | { type: 'booking'; branchId: string; bookingId: string; status: string; userId?: string | null }
-  | { type: 'order'; branchId: string; orderId: string; status: string; bookingId?: string | null }
+  | { type: 'order'; branchId: string; orderId: string; status: string; bookingId?: string | null; created?: OrderCreated }
   | { type: 'payment'; branchId?: string | null; paymentId: string; status: string; bookingId?: string | null; orderId?: string | null; userId?: string | null }
   | { type: 'session'; branchId: string; sessionId: string; bookingId: string; status: string; userId?: string | null }
   | { type: 'session-warning'; branchId: string; sessionId: string; stationId: string; stationName: string; endsAt: string }
@@ -60,6 +60,9 @@ export function route(env: RtEnvelope): Array<{ room: string; event: string; pay
   }
   return out;
 }
+
+/** Set on the 'order' event only when an order was just placed, so screens can announce it. */
+export interface OrderCreated { orderNumber: string; total: string; source: string; byCustomer: boolean; bookingNumber: string | null; customer: string | null; station: string | null }
 
 /** Publish an event for the current tenant (no-op outside a tenant context). Never throws. */
 export async function publish(e: RtEvent): Promise<void> {

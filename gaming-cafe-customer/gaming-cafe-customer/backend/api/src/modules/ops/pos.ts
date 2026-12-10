@@ -413,7 +413,7 @@ export async function addFoodToBooking(bookingId: string, food: PosSaleInput['fo
     createOrder(tx, { branchId: b.branchId, bookingId, sessionId: b.gameSession?.status !== 'ENDED' ? (b.gameSession?.id ?? null) : null, userId: b.userId, source, status: running || b.status === 'COMPLETED' ? 'CONFIRMED' : 'PENDING', food: lines, note: note ?? null, createdById: actor.type === 'STAFF' ? actor.id : null }),
   );
   await audit({ action: 'order.added_to_booking', entityType: 'order', entityId: order.id, after: { bookingId, total: order.total.toFixed(2), source } });
-  await emitOrder(order.id);
+  await emitOrder(order.id, { byCustomer: actor.type === 'CUSTOMER' });
   await emitBooking(bookingId);
   return { orderId: order.id, orderNumber: order.orderNumber, total: order.total.toFixed(2), status: order.status };
 }
