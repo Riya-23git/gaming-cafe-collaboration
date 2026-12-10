@@ -860,7 +860,7 @@ export function GameWorld({ children, stations, eyebrow, ctaTitle, menu }: {
             <p className="gw-tag-name">{s.name}</p>
             <p className="gw-tag-meta">{s.console}</p>
             <p className="gw-tag-price"><strong>{s.price}</strong> / hour</p>
-            <a href={`/book?setup=${encodeURIComponent(s.id)}`} className="gw-tag-btn">Book this pod ▶</a>
+            <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="gw-tag-btn">Book this pod ▶</a>
             <span className="gw-tag-stem" aria-hidden="true" />
           </div>
         ))}

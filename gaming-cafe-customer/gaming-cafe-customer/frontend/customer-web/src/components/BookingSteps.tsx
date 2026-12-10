@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { navigate } from 'vike/client/router';
 import { addDaysIso } from '@gcs/shared';
 import { durationLabel, fmtDate, inr, minuteLabel } from '../lib/format.js';
@@ -53,6 +53,16 @@ function toggleSeat(ws: Win[], m: number, minLen: number): Win[] {
 
 /** Setup type names (same as the admin's Setup management). */
 
+const PHONE_QUERY = '(max-width: 639px)';
+/** True on phone widths. Server render and hydration assume desktop, then it updates. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia(PHONE_QUERY); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 export function BookingSteps({ branches, rules, stations, today, nowMinute: _nowMinute, initial }: {
   branches: Branch[];
   rules: BookingRules;
@@ -64,13 +74,15 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   const t = useT();
   const step = Math.max(15, rules.slotIncrementMinutes);
   const one = Math.max(step, rules.minBookingMinutes, 60);
+  /** Longest single session the customer can pick: 4 hours. */
+  const maxLen = Math.min(rules.maxBookingMinutes, 240);
   const durations = useMemo(() => {
     const out: number[] = [];
-    for (let d = Math.max(step, rules.minBookingMinutes); d <= Math.min(rules.maxBookingMinutes, 480); d += step) if (d % 60 === 0) out.push(d);
+    for (let d = Math.max(step, rules.minBookingMinutes); d <= maxLen; d += step) if (d % 60 === 0) out.push(d);
     return out.length ? out : [one];
-  }, [rules, step, one]);
+  }, [rules, step, one, maxLen]);
   const lastDate = addDaysIso(today, rules.maxAdvanceDays);
-  const dates = useMemo(() => Array.from({ length: Math.min(rules.maxAdvanceDays, 13) + 1 }, (_, i) => addDaysIso(today, i)), [today, rules.maxAdvanceDays]);
+  const dates = useMemo(() => Array.from({ length: rules.maxAdvanceDays + 1 }, (_, i) => addDaysIso(today, i)), [today, rules.maxAdvanceDays]);
   const branchId = initial?.branchId ?? (branches.length === 1 ? branches[0]!.id : '');
 
   // Active setups created in the admin (Station setup). A link from a game card (/book?game=…) preselects its setup.
@@ -88,7 +100,7 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   const live = (id: string) => sched.data?.stations.find((s) => s.id === id);
   const chosen = setups.find((s) => s.id === stationId);
   const chosenLive = live(stationId);
-  const fits = (s: ScheduleStation | undefined, from: number, len: number) => Boolean(s && len <= rules.maxBookingMinutes && setupFreeFor(s, from, from + len, now));
+  const fits = (s: ScheduleStation | undefined, from: number, len: number) => Boolean(s && len <= maxLen && setupFreeFor(s, from, from + len, now));
   // Sessions still free on this setup (the schedule refreshes live; one taken meanwhile drops out and is reported).
   const liveWins = wins.filter((w) => fits(chosenLive, w.start, w.duration));
   const lostWins = chosenLive ? wins.filter((w) => !fits(chosenLive, w.start, w.duration)) : [];
@@ -101,7 +113,15 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
       .map((s) => ({ id: s.id, name: s.name }));
 
   /** Tap a seat: a free hour is added (joined to a session next to it); a selected hour is taken out again. */
-  const pick = (m: number) => { setSuggest(null); setWins(toggleSeat(liveWins, m, Math.min(one, 60))); };
+  const [tooLong, setTooLong] = useState(false);
+  const pick = (m: number) => {
+    setSuggest(null);
+    const next = toggleSeat(liveWins, m, Math.min(one, 60));
+    // Joining seats can't make one session longer than 4 hours.
+    if (next.some((w) => w.duration > maxLen)) { setTooLong(true); return; }
+    setTooLong(false);
+    setWins(next);
+  };
   /** A booked seat: say so and offer only the setups that are free for that time. */
   const tapBooked = (m: number) => setSuggest({ from: m, to: m + 60, options: alternativesFor(m, 60) });
   const chooseSetup = (id: string, keepWindow?: { from: number; len: number }) => {
@@ -167,6 +187,14 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   const totalMinutes = liveWins.reduce((n, w) => n + w.duration, 0);
 
   const strip = useRef<HTMLDivElement>(null);
+  const lastSetup = useRef(stationId);
+  useEffect(() => {
+    if (lastSetup.current === stationId) return;
+    lastSetup.current = stationId;
+    if (!window.matchMedia(PHONE_QUERY).matches) return;
+    const t = window.setTimeout(() => document.querySelector('.bk-setup.is-on')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    return () => window.clearTimeout(t);
+  }, [stationId]);
   const scrollDates = (dir: number) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: 'smooth' });
   const day = (d: string) => (d === today ? t('today') : d === addDaysIso(today, 1) ? t('tomorrow') : fmtDate(`${d}T12:00:00Z`, 'UTC', { weekday: 'short' }, t.locale));
   const dayNum = (d: string) => fmtDate(`${d}T12:00:00Z`, 'UTC', { day: 'numeric', month: 'short' }, t.locale);
@@ -190,43 +218,11 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
     void navigate(`/checkout?${q}`);
   };
 
-  return (
-    <form action="/book" method="get" onSubmit={submit} className="bk bk-setupflow" aria-label={t('book_title')}>
-      <input type="hidden" name="setup" value={stationId} />
-      <input type="hidden" name="date" value={date} />
-
-      {/* 1. Setup */}
-      <fieldset className="bk-step bk-step-setup">
-        <legend className="bk-step-title"><span>1</span>Select setup</legend>
-        {setups.length ? (
-          <div className="bk-setups" role="radiogroup" aria-label="Setup">
-            {setups.map((s, i) => {
-              const free = freeHours(s.id);
-              const on = s.id === stationId;
-              const badge = free === null ? '…' : free < 0 ? 'Not available' : free === 0 ? 'Fully booked' : `${free} ${free === 1 ? 'slot' : 'slots'} free`;
-              return (
-                <button key={s.id} type="button" role="radio" aria-checked={on} className={`bk-setup${on ? ' is-on' : ''}`} onClick={() => chooseSetup(s.id)}>
-                  <img className="bk-setup-img" src={s.images?.[0] || DEFAULT_IMG} alt="" loading="lazy" />
-                  <span className="bk-setup-body">
-                    <span className="bk-setup-name">{s.name}{!/setup/i.test(s.name) && <small className="bk-setup-no">Setup {i + 1}</small>}</span>
-                    <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} className="bk-setup-tags" />
-                    {s.description && <span className="bk-setup-desc">{s.description}</span>}
-                    <span className="bk-setup-foot">
-                      <span className="bk-setup-price">{inr(s.basePricePerHour)}<small>/hour</small></span>
-                      <span className={`bk-setup-badge ${free === null ? '' : free > 0 ? 'is-free' : 'is-full'}`}>{badge}</span>
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="bk-closed">No setups are taking bookings right now.</p>
-        )}
-      </fieldset>
-
-      {/* 2. Date */}
-      <fieldset className="bk-step bk-step-when">
+  // Phone: the date and slots open right under the tapped setup card (Setup 1 → under Setup 1, and so on).
+  const phone = usePhone();
+  const inline = phone && Boolean(chosen);
+  const dateStep = (
+      <fieldset id="bk-date" className="bk-step bk-step-when">
         <legend className="bk-step-title"><span>2</span>Select date</legend>
         <div className="bk-dates-wrap">
           <button type="button" className="bk-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>
@@ -240,22 +236,18 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
           </div>
           <button type="button" className="bk-arrow" aria-label="Later dates" onClick={() => scrollDates(1)}>›</button>
         </div>
-        <label className="bk-cal">
-          <span>Or pick from calendar</span>
-          <input type="date" value={date} min={today} max={lastDate} onChange={(ev) => { const v = ev.target.value; if (v && v >= today && v <= lastDate) pickDate(v); }} />
-        </label>
       </fieldset>
-
-      {/* 3. That setup's slots */}
+  );
+  const slotsStep = (
       <fieldset className="bk-step bk-step-slots">
         <legend className="bk-step-title"><span>3</span>{chosen ? `${chosen.name} · slots on ${dayNum(date)}` : 'Check slots'}</legend>
-        {chosen && <p className="bk-hint bk-multi-hint">Tap one or more green seats. Seats next to each other become one session; separate times become separate bookings. Tap a purple seat to remove it.</p>}
         {lostWins.length > 0 && <p className="bk-suggest" role="alert">{lostWins.map((w) => `${minuteLabel(w.start)} – ${minuteLabel(w.start + w.duration)}`).join(', ')} {lostWins.length === 1 ? 'was' : 'were'} just booked by someone else and removed from your selection.</p>}
         {chosen ? (
-          <SlotTimeline data={sched.data} error={sched.error} stationId={chosen.id} start={-1} duration={0} windows={liveWins} onPick={pick} onBooked={tapBooked} />
+          <SlotTimeline data={sched.data} error={sched.error} stationId={chosen.id} start={-1} duration={0} windows={liveWins} onPick={pick} onBooked={tapBooked} compact={phone} />
         ) : (
           <p className="bk-hint">Select a setup above to see its free and booked slots.</p>
         )}
+        {tooLong && <p className="bk-suggest" role="alert">One session can be up to 4 hours. Tap a separate time to add another session.</p>}
         {suggest && (
           <div className="bk-suggest" role="alert">
             <p>{slotTakenText(suggest.options)}</p>
@@ -271,6 +263,49 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
           </div>
         )}
       </fieldset>
+  );
+
+  return (
+    <form action="/book" method="get" onSubmit={submit} className="bk bk-setupflow" aria-label={t('book_title')}>
+      <input type="hidden" name="setup" value={stationId} />
+      <input type="hidden" name="date" value={date} />
+
+      {/* 1. Setup */}
+      <fieldset className="bk-step bk-step-setup">
+        <legend className="bk-step-title"><span>1</span>Select setup</legend>
+        {setups.length ? (
+          <div className="bk-setups" role="radiogroup" aria-label="Setup">
+            {setups.map((s, i) => {
+              const free = freeHours(s.id);
+              const on = s.id === stationId;
+              const badge = free === null ? '…' : free < 0 ? 'Not available' : free === 0 ? 'Fully booked' : `${free} ${free === 1 ? 'slot' : 'slots'} free`;
+              return (
+                <Fragment key={s.id}>
+                <button type="button" role="radio" aria-checked={on} className={`bk-setup${on ? ' is-on' : ''}`} onClick={() => chooseSetup(s.id)}>
+                  <img className="bk-setup-img" src={s.images?.[0] || DEFAULT_IMG} alt="" loading="lazy" />
+                  <span className="bk-setup-body">
+                    <span className="bk-setup-name">{s.name}{!/setup/i.test(s.name) && <small className="bk-setup-no">Setup {i + 1}</small>}</span>
+                    <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} className="bk-setup-tags" />
+                    {s.description && <span className="bk-setup-desc">{s.description}</span>}
+                    <span className="bk-setup-foot">
+                      <span className="bk-setup-price">{inr(s.basePricePerHour)}<small>/hour</small></span>
+                      <span className={`bk-setup-badge ${free === null ? '' : free > 0 ? 'is-free' : 'is-full'}`}>{badge}</span>
+                    </span>
+                  </span>
+                </button>
+                {on && inline && <div className="bk-inline">{dateStep}{slotsStep}</div>}
+                </Fragment>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="bk-closed">No setups are taking bookings right now.</p>
+        )}
+      </fieldset>
+
+      {/* 2. Date and 3. that setup's slots (on phone they open under the chosen setup card instead) */}
+      {!inline && dateStep}
+      {!inline && slotsStep}
 
       {/* 4. Sessions (start + duration each), players, price */}
       <fieldset className="bk-step bk-step-details" disabled={!chosen}>
@@ -280,47 +315,40 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
         ) : (
           <div className="bk-sessions">
             {liveWins.map((w, i) => (
-              <div key={w.start} className="bk-session">
-                <div className="bk-session-head">
-                  <strong>{liveWins.length > 1 ? `Session ${i + 1}` : 'Your session'}</strong>
-                  <span>{minuteLabel(w.start)} – {minuteLabel(w.start + w.duration)}{price && price.key === priceKey && price.each[i] ? ` · ${inr(price.each[i]!)}` : ''}</span>
-                  <button type="button" className="bk-session-x" onClick={() => removeWin(i)} aria-label={`Remove ${minuteLabel(w.start)} session`}>Remove</button>
+              <div key={w.start} className="bk-sess">
+                {liveWins.length > 1 && <span className="bk-sess-no" aria-hidden>{i + 1}</span>}
+                <div className="bk-sess-start">
+                  <label className="bk-label" htmlFor={`bk-st-${i}`}>Start time</label>
+                  <select id={`bk-st-${i}`} className="bk-select" value={String(w.start)} onChange={(ev) => editWin(i, { ...w, start: Number(ev.target.value) })}>
+                    {startsFor(i).map((m) => <option key={m} value={m}>{minuteLabel(m)}</option>)}
+                  </select>
                 </div>
-                <div className="bk-row bk-row-details">
-                  <div className="bk-field">
-                    <label className="bk-label" htmlFor={`bk-st-${i}`}>Start time</label>
-                    <select id={`bk-st-${i}`} className="bk-select" value={String(w.start)} onChange={(ev) => editWin(i, { ...w, start: Number(ev.target.value) })}>
-                      {startsFor(i).map((m) => <option key={m} value={m}>{minuteLabel(m)}</option>)}
-                    </select>
-                  </div>
-                  <div className="bk-field">
-                    <span className="bk-label" id={`bk-du-l-${i}`}>Duration</span>
-                    <div className="bk-chips" role="radiogroup" aria-labelledby={`bk-du-l-${i}`}>
-                      {durations.map((d) => {
-                        const ok = lenOk(i, d);
-                        return (
-                          <button key={d} type="button" role="radio" aria-checked={w.duration === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot or your next session'} className={`bk-chip${w.duration === d ? ' is-on' : ''}`} onClick={() => editWin(i, { ...w, duration: d })}>
-                            {durationLabel(d, t.locale)}
-                          </button>
-                        );
-                      })}
-                    </div>
+                <div className="bk-sess-dur">
+                  <span className="bk-label" id={`bk-du-l-${i}`}>Duration</span>
+                  <div className="bk-sess-chips" role="radiogroup" aria-labelledby={`bk-du-l-${i}`}>
+                    {durations.map((d) => {
+                      const ok = lenOk(i, d);
+                      return (
+                        <button key={d} type="button" role="radio" aria-checked={w.duration === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot or your next session'} className={`bk-chip${w.duration === d ? ' is-on' : ''}`} onClick={() => editWin(i, { ...w, duration: d })}>
+                          {durationLabel(d, t.locale)}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+                <button type="button" className="bk-sess-x" onClick={() => removeWin(i)} aria-label={`Remove ${minuteLabel(w.start)} session`} title="Remove">✕</button>
               </div>
             ))}
-            {liveWins.length < 6 && <button type="button" className="bk-add-session" onClick={addWin}>+ Add another time</button>}
+            {liveWins.length < 6 && <button type="button" className="bk-add-link" onClick={addWin}>+ Add another time</button>}
           </div>
         )}
-        <div className="bk-row bk-row-details">
-          <div className="bk-field">
-            <span className="bk-label" id="bk-pl-l">{t('book_players')}</span>
-            <div className="bk-chips" role="radiogroup" aria-labelledby="bk-pl-l">
-              {PLAYERS.map((n) => {
-                const ok = !chosen || n <= chosen.maxPlayers;
-                return <button key={n} type="button" role="radio" aria-checked={players === n} disabled={!ok} className={`bk-chip bk-chip-round${players === n ? ' is-on' : ''}`} onClick={() => setPlayers(n)}>{n}</button>;
-              })}
-            </div>
+        <div className="bk-players">
+          <span className="bk-label" id="bk-pl-l">{t('book_players')}</span>
+          <div className="bk-chips" role="radiogroup" aria-labelledby="bk-pl-l">
+            {PLAYERS.map((n) => {
+              const ok = !chosen || n <= chosen.maxPlayers;
+              return <button key={n} type="button" role="radio" aria-checked={players === n} disabled={!ok} className={`bk-chip bk-chip-round${players === n ? ' is-on' : ''}`} onClick={() => setPlayers(n)}>{n}</button>;
+            })}
           </div>
         </div>
         {chosen && liveWins.length > 0 && (

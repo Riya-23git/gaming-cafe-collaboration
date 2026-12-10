@@ -3671,3 +3671,184 @@ html[data-world] .site-bg header.fixed.gog-header {
 .setup-tags > span { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.3; color: var(--color-ink, #f4efe4); background: color-mix(in oklab, var(--brand-primary, #d4a64a) 14%, transparent); border: 1px solid color-mix(in oklab, var(--brand-primary, #d4a64a) 35%, transparent); white-space: nowrap; }
 .bk-setup-tags { margin: 0.15rem 0; }
 .bk-setup-tags > span { font-size: 0.7rem; padding: 0.18rem 0.5rem; }
+
+/* Date step scrolled into view from a setup link: clear the sticky header */
+.bk-step-when { scroll-margin-top: 6.5rem; }
+
+/* Phone: date + slots open right under the tapped setup card */
+.bk-inline { display: grid; gap: 0.75rem; margin: -0.25rem 0 0.35rem; padding: 0.75rem 0 0 0.6rem; border-left: 2px solid rgb(246 196 83 / 0.55); animation: bk-inline-in 0.25s ease-out; }
+.bk-inline > .bk-step { margin: 0; padding: 0.9rem 0.75rem; }
+.bk-setupflow .bk-setup { scroll-margin-top: 6rem; }
+@keyframes bk-inline-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bk-inline { animation: none; } }
+/* keep the inline block (and the cards) inside the phone width: fieldsets default to min-content width */
+@media (max-width: 639px) { .bk-setupflow .bk-setups { grid-template-columns: minmax(0, 1fr); } }
+.bk-inline { min-width: 0; max-width: 100%; }
+.bk-inline > fieldset { min-inline-size: 0; min-width: 0; max-width: 100%; }
+
+/* Phone slot map: 4 seats per row (aisle after the 2nd), roomier seats and time labels */
+.tl-compact .tl-bar .tl-cell:nth-child(3) { margin-right: 0; }
+.tl-compact .tl-bar .tl-cell:nth-child(2) { margin-right: 0.7rem; }
+.tl-compact .tl-bar { gap: 0.35rem; }
+.tl-compact .tl-cell { max-width: 3.4rem; }
+.tl-compact .tl-seat-time { left: 14%; right: 14%; font-size: 0.66rem; }
+.tl-compact .tl-row { grid-template-columns: 2.3rem minmax(0, 1fr) 2.3rem; gap: 0.25rem; margin-bottom: 0.7rem; }
+@media (max-width: 639px) {
+  .bk-inline { padding-left: 0.4rem; }
+  .bk-inline > .bk-step { padding: 0.85rem 0.5rem; }
+  .bk-inline .tl { padding: 1rem 0.35rem 0.85rem; }
+}
+/* phone slot map: start label on the left only (it carries am/pm), the seats get the rest */
+.tl-compact .tl-row { grid-template-columns: 2rem minmax(0, 1fr); gap: 0.3rem; }
+.tl-compact .tl-row > .tl-rowlabel:last-child { display: none; }
+.tl-compact .tl-rowlabel { font-size: 0.62rem; text-align: left; }
+@media (max-width: 639px) {
+  .bk-setupflow .bk-step-setup { padding-left: 0.6rem; padding-right: 0.6rem; }
+  .bk-inline { padding-left: 0.3rem; }
+}
+
+/* ---- Booking page alignment across phone / tablet / desktop ---- */
+/* Setup cards always fill the row: 3 across on tablet and desktop, no empty gap or lone card */
+@media (min-width: 640px) {
+  .bk-setupflow .bk-setups { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .bk-setupflow .bk-setup-img { aspect-ratio: 16 / 10; width: 100%; object-fit: cover; }
+}
+/* Seat map: keep the hour labels close to the seats on wide screens */
+.tl-row { max-width: 44rem; margin-inline: auto; }
+.tl-legend { max-width: 44rem; margin-inline: auto; }
+/* Calendar box sits under the date strip, lined up with it */
+.bk-setupflow .bk-cal { margin-top: 0.85rem; }
+@media (min-width: 640px) { .bk-setupflow .bk-cal { padding-left: 3rem; } }
+@media (max-width: 639px) {
+  /* Phone: show about three dates at once */
+  .bk-setupflow .bk-dates { gap: 0.45rem; }
+  .bk-setupflow .bk-date { min-width: 4.4rem; padding: 0.55rem 0.5rem; }
+  .bk-setupflow .bk-date-day { font-size: 0.7rem; letter-spacing: 0.04em; }
+  .bk-setupflow .bk-date-num { font-size: 0.7rem; }
+  /* Step titles fit on one line */
+  .bk-setupflow .bk-step-title { font-size: 0.88rem; letter-spacing: 0.07em; gap: 0.55rem; }
+  .bk-inline .bk-step-title { font-size: 0.8rem; letter-spacing: 0.05em; }
+}
+/* Tablet: price and availability badge stack the same way on every card */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .bk-setupflow .bk-setup-foot { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+}
+/* Session card head now only holds the Remove link */
+.bk-setupflow .bk-session-head { justify-content: flex-end; }
+
+/* ---- Book page header: no café-name kicker, tighter lines, one-line title on phone ---- */
+.bk-hero { padding: 6.5rem 0 2.75rem; }
+.bk-hero .bk-title { margin-top: 0; }
+.bk-hero .bk-title::before { margin-bottom: 0.35rem !important; }
+.bk-hero .bk-sub { margin-top: 0.55rem; }
+@media (max-width: 639px) {
+  .bk-hero { padding: 5.5rem 0 2rem; }
+  .bk-hero .bk-title { white-space: nowrap; font-size: clamp(1.45rem, 8vw, 2.4rem); letter-spacing: 0.01em; }
+  .bk-hero .bk-sub { font-size: 0.95rem; }
+}
+
+/* ---- Stations page: smaller gap under the header, three big setup cards filling the row ---- */
+.stations-page > header > div:last-child { padding-top: 6.5rem; padding-bottom: 1.5rem; }
+.stations-page > header h1 { font-size: clamp(2.2rem, 5vw, 3.75rem); }
+.stations-page > header p { margin-top: 0.6rem; }
+@media (min-width: 768px) { .stations-page > header > div:last-child { padding-top: 7.5rem; padding-bottom: 2rem; } }
+.stations-grid { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .stations-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) { .stations-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; } }
+.stations-grid > li > a h3 { font-size: 1.3rem; }
+
+/* ---- Games section: five game clips with name, consoles and Book now ---- */
+.gclips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+.gclip { position: relative; overflow: hidden; aspect-ratio: 3 / 4.4; border-radius: 1.4rem; border: 1px solid rgb(246 196 83 / 0.35); background: #050507; box-shadow: 0 24px 50px -28px rgb(0 0 0 / 0.9); isolation: isolate; transition: border-color 0.25s ease, transform 0.25s ease; scroll-margin-top: 6rem; }
+.gclip:hover, .gclip:target { border-color: #f6c453; transform: translateY(-3px); box-shadow: 0 0 0 1px rgb(246 196 83 / 0.4), 0 24px 50px -24px rgb(246 196 83 / 0.45); }
+.gclip-media { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; }
+.gclip:hover .gclip-media { transform: scale(1.05); }
+.gclip-fallback { background: radial-gradient(circle at 30% 20%, rgb(246 196 83 / 0.3), transparent 60%), #0b0b10; }
+.gclip::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / 0.05) 35%, rgb(0 0 0 / 0.55) 62%, rgb(0 0 0 / 0.92)); }
+.gclip-body { position: absolute; inset: auto 0 0; display: grid; gap: 0.55rem; padding: 1rem; }
+.gclip-title { font-family: var(--font-stat); font-weight: 800; font-size: 1.2rem; line-height: 1.1; color: #fff; text-shadow: 0 2px 12px rgb(0 0 0 / 0.8); }
+.gclip-consoles { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.gclip-consoles span { padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; color: #ffe39a; background: rgb(0 0 0 / 0.55); border: 1px solid rgb(246 196 83 / 0.45); white-space: nowrap; }
+.gclip-book { display: flex; align-items: center; justify-content: center; gap: 0.4rem; height: 2.6rem; border-radius: 999px; font-family: var(--font-stat); font-weight: 800; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: #1a1205; background: linear-gradient(135deg, #e0a526, #f6c453); box-shadow: 0 10px 24px -12px rgb(246 196 83 / 0.9); transition: transform 0.2s ease, filter 0.2s ease; }
+.gclip-book:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.gclip-book:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 1100px) { .gclips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 639px) {
+  /* Phone: swipe through the games */
+  .gclips { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 0.8rem; padding-bottom: 0.5rem; margin-inline: -1.25rem; padding-inline: 1.25rem; scrollbar-width: none; }
+  .gclips::-webkit-scrollbar { display: none; }
+  .gclip { flex: 0 0 72%; scroll-snap-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { .gclip, .gclip-media, .gclip-book { transition: none; } .gclip:hover .gclip-media { transform: none; } }
+@media (min-width: 640px) and (max-width: 1100px) {
+  .gclips { display: flex; flex-wrap: wrap; justify-content: center; }
+  .gclip { flex: 0 0 calc((100% - 2rem) / 3); }
+}
+/* Shorter Book header: the panel starts right under the subtitle instead of overlapping it */
+.bk-page .bk-panel { margin-top: 0; }
+.bk-hero { padding-bottom: 1.5rem; }
+@media (max-width: 639px) { .bk-hero { padding-bottom: 1.25rem; } }
+
+/* ---- Step 4 simplified: one compact row per session, players on its own line ---- */
+.bk-setupflow .bk-sessions { display: grid; gap: 0.6rem; }
+.bk-sess { display: grid; grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) auto; grid-template-areas: "start dur x"; align-items: end; gap: 0.6rem 1.25rem; padding: 0.85rem 1rem; border-radius: 1rem; border: 1px solid rgb(139 92 246 / 0.4); background: rgb(139 92 246 / 0.08); }
+.bk-sess:has(.bk-sess-no) { grid-template-columns: auto minmax(9rem, 13rem) minmax(0, 1fr) auto; grid-template-areas: "no start dur x"; }
+.bk-sess-no { grid-area: no; align-self: center; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; font-size: 0.8rem; font-weight: 800; color: #fff; background: #8b5cf6; }
+.bk-sess-start { grid-area: start; display: grid; gap: 0.35rem; min-width: 0; }
+.bk-sess-start .bk-select { width: 100%; }
+.bk-sess-dur { grid-area: dur; display: grid; gap: 0.35rem; min-width: 0; }
+.bk-sess-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 4.5rem)); gap: 0.45rem; }
+.bk-sess-chips .bk-chip { width: 100%; min-width: 0; padding-inline: 0.25rem; }
+.bk-sess-x { grid-area: x; align-self: center; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; font-size: 0.95rem; color: #fca5a5; border: 1px solid rgb(252 165 165 / 0.35); background: transparent; transition: background-color 0.2s ease, color 0.2s ease; }
+.bk-sess-x:hover { color: #fff; background: rgb(220 53 69 / 0.35); }
+.bk-sess-x:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }
+.bk-add-link { justify-self: start; padding: 0.25rem 0.1rem; font-size: 0.88rem; font-weight: 700; color: #f6c453; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(246 196 83 / 0.45); }
+.bk-add-link:hover { color: #ffe39a; }
+.bk-players { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 1rem; }
+.bk-players .bk-label { margin: 0; }
+@media (max-width: 639px) {
+  .bk-sess, .bk-sess:has(.bk-sess-no) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "start x" "dur dur"; padding: 0.75rem; gap: 0.6rem; }
+  .bk-sess-no { display: none; }
+  .bk-sess-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bk-sess-x { align-self: end; }
+  .bk-players { justify-content: space-between; }
+}
+
+/* Phone: the session timer pill sits centred under the header, so it never covers page buttons at the bottom
+   (e.g. "Continue to confirm"). Tablet/desktop keep it bottom-right. */
+@media (max-width: 639px) {
+  .ls-pill {
+    top: calc(5rem + env(safe-area-inset-top, 0px)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+    gap: 0.45rem; padding: 0.4rem 0.85rem; font-size: 0.95rem; white-space: nowrap;
+  }
+  .ls-pill > span:last-child { font-size: 0.8em; transform: rotate(180deg); } /* arrow points down: the card opens below */
+}
+@media (max-width: 639px) {
+  /* The open session card drops down from the same spot under the header */
+  .ls-card { top: calc(5rem + env(safe-area-inset-top, 0px)); bottom: auto; max-height: calc(100dvh - 6rem); overflow-y: auto; animation-name: ls-in-top; }
+}
+@keyframes ls-in-top { from { opacity: 0; transform: translateY(-12px); } }
+
+/* ---- Session timer inside the navbar ---- */
+.ls-nav-slot { display: contents; }
+.ls-pill.ls-pill-nav {
+  position: static; transform: none; inset: auto; height: 2.5rem; padding: 0 0.85rem; gap: 0.45rem;
+  font-size: 0.95rem; white-space: nowrap; box-shadow: 0 0 18px -8px rgb(var(--ls) / 0.9);
+}
+.ls-pill.ls-pill-nav > span:last-child { font-size: 0.75em; transform: none; }
+/* The open card drops down under the navbar on every screen */
+.ls-card { top: calc(5.25rem + env(safe-area-inset-top, 0px)); bottom: auto; max-height: calc(100dvh - 6.5rem); overflow-y: auto; animation-name: ls-in-top; }
+@media (min-width: 640px) { .ls-card { top: 5.75rem; bottom: auto; } }
+@media (max-width: 639px) {
+  .ls-pill.ls-pill-nav { height: 2.25rem; padding: 0 0.65rem; font-size: 0.85rem; gap: 0.35rem; }
+  /* Narrow navbar: while the timer shows, Book Now keeps just its calendar icon */
+  .gog-header-actions:has(.ls-pill-nav) .gog-header-book-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .gog-header-actions:has(.ls-pill-nav) .gog-header-book { padding-inline: 0.7rem; gap: 0; }
+}
+@media (max-width: 639px) {
+  .gog-header-actions:has(.ls-pill-nav) .gog-header-book { width: 2.4rem; height: 2.4rem; padding: 0; justify-content: center; border-radius: 999px; }
+  .gog-header-actions:has(.ls-pill-nav) .gog-header-book-ic { display: block; width: 1.15rem; height: 1.15rem; }
+}
+@media (max-width: 639px) {
+  .site-bg header .gog-header-actions:has(.ls-pill-nav) .gog-header-book .gog-header-book-ic { display: block; width: 1.3rem; height: 1.3rem; min-width: 1.3rem; }
+}

@@ -114,7 +114,7 @@ function Row({ s, timeZone, index }: { s: LiveStation; timeZone: string; index: 
       >
         {s.code}
       </span>
-      <a href={`/stations/${s.id}`} className="min-w-0 hover:text-brand-2">
+      <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="min-w-0 hover:text-brand-2">
         <span className="block truncate text-sm font-medium">{s.name}</span>
         <span className="block truncate text-xs text-muted">
           {consoleLabel(s.consoleType)}
@@ -142,7 +142,7 @@ function Row({ s, timeZone, index }: { s: LiveStation; timeZone: string; index: 
             ? t('live_in_use')
             : t('live_maint')}
       </span>
-      <a href={`/book?setup=${encodeURIComponent(s.id)}`} className="board-row-book">
+      <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="board-row-book">
         {t('rn_book_now')} <span aria-hidden>→</span>
       </a>
     </li>

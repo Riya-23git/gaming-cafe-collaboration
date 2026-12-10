@@ -5,7 +5,8 @@ import { setupFreeFor, type DaySchedule } from './useDaySchedule.js';
 export type { DaySchedule } from './useDaySchedule.js';
 
 const CELL = 60; // minutes per seat (1-hour slots)
-const ROW = 360; // minutes per row (6 hours = 6 seats)
+const WIDE_ROW = 360; // minutes per row (6 hours = 6 seats)
+const COMPACT_ROW = 240; // phone: 4 seats per row so each seat stays readable
 
 type CellState = 'free' | 'booked' | 'closed' | 'past';
 
@@ -14,7 +15,7 @@ type CellState = 'free' | 'booked' | 'closed' | 'past';
  * own slots, so only the chosen setup's bookings colour the seats. Free seats pick the time; a booked seat is
  * tappable too and asks the page to suggest the other setups free at that time; closed and past seats do nothing.
  */
-export function SlotTimeline({ data, error, stationId, start, duration, windows, onPick, onBooked }: {
+export function SlotTimeline({ data, error, stationId, start, duration, windows, onPick, onBooked, compact }: {
   data: DaySchedule | null;
   error: boolean;
   stationId: string;
@@ -24,7 +25,10 @@ export function SlotTimeline({ data, error, stationId, start, duration, windows,
   windows?: Array<{ start: number; duration: number }>;
   onPick: (minute: number) => void;
   onBooked: (minute: number) => void;
+  /** Narrow space (phone): 4 seats per row instead of 6. */
+  compact?: boolean;
 }) {
+  const ROW = compact ? COMPACT_ROW : WIDE_ROW;
   const t = useT();
   const station = data?.stations.find((s) => s.id === stationId);
 
@@ -49,7 +53,7 @@ export function SlotTimeline({ data, error, stationId, start, duration, windows,
   const isStart = (m: number) => (start >= 0 && m <= start && start < m + CELL) || Boolean(windows?.some((w) => m <= w.start && w.start < m + CELL));
 
   return (
-    <div className="tl">
+    <div className={`tl${compact ? " tl-compact" : ""}`}>
       {rows.map((r) => (
         <div key={r} className="tl-row">
           <span className="tl-rowlabel" aria-hidden>{minuteLabel(r % 1440).replace(':00', '')}</span>

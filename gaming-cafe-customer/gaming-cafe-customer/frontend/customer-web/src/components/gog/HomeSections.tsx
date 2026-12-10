@@ -134,15 +134,15 @@ export function GogSetups({ stations, games }: { stations: Station[]; games: Gam
           const img = stationImage(s, games);
           return (
             <li key={s.id} className="gog-card gog-setup gog-reveal" style={{ animationDelay: `${Math.min(i, 6) * 70}ms` }}>
-              <a href={`/stations/${s.id}`} className="gog-setup-img" tabIndex={-1} aria-hidden>
+              <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="gog-setup-img" tabIndex={-1} aria-hidden>
                 {img ? <Img src={img} alt="" sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw" className="h-full w-full object-cover" /> : <span className="gog-setup-ph"><IconGamepad /></span>}
               </a>
               <div className="gog-setup-body">
                 <p className="gog-setup-no"><IconGamepad /> Setup {String(i + 1).padStart(2, '0')}</p>
-                <h3 className="gog-setup-name"><a href={`/stations/${s.id}`}>{s.name}</a></h3>
+                <h3 className="gog-setup-name"><a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`}>{s.name}</a></h3>
                 <p className="gog-setup-meta">{consoleLabel(s.consoleType)} Gaming Station{s.maxPlayers > 1 ? ` · up to ${s.maxPlayers}` : ''}</p>
                 <p className="gog-setup-price"><strong>{inr(s.basePricePerHour)}</strong> / Hour</p>
-                <a href={`/book?setup=${encodeURIComponent(s.id)}`} className="gog-btn gog-btn-gold gog-btn-sm">Book Now</a>
+                <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="gog-btn gog-btn-gold gog-btn-sm">Book Now</a>
               </div>
             </li>
           );

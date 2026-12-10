@@ -2,6 +2,7 @@ import { useT } from '../lib/i18n.js';
 import { themeKey, themePosterUrl } from '../lib/theme-video.js';
 import type { Game, LiveBoardData, Station } from '../lib/types.js';
 import { Img } from './Img.js';
+import { GameClips } from './GameClips.js';
 import { LiveBoard } from './LiveBoard.js';
 import { Section } from './Section.js';
 
@@ -38,10 +39,9 @@ export function GamesSection({ games, stations, live, timeZone, more = false }: 
           const same = (name: string) => name.trim().toLowerCase() === g.title.trim().toLowerCase();
           const key = themeKey(g.title);
           const img = g.coverImageUrl ?? stations.find((s) => same(s.name))?.images?.[0] ?? (key ? themePosterUrl(key) : '/images/default-station.webp');
-          const board = live.stations.find((s) => same(s.name));
           return (
             <li key={g.id} className={i === 0 ? 'games-bento-big' : ''}>
-              <a href={board ? `#rn-${board.id}` : '#right-now'} className="games-bento-tile" aria-label={`${g.title}: see if it is free right now`}>
+              <a href={`#gc-${g.id}`} className="games-bento-tile" aria-label={`${g.title}: watch the clip and book`}>
                 {img ? <Img src={img} alt={`${g.title}`} sizes={i === 0 ? '(min-width:768px) 50vw, 100vw' : '(min-width:768px) 25vw, 50vw'} className="h-full w-full object-cover" /> : <span aria-hidden className="games-bento-fallback" />}
                 <span className="games-bento-tag">{g.title}</span>
               </a>
@@ -49,12 +49,10 @@ export function GamesSection({ games, stations, live, timeZone, more = false }: 
           );
         })}
       </ul>
-      {/* Right Now (live board) sits inside the games section, right under the bento. */}
-      {live.stations.length > 0 && (
-        <div id="right-now" className="live-strip live-in-games relative z-10 mt-14">
-          <LiveBoard initial={live} timeZone={timeZone} />
-        </div>
-      )}
+      {/* Under the bento: the five games with their clips playing, consoles and Book now. */}
+      <div id="right-now" className="relative z-10 mt-14">
+        <GameClips games={games} />
+      </div>
     </Section>
   );
 }

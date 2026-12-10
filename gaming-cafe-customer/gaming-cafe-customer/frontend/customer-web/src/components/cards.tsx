@@ -26,7 +26,7 @@ export function StationCard({ s, live, className = '', priority }: { s: Station;
   const img = s.images?.[0] ?? '/images/default-station.webp';
   const screen = s.screenSizeInches ? `${Number(s.screenSizeInches)}″ ${s.screenType ?? ''}`.trim() : '';
   return (
-    <a href={`/stations/${s.id}`} className={`group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-line bg-card transition-[border-color,transform] duration-300 hover:-translate-y-1 hover:border-brand/70 focus-visible:-translate-y-1 ${className}`}>
+    <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className={`group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-line bg-card transition-[border-color,transform] duration-300 hover:-translate-y-1 hover:border-brand/70 focus-visible:-translate-y-1 ${className}`}>
       <div className="relative aspect-[4/3] overflow-hidden bg-elevated">
         {img ? (
           <Img src={img} alt={`${s.name} station`} priority={priority} sizes="(min-width:1024px) 25vw, 80vw" width={960} height={720} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />

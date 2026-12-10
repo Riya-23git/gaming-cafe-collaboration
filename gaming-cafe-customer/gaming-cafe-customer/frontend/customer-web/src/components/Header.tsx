@@ -249,9 +249,11 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
           >
             {t('nav_account')}
           </a>
-          <a href="/book" className="gog-header-book">
+          {/* Live session timer (LiveSession puts it here while a session is on) */}
+          <span id="ls-nav-slot" className="ls-nav-slot" />
+          <a href="/book" className="gog-header-book" aria-label={t('nav_book_now')}>
             <IconCalendar className="gog-header-book-ic" />
-            {t('nav_book_now')}
+            <span className="gog-header-book-txt">{t('nav_book_now')}</span>
           </a>
           <button
             ref={toggleRef}

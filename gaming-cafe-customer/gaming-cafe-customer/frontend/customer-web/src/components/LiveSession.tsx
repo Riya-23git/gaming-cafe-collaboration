@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { io, type Socket } from 'socket.io-client';
 import { Button, Modal } from '@gcs/ui';
 import { api, ApiClientError, onSessionChange } from '../services/api.js';
@@ -82,6 +83,9 @@ export function LiveSession({ timeZone }: { timeZone: string }) {
   const [confirmed, setConfirmed] = useState<{ minutes: number; amount: string } | null>(null);
   const [choose, setChoose] = useState<Live | null>(null);
   const [mini, setMini] = useState(true);
+  // The collapsed timer lives in the navbar (Header renders #ls-nav-slot); without it, it floats as before.
+  const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setNavSlot(document.getElementById('ls-nav-slot')); }, []);
   /** Session whose "time is up" dialog was closed without choosing (reopened from the mini timer). */
   const [snooze, setSnooze] = useState<string | null>(null);
   /** Booking the customer just ended here: its "completed" alert is the summary already on screen. */
@@ -210,13 +214,16 @@ export function LiveSession({ timeZone }: { timeZone: string }) {
               <Button size="sm" className="mt-3 w-full" onClick={() => setSnooze(null)}>Time is up: end or continue</Button>
             )}
           </aside>
-        ) : (
-          <button type="button" className={`ls-pill ls-${tone}`} onClick={() => setMini(true)} aria-expanded={false} aria-label="Show your gaming session">
-            <span className="ls-dot" aria-hidden />
-            <span>{card.endsAt ? hms(sec ?? 0) : label}</span>
-            <span aria-hidden>▴</span>
-          </button>
-        );
+        ) : (() => {
+          const pill = (
+            <button type="button" className={`ls-pill ls-${tone}${navSlot ? ' ls-pill-nav' : ''}`} onClick={() => setMini(true)} aria-expanded={false} aria-label="Show your gaming session">
+              <span className="ls-dot" aria-hidden />
+              <span>{card.endsAt ? hms(sec ?? 0) : label}</span>
+              <span aria-hidden>{navSlot ? '▾' : '▴'}</span>
+            </button>
+          );
+          return navSlot ? createPortal(pill, navSlot) : pill;
+        })();
       })()}
 
       {/* Session ended: END SESSION or CONTINUE SESSION. */}

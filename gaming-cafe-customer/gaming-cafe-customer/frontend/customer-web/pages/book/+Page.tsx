@@ -19,7 +19,6 @@ export default function Page() {
       <header className="bk-hero">
         {(d.gameClip || heroKey) && <video className="bk-hero-bg" src={d.gameClip ?? themeVideoUrl(heroKey!)} poster={heroKey ? themePosterUrl(heroKey) : undefined} autoPlay muted loop playsInline aria-hidden="true" />}
         <div className="bk-hero-inner mx-auto max-w-7xl px-5 md:px-8">
-          <p className="bk-kicker">● {d.site.tenant.name}</p>
           <h1 className="bk-title">{t('book_hero')}</h1>
           <p className="bk-sub">{d.game ? `${d.game} · ` : ''}{t('book_hero_sub')}</p>
         </div>
