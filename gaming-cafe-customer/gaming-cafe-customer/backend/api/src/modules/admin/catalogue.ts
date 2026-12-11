@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { quoteSession, zonedTimeToUtc, addDaysIso, type PricingRuleInput } from '@gcs/shared';
+import { loadPriceList } from '../booking/price-list.js';
 import {
   branchSchema,
   gameSchema,
@@ -203,11 +204,13 @@ catalogueRouter.post('/pricing/preview', requirePermission('dashboard:view'), as
   const db = tenantDb();
   const station = await db.station.findFirst({ where: { id: body.stationId } });
   if (!station) throw new AppError('NOT_FOUND', 'Station not found');
-  const [rules, holidays] = await Promise.all([
+  const [rules, holidays, priceList] = await Promise.all([
     db.pricingRule.findMany({ where: { isActive: true } }),
     db.holiday.findMany({ where: { date: { gte: dateOnly(addDaysIso(body.date, -1)), lte: dateOnly(addDaysIso(body.date, 2)) } } }),
+    loadPriceList(db),
   ]);
   const quote = quoteSession({
+    priceList,
     station: { id: station.id, branchId: station.branchId, consoleType: station.consoleType, basePricePerHour: station.basePricePerHour.toFixed(2) },
     rules: rules.map(
       (r): PricingRuleInput => ({

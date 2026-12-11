@@ -14,6 +14,7 @@ import { BOOKING_STATUS_LABEL, BookingStatusBadge, DateRangeFilter, FilterSelect
 import { useLiveQueries } from '../services/live.js';
 import { SlotSeats, type DaySchedule } from '../components/slot-seats.js';
 import { SnackPicker, type SnackCart } from '../components/snack-picker.js';
+import { usePlayerSizes } from '../components/price-list-editor.js';
 
 /*
  * Bookings, payments and coupons for cafe staff. Every action calls the booking/payment engine on the API,
@@ -580,14 +581,18 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   useEffect(() => {
     setF((x) => ({ ...x, durationMinutes: settings.data ? Math.max(settings.data.booking.minBookingMinutes, 60) : x.durationMinutes }));
   }, [settings.data, step]);
-  const durations: number[] = [];
-  for (let d = settings.data?.booking.minBookingMinutes ?? 60; d <= Math.min(settings.data?.booking.maxBookingMinutes ?? 480, 300); d += step) if (d % 30 === 0 || d < 60) durations.push(d);
+  // Time length (30 minutes / 1 hour), picked before the slots: it sets the seat size of the slot map.
+  const canHalf = step <= 30 && (settings.data?.booking.minBookingMinutes ?? 60) <= 30;
+  const [len, setLenState] = useState<30 | 60>(60);
+  const [tooLong, setTooLong] = useState(false);
+  const cell = canHalf ? len : 60;
 
   const active = stations.data?.filter((s) => s.isActive) ?? [];
   const primary = active.find((s) => s.id === picked[0]);
   /** The smallest limit among the picked stations, so every station in a group can take that many players. */
-  const maxPlayers = Math.min(4, ...active.filter((s) => picked.includes(s.id)).map((s) => s.maxPlayers));
-  useEffect(() => { if (f.players > maxPlayers) setF((x) => ({ ...x, players: Math.max(1, maxPlayers) })); }, [maxPlayers, f.players]);
+  // Player buttons: the group sizes on the price list (Pricing); 5 shows only once a 5-person price exists.
+  const sizes = usePlayerSizes();
+  useEffect(() => { if (!sizes.includes(f.players)) setF((x) => ({ ...x, players: sizes[0] ?? 1 })); }, [sizes, f.players]);
 
   const discount = disc.on && Number(disc.value) > 0 && disc.reason.trim().length >= 3 ? { type: disc.type, value: Number(disc.value).toFixed(2), reason: disc.reason.trim() } : null;
   const startMinute = hhmmToMinutes(f.startTime || '00:00');
@@ -701,12 +706,19 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
     setF((x) => ({ ...x, startTime: first ? minutesToHhmm(first.start) : '', durationMinutes: first ? first.duration : x.durationMinutes }));
     setExtra(rest);
   };
-  const minLen = settings.data?.booking.minBookingMinutes ?? 60;
-  /** Tap a seat: free → add that hour (joined to a session next to it); selected → take that hour out. */
-  const tapSeat = (mm: number) => { setTaken(null); applyWins(toggleSeat(wins, mm, minLen)); };
+  /** Longest single session: 4 hours (same as the customer website). */
+  const maxLen = Math.min(settings.data?.booking.maxBookingMinutes ?? 240, 240);
+  /** Tap a seat: free → add that seat (joined to a session next to it); selected → take that seat out. */
+  const tapSeat = (mm: number) => {
+    setTaken(null);
+    const nextWins = toggleSeat(wins, mm, cell);
+    if (nextWins.some((w) => w.duration > maxLen)) { setTooLong(true); return; }
+    setTooLong(false);
+    applyWins(nextWins);
+  };
+  const chooseLen = (l: 30 | 60) => { if (l === len) return; setLenState(l); setTaken(null); setTooLong(false); applyWins([]); };
   /** A length for session i: free on the setup and not running into the next selected session. */
   const lenOk = (i: number, d: number) => { const w = wins[i]!; const nextW = wins[i + 1]; return fits(w.start, d) && (!nextW || w.start + d <= nextW.start); };
-  const setLen = (i: number, d: number) => applyWins(wins.map((w, j) => (j === i ? { ...w, duration: d } : w)));
   const removeWin = (i: number) => applyWins(wins.filter((_, j) => j !== i));
   const allLensOk = wins.length > 0 && wins.every((w, i) => lenOk(i, w.duration));
   const winLabel = (w: Win) => `${to12h(minutesToHhmm(w.start % 1440))} – ${to12h(minutesToHhmm((w.start + w.duration) % 1440))}`;
@@ -760,15 +772,20 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         {stage === 'when' && setup && (
           <section aria-label="Date and time" className="space-y-3">
             <h3 className="nbw-h">{setup.name} · date &amp; start time <button type="button" className="ml-2 text-xs font-semibold normal-case tracking-normal text-gold-300 underline-offset-4 hover:underline" onClick={() => go('setup')}>Change setup</button></h3>
+            <div>
+              <p className="mb-2 text-sm font-medium">Time</p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Time length">
+                {([30, 60] as const).filter((l) => l === 60 || canHalf).map((l) => (
+                  <button key={l} type="button" role="radio" aria-checked={cell === l} className={`${pill(cell === l)} min-w-[7.5rem]`} onClick={() => chooseLen(l)}>{l === 30 ? '30 minutes' : '1 hour'}</button>
+                ))}
+              </div>
+            </div>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
               <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value && e.target.value >= today) { setTaken(null); setF((x) => ({ ...x, date: e.target.value, startTime: '' })); setExtra([]); } }} />}</Field>
-              <PlayerPicker label="Players" value={f.players} max={maxPlayers} error={fe.players} onChange={(n) => set('players', n)} />
             </div>
-            <p className="text-sm font-medium">
-              Time slots{' '}
-              <span className="font-normal text-muted">· tap one or more green seats (tap again to remove). Seats next to each other join into one session.</span>
-            </p>
-            <SlotSeats date={f.date} stationIds={picked} start={null} duration={0} windows={wins} onPick={tapSeat} onBooked={(minute, options) => setTaken({ minute, options })} />
+            <p className="text-sm font-medium">{cell === 30 ? '30-minute' : '1-hour'} slots</p>
+            <SlotSeats date={f.date} stationIds={picked} start={null} duration={0} windows={wins} cell={cell} onPick={tapSeat} onBooked={(minute, options) => setTaken({ minute, options })} />
+            {tooLong && <p className="text-sm text-warning" role="alert">One session can be up to 4 hours. Tap a separate time to add another session.</p>}
             {wins.length > 0 && (
               <div className="nbw-wins" aria-live="polite">
                 <span className="nbw-wins-title">{wins.length === 1 ? '1 session' : `${wins.length} sessions`} · {durLabel(totalMinutes)}</span>
@@ -783,7 +800,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
                 {taken.options.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {taken.options.map((o) => (
-                      <button key={o.id} type="button" className={pill(false)} onClick={() => { setPicked([o.id]); setTaken(null); applyWins([{ start: taken.minute, duration: durations[0] ?? 60 }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
+                      <button key={o.id} type="button" className={pill(false)} onClick={() => { setPicked([o.id]); setTaken(null); applyWins([{ start: taken.minute, duration: cell }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
                     ))}
                   </div>
                 )}
@@ -794,20 +811,15 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         )}
 
         {stage === 'duration' && setup && wins.length > 0 && (
-          <section aria-label="Duration" className="space-y-4">
-            <h3 className="nbw-h">How long?{wins.length > 1 && <span className="ml-2 text-xs font-normal normal-case tracking-normal text-muted">· set each session</span>}</h3>
+          <section aria-label="Players and total" className="space-y-4">
+            <h3 className="nbw-h">Players &amp; total</h3>
+            <PlayerPicker label="Players" value={f.players} options={sizes} error={fe.players} onChange={(n) => set('players', n)} />
             {wins.map((w, i) => (
               <div key={w.start} className="nbw-sess">
                 <div className="nbw-sess-head">
                   <strong>{wins.length > 1 ? `Session ${i + 1}` : 'Session'}</strong>
                   <span>{winLabel(w)} · {durLabel(w.duration)}</span>
                   {wins.length > 1 && <button type="button" onClick={() => removeWin(i)}>Remove</button>}
-                </div>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Duration of session ${i + 1}`}>
-                  {durations.map((d) => {
-                    const ok = lenOk(i, d);
-                    return <button key={d} type="button" role="radio" aria-checked={w.duration === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot, another session or closing time'} className={`${pill(w.duration === d)} disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through`} onClick={() => setLen(i, d)}>{durLabel(d)}</button>;
-                  })}
                 </div>
               </div>
             ))}
@@ -825,7 +837,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
               ) : !quote || pricing ? (
                 <p className="text-sm text-muted"><Spinner /> Checking {setup.name} is free for every session…</p>
               ) : (
-                <p className="nbw-ok">✓ {setup.name} is free for {wins.length === 1 ? winLabel(wins[0]!) : `all ${wins.length} sessions`} · {rupees(quote.gamingAmount)}</p>
+                <p className="nbw-ok">✓ {setup.name} is free for {wins.length === 1 ? winLabel(wins[0]!) : `all ${wins.length} sessions`} · {f.players} {f.players === 1 ? 'person' : 'persons'} · Total {rupees(quote.gamingAmount)}</p>
               )}
             </div>
           </section>
@@ -945,22 +957,21 @@ function mergeWins(ws: Win[]): Win[] {
   }
   return out;
 }
-const SEAT = 60;
-/** Seat tap: a selected hour comes out of its session (splitting it if needed); a free hour is added and joined. */
-function toggleSeat(ws: Win[], m: number, minLen: number): Win[] {
-  const hit = ws.find((w) => w.start < m + SEAT && w.start + w.duration > m);
-  if (!hit) return ws.length >= 6 ? ws : mergeWins([...ws, { start: m, duration: SEAT }]);
+/** Seat tap (seats of `seat` minutes): a selected seat comes out of its session (splitting it if needed); a free seat is added and joined. */
+function toggleSeat(ws: Win[], m: number, seat: number): Win[] {
+  const hit = ws.find((w) => w.start < m + seat && w.start + w.duration > m);
+  if (!hit) return ws.length >= 6 ? ws : mergeWins([...ws, { start: m, duration: seat }]);
   const end = hit.start + hit.duration;
   const parts = [
     { start: hit.start, duration: m - hit.start },
-    { start: m + SEAT, duration: end - (m + SEAT) },
-  ].filter((p) => p.duration >= Math.min(minLen, SEAT) && p.duration > 0);
+    { start: m + seat, duration: end - (m + seat) },
+  ].filter((p) => p.duration >= seat);
   return sortWins([...ws.filter((w) => w !== hit), ...parts]);
 }
 
 type WizStage = 'setup' | 'when' | 'duration' | 'pay' | 'review';
 const WIZ: WizStage[] = ['setup', 'when', 'duration', 'pay', 'review'];
-const WIZ_LABEL: Record<WizStage, string> = { setup: 'Setup', when: 'Date & Time', duration: 'Duration', pay: 'Payment', review: 'Confirmation' };
+const WIZ_LABEL: Record<WizStage, string> = { setup: 'Setup', when: 'Time & Slots', duration: 'Players & Total', pay: 'Payment', review: 'Confirmation' };
 
 // ---------------------------------------------------------------- Payments
 interface PaymentRow extends Payment {

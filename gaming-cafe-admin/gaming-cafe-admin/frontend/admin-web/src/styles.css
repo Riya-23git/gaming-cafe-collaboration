@@ -2207,3 +2207,244 @@ dialog .stf-act-methods { align-self: flex-start; }
 .setup-avail.is-full { color: #b4232f; border-color: rgb(220 53 69 / .55); background: rgb(220 53 69 / .1); }
 .setup-card-actions button:disabled { opacity: .55; cursor: not-allowed; filter: grayscale(.4); }
 @media (max-width: 640px) { .setup-grid-head .setup-day { margin-left: 0; width: 100%; justify-content: space-between; } }
+
+/* ---- Pricing → Add rule form: section headings + time pickers that fit their field ---- */
+.rule-sec {
+  margin-top: 0.5rem; padding-top: 0.9rem; border-top: 1px solid rgb(255 255 255 / 0.14);
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(255 255 255 / 0.7);
+}
+dialog select.tsel-fill:not([multiple]) { padding-left: 0.85rem !important; padding-right: 1.9rem !important; background-position: right 0.6rem center !important; }
+
+/* ---- Pricing → Price list editor: shaped like the customer price list board ---- */
+.ple {
+  border-radius: 1.75rem; padding: clamp(1.1rem, 3vw, 2rem); color: #fff;
+  background: radial-gradient(ellipse 60% 45% at 50% 0%, rgb(240 170 40 / 0.22), transparent 70%), linear-gradient(180deg, #2a0d14, #120608);
+  border: 1px solid rgb(240 192 74 / 0.45); box-shadow: 0 24px 60px -28px rgb(60 10 20 / 0.7);
+}
+.ple-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.ple-title { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #f3c24c; }
+.ple-sub { max-width: 44rem; margin-top: 0.35rem; font-size: 0.9rem; color: rgb(255 255 255 / 0.72); }
+.ple-actions { display: flex; align-items: center; gap: 0.9rem; }
+.ple-state { font-size: 0.8rem; font-weight: 700; color: #fbbf24; }
+.ple-state.is-live { color: #4ade80; }
+.ple-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
+.ple-card {
+  position: relative; display: flex; flex-direction: column; gap: 0.7rem; padding: 1rem 0.9rem 1.1rem; border-radius: 1rem;
+  background: linear-gradient(180deg, rgb(30 22 14 / 0.95), rgb(12 9 7 / 0.98));
+  border: 2px solid #e8b43c; box-shadow: 0 0 18px -6px rgb(240 180 50 / 0.7);
+}
+.ple-people { display: flex; justify-content: center; height: 2.1rem; }
+.ple-bust { height: 100%; width: auto; fill: #f3b93c; stroke: #2a1703; stroke-width: 0.9; }
+.ple-bust + .ple-bust { margin-left: -0.55rem; }
+.ple-who { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: 0.03em; }
+.ple-who input { width: 2.6rem; padding: 0.15rem 0.3rem; border-radius: 0.5rem; text-align: center; font-weight: 900; color: #1a1004; background: #f3c24c; border: 0; }
+.ple-price { display: block; overflow: hidden; border-radius: 0.6rem; border: 1px solid #d19b2c; }
+.ple-dur { display: block; padding: 0.25rem; text-align: center; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #151515; background: linear-gradient(180deg, #f4f4f4, #b9b9b9 55%, #e2e2e2); }
+.ple-amt { display: flex; align-items: center; justify-content: center; gap: 0.15rem; padding: 0.3rem 0.5rem; background: radial-gradient(ellipse 80% 120% at 50% 0%, #8a1212, #3a0606 75%); color: #ffd35a; font-size: 1.5rem; font-weight: 900; }
+.ple-amt input { width: 5.5rem; min-width: 0; padding: 0.1rem 0.25rem; border-radius: 0.4rem; text-align: center; font: inherit; color: #ffd35a; background: rgb(0 0 0 / 0.25); border: 1px dashed rgb(255 211 90 / 0.45); }
+.ple-amt input:focus { outline: 2px solid #ffd35a; outline-offset: 1px; border-style: solid; }
+.ple :is(input):disabled { opacity: 0.85; cursor: default; border-color: transparent; }
+.ple-remove { align-self: center; font-size: 0.78rem; font-weight: 700; color: rgb(255 255 255 / 0.65); text-decoration: underline; text-underline-offset: 3px; }
+.ple-remove:hover { color: #fda4af; }
+.ple-add { width: 100%; height: 100%; min-height: 12rem; border-radius: 1rem; border: 2px dashed rgb(240 192 74 / 0.55); color: #f3c24c; font-weight: 800; }
+.ple-add:hover { background: rgb(240 192 74 / 0.08); }
+.ple-examples { margin-top: 1.75rem; overflow-x: auto; }
+.ple-ex-title { margin-bottom: 0.5rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #f3c24c; }
+.ple-examples table { width: 100%; min-width: 26rem; border-collapse: collapse; font-size: 0.9rem; }
+.ple-examples :is(th, td) { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid rgb(255 255 255 / 0.1); }
+.ple-examples thead th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.6); }
+.ple-examples tbody th { font-weight: 800; color: #f3c24c; }
+.ple-note { margin-top: 0.5rem; font-size: 0.8rem; color: rgb(255 255 255 / 0.55); }
+.ple-old { border-radius: 1.25rem; border: 1px solid var(--color-line, rgb(0 0 0 / 0.12)); padding: 1rem 1.25rem; }
+.ple-old > summary { cursor: pointer; font-weight: 800; }
+.ple-old > summary span { margin-left: 0.5rem; font-size: 0.8rem; font-weight: 600; opacity: 0.6; }
+/* The admin's global input look must not reach the board's price boxes */
+.ple .ple-who span { color: #fff; }
+.ple .ple-who input, .ple .ple-amt input {
+  height: auto !important; box-shadow: none !important; -moz-appearance: textfield; appearance: textfield;
+}
+.ple .ple-who input { background: #f3c24c !important; color: #1a1004 !important; border: 0 !important; font-style: normal; }
+.ple .ple-amt input { background: rgb(0 0 0 / 0.28) !important; color: #ffd35a !important; border: 1px dashed rgb(255 211 90 / 0.5) !important; font-weight: 900; font-size: 1.5rem; }
+.ple .ple-amt input:focus { border-style: solid !important; }
+.ple input::-webkit-outer-spin-button, .ple input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ple .ple-add { min-height: 5rem; }
+
+/* ---- Login: always fits the window, never scrolls ---- */
+html:has(main.adm-login), body:has(main.adm-login) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+main.adm-login { height: 100dvh; min-height: 0 !important; padding-top: clamp(0.5rem, 3vh, 2rem); padding-bottom: clamp(0.5rem, 3vh, 2rem); }
+.adm-login .adm-login-shell { max-height: calc(100dvh - 1rem); }
+@media (min-width: 860px) { .adm-login .adm-login-shell { min-height: 0; } }
+
+/* Short windows (laptops with browser bars, small phones): tighten the card so it still fits */
+@media (max-height: 760px) {
+  .adm-login .adm-login-card { padding-top: 1.25rem !important; padding-bottom: 1.25rem !important; }
+  .adm-login .adm-login-logo { max-height: 4.75rem !important; margin-bottom: 0.6rem !important; }
+  .adm-login .adm-login-title { font-size: 1.3rem; margin-top: 0.25rem; }
+  .adm-login .adm-login-error-slot { height: 2.75rem; margin-top: 0.5rem; }
+  .adm-login .adm-login-card form { margin-top: 0; }
+  .adm-login .adm-login-card form > * + * { margin-top: 0.75rem; }
+  .adm-login .adm-login-card input, .adm-login .adm-login-card button[type="submit"] { height: 2.7rem; }
+}
+@media (max-height: 640px) {
+  .adm-login .adm-login-logo { max-height: 3.75rem !important; margin-bottom: 0.4rem !important; }
+  .adm-login .adm-login-kicker { display: none; }
+  .adm-login .adm-login-error-slot { height: 2.5rem; margin-top: 0.35rem; }
+  .adm-login .adm-login-card form > * + * { margin-top: 0.55rem; }
+}
+/* Phone: the picture strip above the card gets smaller so the form stays on screen */
+@media (max-width: 859px) {
+  .adm-login .adm-login-art { min-height: 0; height: clamp(5rem, 18vh, 11rem); }
+  .adm-login .adm-login-card { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+}
+@media (max-width: 859px) and (max-height: 700px) { .adm-login .adm-login-logo { max-height: 3.25rem !important; } }
+@media (max-width: 859px) and (max-height: 820px) { .adm-login .adm-login-forgot { font-size: 0.72rem; } .adm-login .adm-login-art { height: clamp(4.5rem, 14vh, 9rem); } }
+/* Picture: full width strip on phone, and on desktop it stretches inside the card (its margins no longer push it out) */
+@media (max-width: 859px) { .adm-login .adm-login-art { aspect-ratio: auto !important; width: auto; } }
+@media (min-width: 860px) { .adm-login .adm-login-art { min-height: 0 !important; align-self: stretch; } }
+
+/* ---- Pricing page only: dark brown-black and gold, like the price list board ---- */
+.app-main:has(.pr-dark) { background: radial-gradient(ellipse 70% 40% at 50% 0%, rgb(240 170 40 / 0.14), transparent 70%), linear-gradient(180deg, #1c0a0e, #0d0506); border-radius: 1.5rem; }
+.pr-dark { color: #f5ede6; }
+.pr-dark .ple { border-color: rgb(240 192 74 / 0.55); box-shadow: 0 0 40px -18px rgb(240 180 50 / 0.6); }
+.pr-dark .ple-old { background: rgb(255 255 255 / 0.03); border: 1px solid rgb(240 192 74 / 0.35); color: #f5ede6; }
+.pr-dark .ple-old > summary { color: #f3c24c; }
+.pr-dark .ple-old > summary span { color: rgb(255 255 255 / 0.6); opacity: 1; }
+.pr-dark .adm-page-title { color: #f3c24c !important; }
+.pr-dark .adm-page-desc { color: rgb(255 255 255 / 0.68) !important; }
+.pr-dark .adm-search, .pr-dark input[type="search"] { background: rgb(0 0 0 / 0.35) !important; color: #fff !important; border: 1px solid rgb(240 192 74 / 0.4) !important; box-shadow: none !important; }
+.pr-dark .adm-search::placeholder { color: rgb(255 255 255 / 0.45) !important; }
+.pr-dark .adm-table-wrap { background: linear-gradient(180deg, rgb(30 22 14 / 0.95), rgb(12 9 7 / 0.98)) !important; border: 1px solid rgb(240 192 74 / 0.45) !important; box-shadow: 0 0 22px -10px rgb(240 180 50 / 0.5) !important; }
+.pr-dark .adm-table thead th { background: rgb(240 192 74 / 0.08) !important; color: #f3c24c !important; border-bottom-color: rgb(240 192 74 / 0.25) !important; }
+.pr-dark .adm-table td { color: #f5ede6 !important; background: transparent !important; border-color: rgb(255 255 255 / 0.08) !important; }
+.pr-dark .adm-table tr:hover td { background: rgb(240 192 74 / 0.06) !important; }
+.pr-dark .adm-table td .text-muted, .pr-dark .text-muted { color: rgb(255 255 255 / 0.55) !important; }
+.pr-dark .adm-page-actions button, .pr-dark .ple-actions button { background: linear-gradient(135deg, #e0a526, #f6c453) !important; color: #1a1004 !important; box-shadow: 0 10px 24px -12px rgb(246 196 83 / 0.9) !important; border: 0 !important; }
+.pr-dark .ple-actions button:disabled { opacity: 0.5; }
+.pr-dark :is(p, span).text-xs, .pr-dark .adm-results { color: rgb(255 255 255 / 0.55); }
+/* Pricing page background: the light pink #F4E4E2 asked for; the board and the old-rules box stay dark and gold */
+.app-main:has(.pr-dark) { background: #f4e4e2 !important; }
+.pr-dark .ple-old { background: linear-gradient(180deg, #2a0d14, #120608) !important; padding: 1.1rem 1.4rem; }
+
+/* ---- Pricing page: price list board in the light pink #F4E4E2 with the admin's maroon ---- */
+.pr-dark { color: #2a0f1a; }
+.pr-dark .ple {
+  color: #2a0f1a; background: linear-gradient(180deg, #fbf1f0, #f4e4e2) !important;
+  border: 1px solid rgb(155 33 73 / 0.25) !important; box-shadow: 0 18px 44px -26px rgb(106 20 49 / 0.45) !important;
+}
+.pr-dark .ple-title { color: #6a1431; }
+.pr-dark .ple-sub { color: rgb(42 15 26 / 0.7); }
+.pr-dark .ple-state { color: #b45309; }
+.pr-dark .ple-state.is-live { color: #15803d; }
+.pr-dark .ple-actions button { background: linear-gradient(135deg, #9b2149, #6a1431) !important; color: #fff !important; box-shadow: 0 10px 24px -12px rgb(106 20 49 / 0.8) !important; }
+.pr-dark .ple-card { background: #fff !important; border: 2px solid rgb(155 33 73 / 0.35) !important; box-shadow: 0 10px 26px -18px rgb(106 20 49 / 0.55) !important; }
+.pr-dark .ple-bust { fill: #9b2149; stroke: #fff; }
+.pr-dark .ple .ple-who span { color: #6a1431; }
+.pr-dark .ple .ple-who input { background: #9b2149 !important; color: #fff !important; }
+.pr-dark .ple-price { border-color: rgb(155 33 73 / 0.3); }
+.pr-dark .ple-dur { color: #6a1431; background: #fde8ee; }
+.pr-dark .ple-amt { background: #6a1431; color: #fff; }
+.pr-dark .ple .ple-amt input { background: rgb(255 255 255 / 0.12) !important; color: #fff !important; border: 1px dashed rgb(255 255 255 / 0.45) !important; }
+.pr-dark .ple .ple-amt input:focus { outline-color: #fff; }
+.pr-dark .ple-remove { color: rgb(106 20 49 / 0.7); }
+.pr-dark .ple-remove:hover { color: #be123c; }
+.pr-dark .ple-add { border-color: rgb(155 33 73 / 0.4); color: #9b2149; background: rgb(255 255 255 / 0.5); }
+.pr-dark .ple-add:hover { background: #fff; }
+.pr-dark .ple-ex-title { color: #6a1431; }
+.pr-dark .ple-examples :is(th, td) { border-bottom-color: rgb(106 20 49 / 0.12); }
+.pr-dark .ple-examples thead th { color: rgb(42 15 26 / 0.55); }
+.pr-dark .ple-examples tbody th { color: #9b2149; }
+.pr-dark .ple-note { color: rgb(42 15 26 / 0.55); }
+
+/* ---- Pricing → Price list: simple table editor ---- */
+.pls { max-width: 44rem; padding: 1.25rem 1.4rem 1.4rem; border-radius: 1.25rem; background: #fff; border: 1px solid rgb(155 33 73 / 0.2); box-shadow: 0 14px 34px -24px rgb(106 20 49 / 0.45); color: #2a0f1a; }
+.pls-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.pls-title { font-size: 1.35rem; font-weight: 800; color: #6a1431; }
+.pls-sub { margin-top: 0.2rem; font-size: 0.85rem; color: rgb(42 15 26 / 0.65); }
+.pls-actions { display: flex; align-items: center; gap: 0.75rem; }
+.pls-saved { font-size: 0.85rem; font-weight: 700; color: #15803d; }
+.pls-actions button { background: linear-gradient(135deg, #9b2149, #6a1431) !important; color: #fff !important; }
+.pls-table { width: 100%; border-collapse: collapse; }
+.pls-table th { padding: 0.5rem 0.6rem; text-align: left; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #9b2149; border-bottom: 1px solid rgb(155 33 73 / 0.18); }
+.pls-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid rgb(155 33 73 / 0.1); }
+.pls .pls-in { width: 7rem; height: 2.4rem !important; padding: 0 0.6rem; border-radius: 0.6rem; font-weight: 700; font-size: 1rem; color: #2a0f1a !important; background: #fbf1f0 !important; border: 1px solid rgb(155 33 73 / 0.25) !important; box-shadow: none !important; -moz-appearance: textfield; appearance: textfield; }
+.pls .pls-in:focus { outline: 2px solid #9b2149; outline-offset: 1px; }
+.pls .pls-in-n { width: 4.5rem; text-align: center; }
+.pls input::-webkit-outer-spin-button, .pls input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pls-money { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: #6a1431; }
+.pls-x { width: 2.5rem; text-align: right; }
+.pls-x button { width: 2rem; height: 2rem; border-radius: 0.5rem; color: rgb(106 20 49 / 0.6); }
+.pls-x button:hover { color: #be123c; background: #fde8ee; }
+.pls-add { margin-top: 0.75rem; font-size: 0.9rem; font-weight: 700; color: #9b2149; }
+.pls-add:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 520px) { .pls .pls-in { width: 5rem; } .pls .pls-in-n { width: 3.5rem; } .pls-table :is(th, td) { padding-left: 0.3rem; padding-right: 0.3rem; } }
+/* Old rules section: plain white and maroon, like the simple price list */
+.pr-dark .ple-old { background: #fff !important; border: 1px solid rgb(155 33 73 / 0.2) !important; color: #2a0f1a; }
+.pr-dark .ple-old > summary { color: #6a1431; }
+.pr-dark .ple-old > summary span { color: rgb(42 15 26 / 0.55); }
+.pr-dark .ple-old .adm-page-title { color: #6a1431 !important; }
+.pr-dark .ple-old .adm-page-desc, .pr-dark .ple-old .text-muted, .pr-dark .ple-old :is(p, span).text-xs { color: rgb(42 15 26 / 0.6) !important; }
+.pr-dark .ple-old .adm-search, .pr-dark .ple-old input[type="search"] { background: #fbf1f0 !important; color: #2a0f1a !important; border: 1px solid rgb(155 33 73 / 0.25) !important; }
+.pr-dark .ple-old .adm-search::placeholder { color: rgb(42 15 26 / 0.45) !important; }
+.pr-dark .ple-old .adm-table-wrap { background: #fff !important; border: 1px solid rgb(155 33 73 / 0.2) !important; box-shadow: none !important; }
+.pr-dark .ple-old .adm-table thead th { background: #fde8ee !important; color: #9b2149 !important; border-bottom-color: rgb(155 33 73 / 0.18) !important; }
+.pr-dark .ple-old .adm-table td { color: #2a0f1a !important; border-color: rgb(155 33 73 / 0.1) !important; }
+.pr-dark .ple-old .adm-table tr:hover td { background: #fbf1f0 !important; }
+.pr-dark .ple-old .adm-page-actions button { background: linear-gradient(135deg, #9b2149, #6a1431) !important; color: #fff !important; box-shadow: 0 10px 24px -14px rgb(106 20 49 / 0.8) !important; }
+
+/* Price list alignment: same width as the section below, Save on the right, even columns, ₹ inside each box */
+.pls { max-width: none; }
+.pls-head { flex-wrap: nowrap; align-items: center; }
+.pls-head > div:first-child { min-width: 0; }
+.pls-actions { flex-shrink: 0; }
+.pls-table { table-layout: fixed; }
+.pls-table th:nth-child(1), .pls-table td:nth-child(1) { width: 22%; }
+.pls-table th:nth-child(2), .pls-table td:nth-child(2), .pls-table th:nth-child(3), .pls-table td:nth-child(3) { width: 35%; }
+.pls-table th:nth-child(4), .pls-table td:nth-child(4) { width: 8%; }
+.pls-table :is(th, td) { padding-left: 0.75rem; padding-right: 0.75rem; vertical-align: middle; }
+.pls .pls-in-n { width: 5rem; }
+.pls-money {
+  display: flex; align-items: center; gap: 0.4rem; width: 100%; max-width: 12rem; height: 2.4rem; padding: 0 0.75rem;
+  border-radius: 0.6rem; background: #fbf1f0; border: 1px solid rgb(155 33 73 / 0.25);
+}
+.pls-money:focus-within { outline: 2px solid #9b2149; outline-offset: 1px; }
+.pls .pls-money .pls-in { flex: 1; width: auto; min-width: 0; height: 100% !important; padding: 0; background: transparent !important; border: 0 !important; }
+.pls .pls-money .pls-in:focus { outline: none; }
+.pls-x { text-align: center; }
+.pls-add { margin-left: 0.75rem; }
+@media (max-width: 640px) {
+  .pls-head { flex-wrap: wrap; }
+  .pls-table th:nth-child(1), .pls-table td:nth-child(1) { width: 24%; }
+  .pls-table th:nth-child(4), .pls-table td:nth-child(4) { width: 12%; }
+  .pls .pls-in-n { width: 3.5rem; }
+  .pls-table :is(th, td) { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .pls-money { padding: 0 0.5rem; }
+}
+.pls .pls-in-n { height: 2.4rem !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 2.4rem; box-sizing: border-box; }
+
+/* ---- Food & drinks: simple forms ---- */
+.menu-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 0.15rem; border: 1.5px solid; vertical-align: -0.05rem; }
+.menu-dot.is-veg { border-color: #16a34a; background: radial-gradient(circle, #16a34a 45%, transparent 50%); }
+.menu-dot.is-nonveg { border-color: #b91c1c; background: radial-gradient(circle, #b91c1c 45%, transparent 50%); }
+.menu-type { display: inline-flex; align-items: center; gap: 0.45rem; height: 2.75rem; padding: 0 1rem; border-radius: 0.75rem; font-weight: 600; font-size: 0.9rem; border: 1px solid rgb(155 33 73 / 0.3); background: rgb(255 255 255 / 0.6); color: #2a0f1a; }
+.menu-type.is-on { border-color: #9b2149; background: #fde8ee; box-shadow: 0 0 0 2px rgb(155 33 73 / 0.25); }
+.menu-more { border-top: 1px solid rgb(155 33 73 / 0.15); padding-top: 0.75rem; }
+.menu-more > summary { cursor: pointer; font-size: 0.9rem; font-weight: 700; color: inherit; opacity: 0.85; }
+
+/* ---- List pages with row actions: fixed column widths and Edit / Delete buttons ---- */
+.adm-table th.adm-col-price, .adm-table td.adm-col-price { width: 9rem; white-space: nowrap; }
+.adm-table th.adm-col-status, .adm-table td.adm-col-status { width: 11rem; }
+.adm-table th.adm-col-act, .adm-table td.adm-col-act { width: 7rem; text-align: right; }
+.adm-row-act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.4rem; }
+.adm-act-btn { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.6rem; color: #6a1431; background: rgb(255 255 255 / 0.7); border: 1px solid rgb(155 33 73 / 0.2); transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+.adm-act-btn:hover { background: #fde8ee; border-color: rgb(155 33 73 / 0.45); }
+.adm-act-btn.is-danger { color: #b91c1c; }
+.adm-act-btn.is-danger:hover { background: #fee2e2; border-color: rgb(185 28 28 / 0.45); }
+.adm-act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.adm-act-note { font-size: 0.75rem; font-weight: 600; color: rgb(42 15 26 / 0.55); padding: 0 0.3rem; }
+.adm-del-btn { display: inline-flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 1rem; border-radius: 0.75rem; font-size: 0.875rem; font-weight: 700; color: #fecaca; border: 1px solid rgb(254 202 202 / 0.5); background: rgb(185 28 28 / 0.18); }
+.adm-del-btn:hover:not(:disabled) { background: rgb(185 28 28 / 0.35); color: #fff; }
+.adm-del-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 767px) {
+  .adm-table td.adm-col-act { text-align: left; }
+  .adm-table :is(th, td):is(.adm-col-price, .adm-col-status, .adm-col-act) { width: auto; }
+}

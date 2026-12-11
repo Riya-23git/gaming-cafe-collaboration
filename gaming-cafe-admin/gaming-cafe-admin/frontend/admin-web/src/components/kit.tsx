@@ -3,7 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { FieldErrors, FieldValues } from 'react-hook-form';
 import { Alert, Badge, Button, Card, Checkbox, Input, Modal, Spinner } from '@gcs/ui';
 import { api, ApiClientError } from '../services/api.js';
-import { Pagination, useConfirm } from './admin-ui.js';
+import { Pencil, Trash2 } from 'lucide-react';
+import { Pagination, useConfirm, useToast } from './admin-ui.js';
 
 /** Shared building blocks for every Cafe Admin page (tables, resource CRUD, errors). */
 
@@ -110,6 +111,7 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   renderList,
   inactiveLabel = 'Show archived',
   showInactive = false,
+  rowActions,
 }: {
   title: string;
   description?: ReactNode;
@@ -126,6 +128,8 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
   inactiveLabel?: string;
   /** List inactive rows too from the start (the checkbox still toggles it). */
   showInactive?: boolean;
+  /** Edit and Delete buttons on every row; `name` labels the row in the confirmation (e.g. the item's name). */
+  rowActions?: { name: (row: T) => string; noun: string };
 }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -138,6 +142,7 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
       void qc.invalidateQueries({ queryKey: [endpoint] });
     },
   });
+  const toast = useToast();
   const remove = useMutation({
     mutationFn: (id: string) => api.del<{ archived: boolean }>(`/api/v1/admin${endpoint}/${id}`),
     onSuccess: () => {
@@ -145,6 +150,33 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
       void qc.invalidateQueries({ queryKey: [endpoint] });
     },
   });
+  /** Ask, then delete. Rows with history (past orders, bookings…) are archived by the server instead. */
+  const askDelete = (row: T) => {
+    const name = rowActions?.name(row) ?? 'this item';
+    const noun = rowActions?.noun ?? 'item';
+    void confirm({ title: `Delete “${name}”?`, body: `If this ${noun} was used before (for example in past orders), it is archived instead: it disappears from the list and the menu, and old records keep it.`, confirmLabel: 'Delete' }).then((r) => {
+      if (!r.ok) return;
+      remove.mutate(row.id, {
+        onSuccess: (res) => toast(res?.archived ? { title: `“${name}” archived`, body: `It had past records, so it is hidden instead of deleted. Tick “${inactiveLabel}” to see it.`, tone: 'success' } : { title: `“${name}” deleted`, tone: 'success' }),
+        onError: (e) => toast({ title: 'Could not delete', body: errText(e) ?? undefined, tone: 'danger', ms: 9000 }),
+      });
+    });
+  };
+  const edit = (row: T) => { save.reset(); setEditing(row); };
+  const tableColumns: Column<T>[] = rowActions && canManage
+    ? [...columns, {
+        header: 'Actions',
+        className: 'adm-col-act',
+        cell: (r) => (
+          <div className="adm-row-act" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <button type="button" className="adm-act-btn" onClick={() => edit(r)} aria-label={`Edit ${rowActions.name(r)}`} title="Edit"><Pencil className="h-4 w-4" aria-hidden /></button>
+            {r.isActive === false
+              ? <span className="adm-act-note">Archived</span>
+              : <button type="button" className="adm-act-btn is-danger" disabled={remove.isPending} onClick={() => askDelete(r)} aria-label={`Delete ${rowActions.name(r)}`} title="Delete"><Trash2 className="h-4 w-4" aria-hidden /></button>}
+          </div>
+        ),
+      }]
+    : columns;
   const total = list.query.data?.meta.total ?? 0;
   return (
     <section aria-label={title}>
@@ -157,7 +189,7 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
       {list.query.error && <Alert className="mb-4">{errText(list.query.error)}</Alert>}
       {renderList
         ? renderList(list.query.data?.data, { loading: list.query.isPending, edit: canManage ? (r) => { save.reset(); setEditing(r); } : undefined })
-        : <DataTable columns={columns} rows={list.query.data?.data} loading={list.query.isPending} onRowClick={canManage ? (r) => { save.reset(); setEditing(r); } : undefined} />}
+        : <DataTable columns={tableColumns} rows={list.query.data?.data} loading={list.query.isPending} onRowClick={canManage ? (r) => { save.reset(); setEditing(r); } : undefined} />}
       <Pagination page={list.page} pageSize={25} total={total} onPage={list.setPage} />
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? `${newLabel}` : `Edit`}>
         {editing !== null && (
@@ -166,9 +198,15 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
             {editing !== 'new' && (
               <div className="border-t border-line pt-4">
                 {errText(remove.error) && <Alert className="mb-3">{errText(remove.error)}</Alert>}
-                <Button variant="ghost" className="text-danger" disabled={remove.isPending} onClick={() => { const id = editing.id; void confirm({ title: 'Delete this item?', body: 'Items with history are archived instead, so past records stay intact.', confirmLabel: 'Delete' }).then((r) => { if (r.ok) remove.mutate(id); }); }}>
-                  {archivable ? 'Delete / archive' : 'Delete'}
-                </Button>
+                {rowActions ? (
+                  <button type="button" className="adm-del-btn" disabled={remove.isPending || editing.isActive === false} onClick={() => askDelete(editing)}>
+                    <Trash2 className="h-4 w-4" aria-hidden />{editing.isActive === false ? 'Already archived' : `Delete this ${rowActions.noun}`}
+                  </button>
+                ) : (
+                  <Button variant="ghost" className="text-danger" disabled={remove.isPending} onClick={() => { const id = editing.id; void confirm({ title: 'Delete this item?', body: 'Items with history are archived instead, so past records stay intact.', confirmLabel: 'Delete' }).then((r) => { if (r.ok) remove.mutate(id); }); }}>
+                    {archivable ? 'Delete / archive' : 'Delete'}
+                  </Button>
+                )}
               </div>
             )}
           </div>

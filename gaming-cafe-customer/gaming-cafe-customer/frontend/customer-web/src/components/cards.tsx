@@ -3,6 +3,7 @@ import { useT } from '../lib/i18n.js';
 import type { EventPackage, Game, Station, Tournament } from '../lib/types.js';
 import { Img } from './Img.js';
 import { themeKey, themePosterUrl } from '../lib/theme-video.js';
+import { useHourFrom } from '../lib/price-list.js';
 
 const GENRE: Record<string, string> = { ACTION: 'Action', ADVENTURE: 'Adventure', RACING: 'Racing', SPORTS: 'Sports', FIGHTING: 'Fighting', MULTIPLAYER: 'Multiplayer', SIMULATION: 'Simulation', SHOOTING: 'Shooter', OTHER: 'Other' };
 export const genreLabel = (g: string) => GENRE[g] ?? g;
@@ -22,6 +23,7 @@ export function SetupTags({ consoleType, maxPlayers, className = '' }: { console
 }
 
 export function StationCard({ s, live, className = '', priority }: { s: Station; live?: 'FREE' | 'IN_USE' | 'MAINTENANCE'; className?: string; priority?: boolean }) {
+  const hour = useHourFrom();
   const t = useT();
   const img = s.images?.[0] ?? '/images/default-station.webp';
   const screen = s.screenSizeInches ? `${Number(s.screenSizeInches)}″ ${s.screenType ?? ''}`.trim() : '';
@@ -43,7 +45,7 @@ export function StationCard({ s, live, className = '', priority }: { s: Station;
         <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} className="mt-3" />
         {screen && <p className="mt-2 text-sm text-muted">{screen}</p>}
         <p className="mt-auto pt-5 font-stat text-3xl font-bold leading-none">
-          {inr(s.basePricePerHour)}
+          {inr(hour)}
           <span className="ml-1 font-body text-sm font-normal text-muted">{t('per_hour')}</span>
         </p>
       </div>

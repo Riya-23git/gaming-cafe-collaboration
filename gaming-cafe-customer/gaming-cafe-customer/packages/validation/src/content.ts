@@ -38,6 +38,13 @@ export const contentSchemas = {
   facilities: z.object({
     items: z.array(z.object({ label: text(40).min(1), photoUrl: optUrl, href: optUrl })).max(6),
   }),
+  /** Pricing page price list (1–4 persons × 30 minutes / 1 hour), shown as cards on the website. */
+  priceList: z.object({
+    title: text(40),
+    items: z
+      .array(z.object({ players: z.number().int().min(1).max(10), price30: z.number().int().min(0).max(100_000), price60: z.number().int().min(0).max(100_000) }))
+      .max(6),
+  }),
   seo: z.object({ title: text(70).min(5), description: text(160).min(20), ogImageUrl: optUrl }),
   contact: z.object({ phone: text(20), whatsapp: text(20), email: z.string().trim().max(190), note: text(300) }),
   social: z.object({ instagram: optUrl, facebook: optUrl, youtube: optUrl, x: optUrl, discord: optUrl }),
@@ -67,7 +74,7 @@ export const contentSchemas = {
   }),
 } as const;
 
-export const CONTENT_KEYS = ['branding', 'hero', 'facilities', 'seo', 'contact', 'social', 'stats', 'experience', 'offers', 'faq', 'footer', 'policies.privacy', 'policies.terms', 'policies.refund'] as const;
+export const CONTENT_KEYS = ['branding', 'hero', 'facilities', 'priceList', 'seo', 'contact', 'social', 'stats', 'experience', 'offers', 'faq', 'footer', 'policies.privacy', 'policies.terms', 'policies.refund'] as const;
 export type ContentKey = (typeof CONTENT_KEYS)[number];
 
 export function schemaForContentKey(key: string) {

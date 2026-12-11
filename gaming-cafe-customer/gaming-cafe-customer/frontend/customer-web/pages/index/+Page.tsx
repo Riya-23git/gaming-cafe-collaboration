@@ -11,8 +11,9 @@ import { Meta } from '../../src/components/Meta.js';
 import { consoleLabel, fmtDate, inr } from '../../src/lib/format.js';
 import { themeKey, themePosterUrl, themeVideoUrl } from '../../src/lib/theme-video.js';
 import { useT } from '../../src/lib/i18n.js';
-import type { ExperienceContent, FacilitiesContent, FaqContent, HeroContent, OffersContent } from '../../src/lib/types.js';
+import type { ExperienceContent, FacilitiesContent, FaqContent, HeroContent, OffersContent, PriceListContent } from '../../src/lib/types.js';
 import type { Data } from './+data.js';
+import { hourFrom, sitePriceList } from '../../src/lib/price-list.js';
 
 /**
  * Home page in the GOG black & gold design: hero + facility chips → popular games → setups → pricing,
@@ -43,7 +44,7 @@ export default function Page() {
     const k = own ?? d.games.map((g) => themeKey(g.title)).find(Boolean) ?? null;
     // pod monitor: the station's video uploaded in the admin, else the bundled clip for its game
     const video = s.videoUrl ?? (own ? themeVideoUrl(own) : null);
-    return { id: s.id, name: s.name, console: consoleLabel(s.consoleType), price: inr(s.basePricePerHour), video, poster: s.images?.[0] ?? (k ? themePosterUrl(k) : '/images/default-station.webp') };
+    return { id: s.id, name: s.name, console: consoleLabel(s.consoleType), price: inr(hourFrom(sitePriceList(d.site))), video, poster: s.images?.[0] ?? (k ? themePosterUrl(k) : '/images/default-station.webp') };
   });
   const worldMenu = [
     { label: 'Stations', href: '/stations' },
@@ -65,7 +66,7 @@ export default function Page() {
       <GogGames games={d.games} stations={d.stations} />
       <Arena3D captions={arenaCaptions} />
       <GogSetups stations={d.stations} games={d.games} />
-      <GogPricing data={d.pricing} />
+      <GogPricing list={d.site.content.priceList as PriceListContent | undefined} cafeName={d.site.tenant.name} />
 
       {experience && experience.items.length > 0 && <ExperienceStory items={experience.items} title={d.locale === 'ta' ? 'அனுபவம்' : `Inside ${site.tenant.name}`} />}
 

@@ -110,3 +110,13 @@
   font-display: swap;
   src: url(/fonts/squada-one-latin.woff2) format('woff2');
 }
+
+/* Exo 2 (variable, 800–900 used): the heavy, squared lettering of the printed price list board.
+   Latin subset only (40 KB), used only on the price list. */
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/exo2-latin.woff2) format('woff2');
+}

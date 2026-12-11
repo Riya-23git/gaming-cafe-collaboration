@@ -43,18 +43,24 @@ function BranchForm({ initial, save, saving, error }: { initial: BranchRow | nul
       <Field label="Google Maps link" error={fieldError(e, 'googleMapsUrl')}>{(ids) => <Input {...ids} type="url" {...register('googleMapsUrl', nullable)} />}</Field>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Opening hours</legend>
+        <p className="text-xs text-muted">Customers can only book inside these hours; times outside show as “Closed” on the website.</p>
         {DAYS.map((d) => {
           const slot = hours?.[d]?.[0];
           return (
-            <div key={d} className="flex items-center gap-3 text-sm">
-              <span className="w-10 text-muted">{DAY_LABEL[d]}</span>
-              <Checkbox label="Open" checked={Boolean(slot)} onChange={(ev) => setValue(`openingHours.${d}`, ev.target.checked ? [{ open: '10:00', close: '23:00' }] : [], { shouldDirty: true })} />
-              {slot && (
-                <>
+            <div key={d} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line/60 px-3 py-2.5 text-sm">
+              <div className="flex w-32 shrink-0 items-center gap-3 whitespace-nowrap">
+                <span className="w-9 font-medium">{DAY_LABEL[d]}</span>
+                <Checkbox label="Open" checked={Boolean(slot)} onChange={(ev) => setValue(`openingHours.${d}`, ev.target.checked ? [{ open: '10:00', close: '23:00' }] : [], { shouldDirty: true })} />
+              </div>
+              {slot ? (
+                <div className="grid grid-cols-[3.5rem_auto] items-center gap-x-2 gap-y-2">
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted">Opens</span>
                   <TimeSelect label={`${DAY_LABEL[d]} opens`} step={30} value={slot.open} onChange={(t) => setValue(`openingHours.${d}.0.open`, t, { shouldDirty: true })} />
-                  <span>–</span>
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted">Closes</span>
                   <TimeSelect label={`${DAY_LABEL[d]} closes`} step={30} value={slot.close} onChange={(t) => setValue(`openingHours.${d}.0.close`, t, { shouldDirty: true })} />
-                </>
+                </div>
+              ) : (
+                <span className="text-muted">Closed all day</span>
               )}
             </div>
           );

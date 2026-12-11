@@ -9,7 +9,6 @@ export interface DaySchedule {
   stations: Array<{ id: string; name: string; operational: boolean; hours: Array<{ open: number; close: number }>; busy: number[]; maintenance: Array<{ from: number; to: number }> }>;
 }
 
-const CELL = 60; // one seat = one hour
 
 type SchedStation = DaySchedule['stations'][number];
 /** True when the setup can take a booking from `from` to `to` (same rule as the customer website). */
@@ -35,12 +34,13 @@ export function availabilityBadge(free: number | null): { text: string; tone: 'i
   if (free === 0) return { text: 'Fully booked', tone: 'is-full' };
   return { text: `${free} ${free === 1 ? 'slot' : 'slots'} free`, tone: 'is-free' };
 }
-const ROW = 360; // six seats per row
+const PER_ROW = 6; // six seats per row
 type State = 'free' | 'booked' | 'closed' | 'past';
 
 const label = (m: number) => {
   const h = Math.floor((m % 1440) / 60);
-  return `${h % 12 || 12}${h < 12 || h === 24 ? ' am' : ' pm'}`;
+  const mm = m % 60 ? `:${String(m % 60).padStart(2, '0')}` : '';
+  return `${h % 12 || 12}${mm}${h < 12 || h === 24 ? ' am' : ' pm'}`;
 };
 const seatTime = (m: number) => `${Math.floor((m % 1440) / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`;
 
@@ -70,7 +70,7 @@ function Seat() {
  * Green = free on every picked game (or on any game when none is picked yet), red = booked, grey = closed or past,
  * purple = the selected time (start + duration). Tapping a green seat sets the start time.
  */
-export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked, windows }: {
+export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked, windows, cell = 60 }: {
   date: string;
   stationIds: string[];
   start: number | null;
@@ -80,7 +80,10 @@ export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked,
   windows?: Array<{ start: number; duration: number }>;
   /** A booked seat was tapped: the other setups that are free for that hour (empty = none). */
   onBooked?: (minute: number, freeSetups: Array<{ id: string; name: string }>) => void;
+  /** Minutes per seat: 60 (1-hour slots) or 30 (30-minute slots), from the chosen time length. */
+  cell?: number;
 }) {
+  const CELL = cell;
   const q = useQuery({
     queryKey: ['desk-schedule', date],
     queryFn: () => api.get<DaySchedule>(`/api/v1/public/schedule?date=${date}`),
@@ -104,47 +107,68 @@ export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked,
     return free ? 'free' : 'booked';
   };
 
-  const rows: number[] = [];
-  for (let r = 0; r < 1440; r += ROW) if (Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).some((m) => stateOf(m) !== 'closed')) rows.push(r);
-  if (!rows.length) return <p className="text-sm text-muted">The cafe is closed on this day.</p>;
+  // Only the opening hours, split into AM (before noon) and PM, six seats per row.
+  const open: number[] = [];
+  for (let m = 0; m < 1440; m += CELL) if (stateOf(m) !== 'closed') open.push(m);
+  if (!open.length) return <p className="text-sm text-muted">The cafe is closed on this day.</p>;
+  const per = PER_ROW;
+  const groups = (['AM', 'PM'] as const)
+    .map((key) => {
+      const cells = open.filter((m) => (key === 'AM' ? m < 720 : m >= 720));
+      const rows: number[][] = [];
+      for (let i = 0; i < cells.length; i += per) rows.push(cells.slice(i, i + per));
+      return { key, cells, rows };
+    })
+    .filter((g) => g.cells.length);
+  const hourOnly = (m: number) => String(Math.floor((m % 1440) / 60) % 12 || 12);
   const inPick = (m: number) => (start !== null && m < start + duration && m + CELL > start) || Boolean(windows?.some((w) => m < w.start + w.duration && m + CELL > w.start));
 
   return (
     <div className="rounded-2xl border border-line bg-black/20 p-3 sm:p-4">
-      <div className="space-y-3">
-        {rows.map((r) => (
-          <div key={r} className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden w-12 shrink-0 text-right text-xs font-semibold text-muted sm:block">{label(r)}</span>
-            <div className="mx-auto grid max-w-[24rem] flex-1 grid-cols-6 gap-1.5 sm:gap-2" role="group" aria-label={`${label(r)} to ${label(r + ROW)}`}>
-              {Array.from({ length: ROW / CELL }, (_, i) => r + i * CELL).map((m) => {
-                const st = stateOf(m);
-                const pick = inPick(m);
-                const tone = pick ? (st === 'free' ? TONE.pick : TONE.clash) : TONE[st];
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    disabled={st !== 'free' && !pick && !(st === 'booked' && onBooked)}
-                    aria-pressed={pick}
-                    aria-label={`${seatTime(m)} ${m % 1440 < 720 ? 'AM' : 'PM'}: ${pick ? 'selected' : st === 'free' ? 'available' : st}`}
-                    title={`${seatTime(m)} · ${st === 'free' ? 'Available' : st === 'booked' ? 'Booked' : st === 'past' ? 'Past' : 'Closed'}`}
-                    onClick={() => {
-                      if (st === 'free') onPick(m);
-                      else if (st === 'booked' && onBooked) {
-                        const others = d.stations.filter((s) => !stationIds.includes(s.id) && isOpen(s, m) && isFree(s, m) && m + CELL > d.nowMinute);
-                        onBooked(m, others.map((s) => ({ id: s.id, name: s.name })));
-                      }
-                    }}
-                    className={`relative mx-auto aspect-square w-full max-w-[3.25rem] transition ${tone}`}
-                  >
-                    <Seat />
-                    <span className={`absolute inset-x-0 top-[24%] text-center text-[9px] font-bold sm:text-[10px] ${pick ? 'text-white' : st === 'free' ? 'text-[#052e16]' : st === 'booked' ? 'text-white' : 'text-transparent'}`} aria-hidden>{seatTime(m)}</span>
-                  </button>
-                );
-              })}
+      <div className="space-y-4">
+        {groups.map((g, gi) => (
+          <section key={g.key} aria-label={`${g.key} slots`} className={gi ? 'border-t border-dashed border-line pt-4' : ''}>
+            <p className="mb-3 flex items-center justify-center gap-2">
+              <span className="rounded-full bg-[#6a1431] px-3 py-0.5 text-xs font-extrabold tracking-widest text-white">{g.key}</span>
+              <span className="text-sm font-bold">{hourOnly(g.cells[0]!)} – {hourOnly(g.cells[g.cells.length - 1]!)}</span>
+            </p>
+            <div className="space-y-3">
+              {g.rows.map((row) => (
+                <div key={row[0]} className="flex items-center gap-2 sm:gap-3">
+                  <span className="hidden w-12 shrink-0 text-right text-xs font-semibold text-muted sm:block">{label(row[0]!)}</span>
+                  <div className="mx-auto grid max-w-[24rem] flex-1 justify-center gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 3.25rem))` }} role="group" aria-label={`${label(row[0]!)} to ${label(row[row.length - 1]! + CELL)}`}>
+                    {row.map((m) => {
+                      const st = stateOf(m);
+                      const pick = inPick(m);
+                      const tone = pick ? (st === 'free' ? TONE.pick : TONE.clash) : TONE[st];
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          disabled={st !== 'free' && !pick && !(st === 'booked' && onBooked)}
+                          aria-pressed={pick}
+                          aria-label={`${seatTime(m)} ${m % 1440 < 720 ? 'AM' : 'PM'}: ${pick ? 'selected' : st === 'free' ? 'available' : st}`}
+                          title={`${seatTime(m)} · ${st === 'free' ? 'Available' : st === 'booked' ? 'Booked' : st === 'past' ? 'Past' : 'Closed'}`}
+                          onClick={() => {
+                            if (st === 'free') onPick(m);
+                            else if (st === 'booked' && onBooked) {
+                              const others = d.stations.filter((s) => !stationIds.includes(s.id) && isOpen(s, m) && isFree(s, m) && m + CELL > d.nowMinute);
+                              onBooked(m, others.map((s) => ({ id: s.id, name: s.name })));
+                            }
+                          }}
+                          className={`relative mx-auto aspect-square w-full max-w-[3.25rem] transition ${tone}`}
+                        >
+                          <Seat />
+                          <span className={`absolute inset-x-0 top-[24%] text-center text-[9px] font-bold sm:text-[10px] ${pick ? 'text-white' : st === 'free' ? 'text-[#052e16]' : st === 'booked' ? 'text-white' : 'text-transparent'}`} aria-hidden>{seatTime(m)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="hidden w-12 shrink-0 text-xs font-semibold text-muted sm:block">{label(row[row.length - 1]! + CELL)}</span>
+                </div>
+              ))}
             </div>
-            <span className="hidden w-12 shrink-0 text-xs font-semibold text-muted sm:block">{label(r + ROW)}</span>
-          </div>
+          </section>
         ))}
       </div>
       <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-muted" aria-label="Legend">

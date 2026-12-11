@@ -3,7 +3,7 @@ import { requireTenant } from '../../tenancy/context.js';
 import { tenantDb } from '../../tenancy/tenant-db.js';
 
 /** Content keys exposed on the public site. Draft content is never returned. */
-const PUBLIC_CONTENT_KEYS = ['hero', 'facilities', 'stats', 'experience', 'offers', 'contact', 'social', 'seo', 'footer', 'faq', 'policies.privacy', 'policies.terms', 'policies.refund'];
+const PUBLIC_CONTENT_KEYS = ['hero', 'facilities', 'priceList', 'stats', 'experience', 'offers', 'contact', 'social', 'seo', 'footer', 'faq', 'policies.privacy', 'policies.terms', 'policies.refund'];
 
 export async function getSiteBootstrap(locale: string): Promise<PublicSiteBootstrap> {
   const tenant = requireTenant();

@@ -21,6 +21,7 @@ import { AppError } from '../../lib/errors.js';
 import { requireTenant } from '../../tenancy/context.js';
 import type { tenantDb } from '../../tenancy/tenant-db.js';
 import { withinOpeningHours } from './availability.js';
+import { assertPlayersPriced, loadPriceList } from './price-list.js';
 
 /**
  * Server-side booking quote — the only place a booking price is computed. The checkout page shows it,
@@ -96,7 +97,8 @@ export async function loadBookableStation(db: Db, stationId: string, players: nu
   const station = await db.station.findFirst({ where: { id: stationId, isActive: true, branch: { isActive: true } }, include: { branch: { select: { id: true, name: true, openingHours: true } } } });
   if (!station) throw new AppError('NOT_FOUND', 'Station not found');
   if (station.status !== 'ACTIVE') throw new AppError('CONFLICT', 'This station is not available right now');
-  if (players > station.maxPlayers) throw new AppError('VALIDATION_FAILED', `This station fits up to ${station.maxPlayers} players`, [{ path: 'players', message: 'Too many players' }]);
+  // How many may play is set by the price list (a group size needs a price), not the setup's own player count.
+  assertPlayersPriced(await loadPriceList(db), players);
   const local = zonedParts(startAt, tenant.timezone);
   const minutes = (endAt.getTime() - startAt.getTime()) / 60_000;
   if (!withinOpeningHours(station.branch.openingHours as Hours, local.weekday, local.minuteOfDay, local.minuteOfDay + minutes)) {
@@ -107,16 +109,18 @@ export async function loadBookableStation(db: Db, stationId: string, players: nu
   return station;
 }
 
-/** Session price for a station and time range (pricing engine, tenant timezone). */
+/** Session price for a station and time range (price list, else pricing rules; tenant timezone). */
 export async function priceSession(db: Db, station: { id: string; branchId: string; consoleType: string; basePricePerHour: { toFixed(n: number): string } }, startAt: Date, durationMinutes: number, players: number): Promise<Quote> {
   const tenant = requireTenant();
   const day = zonedParts(startAt, tenant.timezone).isoDate;
-  const [rules, holidays] = await Promise.all([
+  const [rules, holidays, priceList] = await Promise.all([
     db.pricingRule.findMany({ where: { isActive: true } }),
     db.holiday.findMany({ where: { date: { gte: new Date(`${addDaysIso(day, -1)}T00:00:00Z`), lte: new Date(`${addDaysIso(day, 1)}T00:00:00Z`) } } }),
+    loadPriceList(db),
   ]);
   const ruleInputs: PricingRuleInput[] = rules.map((r) => ({ ...r, pricePerHour: r.pricePerHour.toFixed(2), extraPlayerPerHour: r.extraPlayerPerHour?.toFixed(2) ?? null }));
   return quoteSession({
+    priceList,
     station: { id: station.id, branchId: station.branchId, consoleType: station.consoleType as never, basePricePerHour: station.basePricePerHour.toFixed(2) },
     rules: ruleInputs,
     holidays: holidays.map((h) => ({ date: h.date.toISOString().slice(0, 10), branchId: h.branchId })),

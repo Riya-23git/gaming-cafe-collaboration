@@ -44,7 +44,48 @@ export interface HolidayInput {
   branchId: string | null;
 }
 
+/**
+ * Website price list (Cafe Admin → Website → Price list): one row per group size with a 30-minute and a 1-hour
+ * price in whole rupees. When present it decides the session price instead of the hourly rules.
+ */
+export interface PriceListInput {
+  items: Array<{ players: number; price30: number; price60: number }>;
+}
+
+/** Used until the cafe publishes its own list. */
+export const DEFAULT_PRICE_LIST: PriceListInput & { title: string } = {
+  title: 'Price list',
+  items: [
+    { players: 1, price30: 55, price60: 99 },
+    { players: 2, price30: 99, price60: 149 },
+    { players: 3, price30: 149, price60: 199 },
+    { players: 4, price30: 199, price60: 249 },
+  ],
+};
+
+/** The price-list row for a group: the exact size, else the largest listed size below it, else the smallest. */
+export function priceListRow(list: PriceListInput, players: number): PriceListInput['items'][number] | null {
+  const rows = [...list.items].filter((r) => r.players >= 1).sort((a, b) => a.players - b.players);
+  if (!rows.length) return null;
+  return rows.find((r) => r.players === players) ?? [...rows].reverse().find((r) => r.players < players) ?? rows[0]!;
+}
+
+/**
+ * Price-list amount for a session: every full hour at the 1-hour price, a remaining part (up to 30 minutes) at
+ * the 30-minute price, and a remaining part over 30 minutes at the 1-hour price. 90 min = 1 hour + 30 minutes.
+ */
+export function priceListAmount(list: PriceListInput, players: number, minutes: number): { amount: string; hourly: string } | null {
+  const row = priceListRow(list, players);
+  if (!row || minutes <= 0) return null;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes - hours * 60;
+  const rupees = hours * row.price60 + (rest === 0 ? 0 : rest <= 30 ? row.price30 : row.price60);
+  return { amount: rupees.toFixed(2), hourly: row.price60.toFixed(2) };
+}
+
 export interface QuoteInput {
+  /** When given (with rows), the price list decides the price; the rules and base price are not used. */
+  priceList?: PriceListInput | null;
   station: PricedStation;
   rules: PricingRuleInput[];
   holidays: HolidayInput[];
@@ -120,6 +161,13 @@ export function quoteSession(input: QuoteInput): Quote {
     throw new RangeError('durationMinutes must be a positive multiple of 15');
   }
   if (!Number.isInteger(input.players) || input.players < 1) throw new RangeError('players must be ≥ 1');
+  if (input.priceList?.items.length) {
+    const p = priceListAmount(input.priceList, input.players, input.durationMinutes);
+    if (p) {
+      const to = addMinutes(input.startAt, input.durationMinutes);
+      return { subtotal: p.amount, segments: [{ from: input.startAt, to, minutes: input.durationMinutes, hourlyRate: p.hourly, ruleId: null, ruleName: 'Price list', amount: p.amount }] };
+    }
+  }
   const segments: QuoteSegment[] = [];
   for (let m = 0; m < input.durationMinutes; m += ATOMIC_SLOT_MINUTES) {
     const at = addMinutes(input.startAt, m);

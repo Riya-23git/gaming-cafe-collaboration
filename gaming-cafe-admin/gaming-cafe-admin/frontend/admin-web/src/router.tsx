@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FileSpreadsheet, Menu, Timer, UserCheck, X, BadgePercent, CalendarClock, CalendarRange, LayoutGrid, IndianRupee, TicketPercent, CalendarHeart, Star, Trophy, Gamepad2, LayoutDashboard, LogOut, Monitor, ScrollText, Settings, Tags, UserCog, Users, UtensilsCrossed, type LucideIcon, ChevronLeft, CalendarDays, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileSpreadsheet, Menu, Timer, UserCheck, X, BadgePercent, CalendarClock, CalendarRange, LayoutGrid, IndianRupee, TicketPercent, CalendarHeart, Star, Trophy, Gamepad2, LayoutDashboard, LogOut, Monitor, ScrollText, Settings, Tags, UserCog, Users, UtensilsCrossed, type LucideIcon, ChevronLeft, CalendarDays, Plus, Clock } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { cn, Spinner } from '@gcs/ui';
@@ -48,6 +48,7 @@ const DashboardPage = lazy(() => import('./pages/dashboard.js').then((m) => ({ d
 const GamesPage = lazy(() => import('./pages/games.js').then((m) => ({ default: m.GamesPage })));
 const MenuPage = lazy(() => import('./pages/menu.js').then((m) => ({ default: m.MenuPage })));
 const PricingPage = lazy(() => import('./pages/pricing.js').then((m) => ({ default: m.PricingPage })));
+const BranchesPage = lazy(() => import('./pages/branches.js').then((m) => ({ default: m.BranchesPage })));
 const SettingsPage = lazy(() => import('./pages/settings.js').then((m) => ({ default: m.SettingsPage })));
 const StaffPage = lazy(() => import('./pages/staff.js').then((m) => ({ default: m.StaffPage })));
 const StationsPage = lazy(() => import('./pages/stations.js').then((m) => ({ default: m.StationsPage })));
@@ -112,6 +113,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { to: '/memberships', label: 'Memberships', icon: BadgePercent, perm: 'dashboard:view', element: <MembershipsAdminPage /> },
       { to: '/reviews', label: 'Reviews', icon: Star, perm: 'content:manage', element: <ReviewsAdminPage /> },
       { to: '/settings', label: 'Café settings', icon: Settings, perm: 'dashboard:view', element: <SettingsPage /> },
+      { to: '/branches', label: 'Opening hours', icon: Clock, perm: 'dashboard:view', element: <BranchesPage /> },
     ],
   },
 ];

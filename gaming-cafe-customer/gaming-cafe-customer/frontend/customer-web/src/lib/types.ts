@@ -182,6 +182,12 @@ export interface FacilitiesContent {
   items: Array<{ label: string; photoUrl: string | null; href: string | null }>;
 }
 
+/** Website → Price list (admin): one card per group size, 30-minute and 1-hour prices in rupees. */
+export interface PriceListContent {
+  title?: string;
+  items: Array<{ players: number; price30: number; price60: number }>;
+}
+
 export interface HeroContent {
   eyebrow?: string;
   headline?: string;

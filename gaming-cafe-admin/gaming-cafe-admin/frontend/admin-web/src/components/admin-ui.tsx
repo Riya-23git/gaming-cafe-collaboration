@@ -168,7 +168,7 @@ export const minutesTo12h = (min: number) => to12h(`${String(Math.floor(min / 60
  * 12-hour time picker: Hour (1-12) · Minute · AM/PM. Value and onChange use "HH:MM" (24-hour), the format the API
  * expects, so it drops in for <input type="time"> (which follows the computer's 24-hour setting).
  */
-export function TimeSelect({ value, onChange, step = 15, allowEmpty = false, ids, label, disabled }: { value: string | null | undefined; onChange: (v: string) => void; step?: number; allowEmpty?: boolean; ids?: { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }; label?: string; disabled?: boolean }) {
+export function TimeSelect({ value, onChange, step = 15, allowEmpty = false, ids, label, disabled, fill = false }: { value: string | null | undefined; onChange: (v: string) => void; step?: number; allowEmpty?: boolean; ids?: { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }; label?: string; disabled?: boolean; /** Stretch to the field width (pickers share it evenly). */ fill?: boolean }) {
   const has = Boolean(value && /^\d{1,2}:\d{2}/.test(value));
   const [h24 = 0, m = 0] = has ? value!.split(':').map(Number) : [];
   const hour = has ? h24 % 12 || 12 : 0;
@@ -179,9 +179,9 @@ export function TimeSelect({ value, onChange, step = 15, allowEmpty = false, ids
     minutes.sort((a, b) => a - b);
   }
   const emit = (hr: number, mi: number, p: 'AM' | 'PM') => onChange(`${String((hr % 12) + (p === 'PM' ? 12 : 0)).padStart(2, '0')}:${String(mi).padStart(2, '0')}`);
-  const cls = 'h-11 rounded-xl border border-line bg-bg-2 px-2 text-sm disabled:opacity-50';
+  const cls = `h-11 rounded-xl border border-line bg-bg-2 px-2 text-sm disabled:opacity-50${fill ? ' tsel-fill min-w-0 flex-1' : ''}`;
   return (
-    <div className="flex items-center gap-1.5" role="group" aria-label={label}>
+    <div className={`flex items-center gap-1.5${fill ? ' w-full' : ''}`} role="group" aria-label={label}>
       <select {...ids} aria-label={label ? `${label} hour` : 'Hour'} className={cls} disabled={disabled} value={has ? hour : ''} onChange={(e) => (e.target.value === '' ? onChange('') : emit(Number(e.target.value), has ? m : 0, has ? ap : 'AM'))}>
         {(allowEmpty || !has) && <option value="">--</option>}
         {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
@@ -266,16 +266,18 @@ export function mobileDigits(v: string): string {
 export const isMobile = (v: string) => /^[6-9]\d{9}$/.test(v);
 /** Most players on one station for a booking or session. */
 export const MAX_PLAYERS = 4;
-export const playerOptions = (stationMax = MAX_PLAYERS) => Array.from({ length: Math.max(1, Math.min(MAX_PLAYERS, stationMax)) }, (_, i) => i + 1);
+/** Most players any setup can be set to take (Setup management → Max players). */
+export const PLAYERS_CAP = 10;
+export const playerOptions = (stationMax = MAX_PLAYERS) => Array.from({ length: Math.max(1, Math.min(PLAYERS_CAP, stationMax)) }, (_, i) => i + 1);
 /** 1 / 2 / 3 / 4 player buttons (one tap; numbers above the station's limit are disabled). */
-export function PlayerPicker({ value, onChange, max = MAX_PLAYERS, label = 'Players', error }: { value: number; onChange: (n: number) => void; max?: number; label?: string; error?: string }) {
+export function PlayerPicker({ value, onChange, max = MAX_PLAYERS, label = 'Players', error, options }: { value: number; onChange: (n: number) => void; max?: number; label?: string; error?: string; /** Exact buttons to show (the price list group sizes); none are greyed out. */ options?: number[] }) {
   return (
     <fieldset>
       <legend className="mb-1 text-sm font-medium">{label}</legend>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-        {Array.from({ length: MAX_PLAYERS }, (_, i) => i + 1).map((n) => {
+        {(options ?? Array.from({ length: Math.min(PLAYERS_CAP, Math.max(MAX_PLAYERS, max)) }, (_, i) => i + 1)).map((n) => {
           const on = value === n;
-          const off = n > Math.max(1, max);
+          const off = !options && n > Math.max(1, max);
           return (
             <button
               key={n}
@@ -292,7 +294,7 @@ export function PlayerPicker({ value, onChange, max = MAX_PLAYERS, label = 'Play
           );
         })}
       </div>
-      {max < MAX_PLAYERS && <p className="mt-1 text-xs text-muted">This station allows up to {max} player{max > 1 ? 's' : ''}. To allow more, change “Max players” in Setup management.</p>}
+      {!options && max < MAX_PLAYERS && <p className="mt-1 text-xs text-muted">This station allows up to {max} player{max > 1 ? 's' : ''}. To allow more, change “Max players” in Setup management.</p>}
       {error && <p className="mt-1 text-sm text-danger">{error}</p>}
     </fieldset>
   );

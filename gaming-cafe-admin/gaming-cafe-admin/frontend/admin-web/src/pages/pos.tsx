@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Field, Input, Select, Spinner } from '@gcs/
 import { api } from '../services/api.js';
 import { errText, PageHeader } from '../components/kit.js';
 import { isMobile, PlayerPicker, MOBILE_INPUT, mobileDigits, mobileHint } from '../components/admin-ui.js';
+import { usePlayerSizes } from '../components/price-list-editor.js';
 import { useLiveQueries } from '../services/live.js';
 import { BillDialog, BillPanel, cartLines, clock, FoodPicker, minutesLabel, newKey, rupees, TenderEditor, tendersPayload, usePosOptions, type BillTarget, type FoodCart, type Tender } from '../components/ops-kit.js';
 import { CONSOLE_LABEL } from '../types.js';
@@ -40,6 +41,7 @@ export function PosPage() {
   const [stationId, setStationId] = useState<string | null>(params.get('station'));
   const [duration, setDuration] = useState(60);
   const [players, setPlayers] = useState(1);
+  const sizes = usePlayerSizes(); // the price list group sizes
   const [cart, setCart] = useState<FoodCart>({});
   const [discount, setDiscount] = useState({ type: 'PERCENT', value: '', reason: '' });
   const [payNow, setPayNow] = useState(true);
@@ -202,7 +204,7 @@ export function PosPage() {
                     ))}
                     <Input aria-label="Custom minutes" className="w-28" type="number" step={15} min={o.rules.minMinutes} max={maxMinutes} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
                   </div>
-                  <PlayerPicker value={players} max={station.maxPlayers} onChange={setPlayers} />
+                  <PlayerPicker value={players} options={sizes} onChange={setPlayers} />
                 </>
               )}
             </Card>

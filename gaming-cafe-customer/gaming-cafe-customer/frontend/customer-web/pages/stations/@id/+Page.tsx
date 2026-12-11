@@ -8,6 +8,7 @@ import { consoleLabel, fmtTime, inr } from '../../../src/lib/format.js';
 import { useT } from '../../../src/lib/i18n.js';
 import type { Game } from '../../../src/lib/types.js';
 import type { Data } from './+data.js';
+import { hourFrom, sitePriceList } from '../../../src/lib/price-list.js';
 
 const FEATURE_LABEL = (f: string) => f.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -61,8 +62,8 @@ export default function Page() {
               {live.state === 'FREE' ? <span className="font-semibold text-brand-3">{t('live_free')}</span> : live.state === 'IN_USE' ? <span>{t('live_in_use')}{live.freeAt ? `, ${t('live_free_at').toLowerCase()} ${fmtTime(live.freeAt, tz)}` : ''}</span> : <span className="text-muted">{t('live_maint')}</span>}
             </p>
           )}
-          <p className="mt-6 font-stat text-6xl font-bold leading-none">{inr(s.basePricePerHour)}<span className="ml-2 font-body text-base font-normal text-muted">{t('per_hour')}</span></p>
-          <p className="mt-2 text-sm text-muted">Base rate; time-of-day rates are applied automatically. <a className="text-brand-2 underline underline-offset-2 hover:no-underline" href="/pricing">See pricing</a></p>
+          <p className="mt-6 font-stat text-6xl font-bold leading-none">{inr(hourFrom(sitePriceList(d.site)))}<span className="ml-2 font-body text-base font-normal text-muted">{t('per_hour')}</span></p>
+          <p className="mt-2 text-sm text-muted">For 1 person; 30-minute and group prices are on the price list. <a className="text-brand-2 underline underline-offset-2 hover:no-underline" href="/pricing">See pricing</a></p>
           <dl className="mt-8 divide-y divide-line border-y border-line text-sm">
             {specs.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-3"><dt className="text-muted">{k}</dt><dd className="text-right">{v}</dd></div>)}
           </dl>

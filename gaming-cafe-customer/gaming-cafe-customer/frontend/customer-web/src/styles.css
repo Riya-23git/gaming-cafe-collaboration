@@ -3901,3 +3901,194 @@ html[data-world] .site-bg header.fixed.gog-header {
   .cm-picks-foot.is-station { flex-direction: column; align-items: stretch; gap: 0.6rem; }
   .cm-picks-foot.is-station .cm-station-order { width: 100%; white-space: normal; }
 }
+
+/* ---- Home hero: amenity icon tiles (gold icon + name on black) ---- */
+.gog-icons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; width: 100%; max-width: 46rem; margin-inline: auto; list-style: none; padding: 0; }
+.gog-icon {
+  aspect-ratio: 1; overflow: hidden; border-radius: 0.9rem; border: 1px solid rgb(224 165 38 / 0.35); background: #17171e;
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.9); animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.gog-icon a { display: block; height: 100%; }
+.gog-icon img { display: block; width: 100%; height: 100%; padding: 7%; object-fit: contain; mix-blend-mode: lighten; }
+.gog-icon:hover { transform: translateY(-4px); border-color: rgb(240 192 74 / 0.85); box-shadow: 0 0 0 1px rgb(240 192 74 / 0.25), 0 14px 30px -10px rgb(224 165 38 / 0.45); }
+@media (max-width: 767px) { .gog-icons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; max-width: 26rem; } }
+@media (prefers-reduced-motion: reduce) { .gog-icon { animation: none; transition: none; } }
+
+/* ---- Slot map: AM / PM groups ---- */
+.tl-group { max-width: 44rem; margin: 0 auto 1.1rem; }
+.tl-group + .tl-group { padding-top: 0.9rem; border-top: 1px dashed rgb(240 192 74 / 0.25); }
+.tl-group-head { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.7rem; }
+.tl-ampm {
+  display: inline-grid; place-items: center; min-width: 3rem; padding: 0.2rem 0.75rem; border-radius: 999px;
+  font-weight: 900; font-size: 0.85rem; letter-spacing: 0.08em; color: #1d1404; background: linear-gradient(90deg, #c88a14, #f0c04a);
+  box-shadow: 0 6px 16px -8px rgb(240 192 74 / 0.9);
+}
+.tl-group-range { font-weight: 800; font-size: 0.9rem; color: #fff3d1; letter-spacing: 0.03em; }
+
+/* ---- Pricing page: "PRICE LIST" board (Cafe Admin → Website → Price list) ---- */
+.pl {
+  position: relative; max-width: 68rem; margin: 0 auto; padding: clamp(1.25rem, 3vw, 2.25rem) clamp(0.9rem, 2.5vw, 2rem) clamp(1.5rem, 3vw, 2.5rem);
+  border-radius: 1.5rem; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 0%, rgb(240 170 40 / 0.22), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 0% 0%, rgb(150 20 20 / 0.35), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 100% 0%, rgb(150 20 20 / 0.35), transparent 70%),
+    linear-gradient(180deg, #17120d, #0a0807 60%, #120c08);
+  border: 1px solid rgb(224 165 38 / 0.35);
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.9), inset 0 0 60px rgb(0 0 0 / 0.6);
+}
+.pl-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; }
+.pl-logo { display: block; width: clamp(11rem, 30vw, 20rem); height: auto; margin: 0 auto; filter: drop-shadow(0 8px 24px rgb(240 170 40 / 0.35)); }
+.pl-name { font-family: var(--font-stat); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.6rem); text-transform: uppercase; color: #f0c04a; text-align: center; }
+.pl-pad { width: clamp(4.5rem, 12vw, 9rem); height: auto; filter: drop-shadow(0 0 14px rgb(240 170 40 / 0.45)); }
+.pl-pad-left { justify-self: end; transform: rotate(-12deg); }
+.pl-pad-right { justify-self: start; transform: rotate(12deg) scaleX(-1); }
+
+.pl-banner { display: flex; align-items: center; justify-content: center; gap: clamp(0.5rem, 2vw, 1rem); margin: clamp(0.75rem, 2vw, 1.25rem) 0 clamp(1.25rem, 3vw, 2rem); }
+.pl-banner-text {
+  padding: 0.35rem clamp(1.2rem, 4vw, 2.6rem); clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%);
+  font-family: var(--font-stat); font-weight: 900; font-size: clamp(1.4rem, 4.2vw, 2.6rem); letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.15;
+  color: #1a1004; background: linear-gradient(180deg, #ffe9a6 0%, #f3c24c 45%, #c8890f 100%);
+  box-shadow: 0 0 30px rgb(240 170 40 / 0.5);
+}
+.pl-stripes { width: clamp(1.75rem, 5vw, 3.5rem); height: clamp(1.2rem, 3vw, 1.9rem); background: repeating-linear-gradient(115deg, #f3c24c 0 5px, transparent 5px 11px); opacity: 0.9; }
+
+.pl-grid { display: grid; grid-template-columns: repeat(var(--pl-n, 4), minmax(0, 1fr)); gap: clamp(0.6rem, 1.6vw, 1.1rem); list-style: none; padding: 0; margin: 0; }
+.pl-card {
+  display: flex; flex-direction: column; align-items: center; padding: clamp(0.9rem, 2vw, 1.25rem) clamp(0.6rem, 1.4vw, 1rem);
+  border-radius: 1rem; border: 2px solid #c8902a;
+  background: linear-gradient(180deg, rgb(30 22 14 / 0.95), rgb(12 9 7 / 0.98));
+  box-shadow: 0 0 0 1px rgb(255 224 138 / 0.15) inset, 0 0 24px -6px rgb(240 170 40 / 0.55);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.pl-card:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px rgb(255 224 138 / 0.3) inset, 0 0 34px -4px rgb(240 170 40 / 0.8); }
+.pl-people { display: flex; justify-content: center; gap: 0.1rem; height: clamp(2rem, 4vw, 2.75rem); }
+.pl-person { height: 100%; width: auto; fill: #f0b53a; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.6)); }
+.pl-who {
+  width: 100%; margin: 0.45rem 0 0.8rem; padding-bottom: 0.6rem; border-bottom: 1px solid rgb(240 192 74 / 0.45);
+  font-family: var(--font-stat); font-weight: 900; font-size: clamp(1rem, 2vw, 1.45rem); letter-spacing: 0.04em; text-transform: uppercase; text-align: center;
+  color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
+}
+.pl-rows { display: grid; gap: clamp(0.55rem, 1.4vw, 0.85rem); width: 100%; }
+.pl-price { display: flex; flex-direction: column; overflow: hidden; border-radius: 0.6rem; border: 1.5px solid #c8902a; box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.9); }
+.pl-dur {
+  padding: 0.3rem 0.4rem; text-align: center; font-weight: 800; font-size: clamp(0.78rem, 1.5vw, 1.05rem); letter-spacing: 0.03em; text-transform: uppercase;
+  color: #1b1b1b; background: linear-gradient(180deg, #f4f4f4, #b9b9b9 55%, #e2e2e2);
+}
+.pl-amt {
+  padding: 0.25rem 0.4rem 0.35rem; text-align: center; font-family: var(--font-stat); font-weight: 900; font-size: clamp(1.6rem, 3.6vw, 2.6rem); line-height: 1.1;
+  color: #ffd35a; background: radial-gradient(ellipse 80% 120% at 50% 0%, #8a1212, #3a0606 75%);
+  text-shadow: 0 2px 0 #5a3a00, 0 0 14px rgb(255 190 60 / 0.45);
+}
+.pl-cta {
+  display: table; margin: clamp(1.25rem, 3vw, 2rem) auto 0; padding: 0.8rem 2rem; border-radius: 999px;
+  font-family: var(--font-stat); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #1d1404;
+  background: linear-gradient(90deg, #c88a14, #f0c04a); box-shadow: 0 10px 26px -10px rgb(240 192 74 / 0.9);
+}
+.pl-cta:hover { filter: brightness(1.08); }
+@media (max-width: 860px) { .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .pl-pad { width: 3.4rem; } .pl-top { gap: 0.4rem; } }
+@media (prefers-reduced-motion: reduce) { .pl-card { transition: none; } }
+/* Home page price list: banner + cards only (no logo row) */
+.pl-bare .pl-banner { margin-top: 0; }
+
+/* ---- Price list: cut-corner shapes like the printed board (gold frame = outer shape, dark fill = inner shape) ---- */
+.pl-cell { list-style: none; filter: drop-shadow(0 0 14px rgb(240 170 40 / 0.45)); transition: transform 0.25s ease, filter 0.25s ease; }
+.pl-cell:hover { transform: translateY(-4px); filter: drop-shadow(0 0 22px rgb(240 170 40 / 0.75)); }
+.pl-card {
+  --c: 1.1rem;
+  position: relative; isolation: isolate; height: 100%;
+  border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(160deg, #ffe08a, #c8902a 40%, #8a5a10 70%, #f0c04a);
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+  transition: none;
+}
+.pl-card::before {
+  content: ''; position: absolute; inset: 2.5px; z-index: -1;
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, rgb(80 50 20 / 0.55), transparent 70%), linear-gradient(180deg, #1c150e, #0b0907);
+  clip-path: polygon(calc(var(--c) - 1px) 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% calc(100% - var(--c) + 1px), calc(100% - var(--c) + 1px) 100%, calc(var(--c) - 1px) 100%, 0 calc(100% - var(--c) + 1px), 0 calc(var(--c) - 1px));
+}
+.pl-card:hover { transform: none; box-shadow: none; }
+a.pl-card { display: flex; color: inherit; text-decoration: none; }
+a.pl-card:focus-visible { outline: none; }
+.pl-cell:has(a.pl-card:focus-visible) { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px #fff); }
+.pl-price {
+  --c: 0.6rem;
+  display: block; padding: 2px; border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(90deg, #8a5a10, #ffe08a 50%, #8a5a10);
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+}
+.pl-price-in {
+  --c: 0.55rem;
+  display: flex; flex-direction: column; overflow: hidden;
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+}
+
+/* Price list people: overlapping gold busts, like the printed board */
+.pl-people { align-items: flex-end; gap: 0; }
+.pl-group { display: inline-flex; align-items: flex-end; height: 100%; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.6)); }
+.pl-group .pl-person {
+  position: relative; height: 86%; width: auto; filter: none;
+  fill: #f3b93c;
+  stroke: #17110a; stroke-width: 1.4; paint-order: stroke;
+}
+.pl-group .pl-person + .pl-person { margin-left: -0.75rem; }
+.pl-group .pl-person.is-big { height: 100%; }
+.pl-group .pl-person:only-child { height: 100%; }
+
+/* Price list lettering, matched to the printed board: heavy squared type, metallic gold numbers */
+.pl { --pl-font: "Exo 2", var(--font-stat), system-ui, sans-serif; }
+.pl :is(.pl-banner-text, .pl-who, .pl-dur, .pl-amt) { font-family: var(--pl-font); }
+.pl .pl-banner-text { font-weight: 900; letter-spacing: 0.04em; }
+.pl .pl-who {
+  font-weight: 900; letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f1f1 45%, #a9a9a9 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.75));
+}
+.pl .pl-dur { font-weight: 900; letter-spacing: 0.02em; color: #151515; }
+.pl .pl-amt { font-weight: 900; text-shadow: none; }
+.pl .pl-num {
+  display: inline-block; font-weight: 900; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fff4c2 0%, #ffd45a 38%, #e9a417 62%, #b8740a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 0.6px #3d2500;
+  filter: drop-shadow(0 2px 0 #2a0303) drop-shadow(0 0 10px rgb(255 190 60 / 0.4));
+}
+
+/* Glossy gold people + chrome "N PERSONS", matched to the printed board */
+.pl-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.pl-group { filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.7)) drop-shadow(0 0 8px rgb(255 180 40 / 0.25)); }
+.pl-group .pl-person { stroke: #2a1703; stroke-width: 0.9; }
+.pl .pl-who {
+  font-style: italic; font-weight: 900; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 38%, #dcdcdc 50%, #a8a8a8 56%, #eeeeee 74%, #ffffff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 0.3px #3a3a3a;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.85)) drop-shadow(0 0 6px rgb(255 255 255 / 0.12));
+}
+
+/* Pricing page: no kicker line, and the price list sits close under the title */
+.pr-page .bk-hero { padding-bottom: 0.75rem; }
+.pr-page .gt.nh-title { margin-top: 0; }
+.pr-page .bk-hero + div > .pl:first-child { margin-top: 0.5rem; }
+/* The logo image carries empty space above and below the artwork: pull the board's top and the banner closer */
+.pl .pl-top { margin: clamp(-1.6rem, -3vw, -0.75rem) 0 clamp(-2.2rem, -4vw, -1rem); }
+.pl .pl-banner { margin-top: 0.25rem; }
+
+/* Step 2: time length (30 minutes / 1 hour) — sets the seat size of the slot map */
+.bk-lens { display: grid; grid-template-columns: repeat(2, minmax(0, 11rem)); gap: 0.75rem; }
+.bk-len {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem;
+  min-height: 4.6rem; padding: 0.6rem 0.9rem; border-radius: 1rem; color: #ffe39a;
+  border: 1px solid #f6c453; background: rgb(0 0 0 / 0.45);
+  box-shadow: 0 0 8px rgb(246 196 83 / 0.45), inset 0 0 6px rgb(246 196 83 / 0.2);
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.bk-len strong { font-family: "Exo 2", var(--font-stat), sans-serif; font-weight: 900; font-size: 1.9rem; line-height: 1; }
+.bk-len span { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.bk-len:hover { transform: translateY(-2px); }
+.bk-len.is-on { color: #1a1004; border-color: transparent; background: linear-gradient(135deg, #e0a526, #f6c453); box-shadow: 0 8px 22px -8px rgb(246 196 83 / 0.9); }
+.bk-step-len:disabled .bk-len { opacity: 0.45; cursor: not-allowed; transform: none; }
+@media (max-width: 639px) { .bk-lens { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bk-len { min-height: 4rem; } }

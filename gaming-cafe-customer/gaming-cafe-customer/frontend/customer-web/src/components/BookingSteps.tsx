@@ -8,9 +8,8 @@ import { type BookingRules, type QuickBookValues } from './QuickBook.js';
 import { SlotTimeline } from './SlotTimeline.js';
 import { setupFreeFor, useDaySchedule, type ScheduleStation } from './useDaySchedule.js';
 import { SetupTags } from './cards.js';
+import { useHourFrom, usePlayerSizes } from '../lib/price-list.js';
 
-/** Bookings are for 1 to 4 players. */
-const PLAYERS = [1, 2, 3, 4];
 const DEFAULT_IMG = '/images/default-station.webp';
 
 /** Free setups offered when the chosen one is booked at the picked time (only ones free for the whole window). */
@@ -42,12 +41,12 @@ function mergeWins(ws: Win[]): Win[] {
   }
   return out;
 }
-/** Seat tap (1-hour seats): a selected hour comes out of its session (splitting it); a free hour is added and joined. */
-function toggleSeat(ws: Win[], m: number, minLen: number): Win[] {
-  const hit = ws.find((w) => w.start < m + 60 && w.start + w.duration > m);
-  if (!hit) return ws.length >= 6 ? ws : mergeWins([...ws, { start: m, duration: 60 }]);
+/** Seat tap (seats of `cell` minutes): a selected seat comes out of its session (splitting it); a free seat is added and joined. */
+function toggleSeat(ws: Win[], m: number, cell: number): Win[] {
+  const hit = ws.find((w) => w.start < m + cell && w.start + w.duration > m);
+  if (!hit) return ws.length >= 6 ? ws : mergeWins([...ws, { start: m, duration: cell }]);
   const end = hit.start + hit.duration;
-  const parts = [{ start: hit.start, duration: m - hit.start }, { start: m + 60, duration: end - (m + 60) }].filter((p) => p.duration > 0 && p.duration >= minLen);
+  const parts = [{ start: hit.start, duration: m - hit.start }, { start: m + cell, duration: end - (m + cell) }].filter((p) => p.duration >= cell);
   return sortWins([...ws.filter((w) => w !== hit), ...parts]);
 }
 
@@ -71,11 +70,16 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   nowMinute: number;
   initial?: Partial<QuickBookValues> & { stationId?: string };
 }) {
+  const hour = useHourFrom();
+  // Player buttons: the group sizes on the price list (admin → Pricing).
+  const sizes = usePlayerSizes();
   const t = useT();
   const step = Math.max(15, rules.slotIncrementMinutes);
   const one = Math.max(step, rules.minBookingMinutes, 60);
   /** Longest single session the customer can pick: 4 hours. */
   const maxLen = Math.min(rules.maxBookingMinutes, 240);
+  // 30-minute play is offered when Café settings allow it (increment and minimum of 30 minutes or less).
+  const canHalf = step <= 30 && rules.minBookingMinutes <= 30;
   const durations = useMemo(() => {
     const out: number[] = [];
     for (let d = Math.max(step, rules.minBookingMinutes); d <= maxLen; d += step) if (d % 60 === 0) out.push(d);
@@ -90,10 +94,14 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   const fromLink = initial?.stationId ?? (initial?.game ? setups.find((s) => s.name.trim().toLowerCase() === initial.game!.trim().toLowerCase())?.id : undefined);
   const [stationId, setStationId] = useState<string>(fromLink && setups.some((s) => s.id === fromLink) ? fromLink : '');
   const [date, setDate] = useState(initial?.date && initial.date >= today && initial.date <= lastDate ? initial.date : today);
-  const [players, setPlayers] = useState(Math.min(4, Math.max(1, initial?.players ?? 1)));
+  const [players, setPlayers] = useState(() => (sizes.includes(initial?.players ?? 1) ? (initial?.players ?? 1) : (sizes[0] ?? 1)));
   // Selected sessions on the chosen setup: one or more separate times for this customer (e.g. 2–4 PM and 6–7 PM).
   const [wins, setWins] = useState<Win[]>(() => (initial?.startMinute !== undefined && initial.startMinute >= 0 ? [{ start: initial.startMinute, duration: initial.durationMinutes && durations.includes(initial.durationMinutes) ? initial.durationMinutes : one }] : []));
   const [suggest, setSuggest] = useState<Suggestion | null>(null);
+  // Step 2: the time length. It sets the seat size: 30-minute seats or 1-hour seats.
+  const [len, setLenState] = useState<30 | 60>(canHalf && initial?.durationMinutes === 30 ? 30 : 60);
+  const cell = canHalf ? len : 60;
+  const chooseLen = (l: 30 | 60) => { if (l === len) return; setLenState(l); setWins([]); setSuggest(null); setTooLong(false); };
 
   const sched = useDaySchedule(date, branchId || undefined);
   const now = sched.data?.nowMinute ?? 0;
@@ -108,7 +116,7 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   /** Other setups free for the whole window [from, from+len), fitting the players (never the booked ones). */
   const alternativesFor = (from: number, len: number) =>
     setups
-      .filter((s) => s.id !== stationId && s.maxPlayers >= players)
+      .filter((s) => s.id !== stationId)
       .filter((s) => fits(live(s.id), from, len))
       .map((s) => ({ id: s.id, name: s.name }));
 
@@ -116,40 +124,19 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   const [tooLong, setTooLong] = useState(false);
   const pick = (m: number) => {
     setSuggest(null);
-    const next = toggleSeat(liveWins, m, Math.min(one, 60));
+    const next = toggleSeat(liveWins, m, cell);
     // Joining seats can't make one session longer than 4 hours.
     if (next.some((w) => w.duration > maxLen)) { setTooLong(true); return; }
     setTooLong(false);
     setWins(next);
   };
   /** A booked seat: say so and offer only the setups that are free for that time. */
-  const tapBooked = (m: number) => setSuggest({ from: m, to: m + 60, options: alternativesFor(m, 60) });
+  const tapBooked = (m: number) => setSuggest({ from: m, to: m + cell, options: alternativesFor(m, cell) });
   const chooseSetup = (id: string, keepWindow?: { from: number; len: number }) => {
     setStationId(id);
     setSuggest(null);
-    const s = setups.find((x) => x.id === id);
-    if (s && players > s.maxPlayers) setPlayers(s.maxPlayers);
     if (keepWindow) setWins([{ start: keepWindow.from, duration: keepWindow.len }]);
     else if (id !== stationId) setWins([]);
-  };
-  /** Session i may take length d: free on the setup and not running into the next selected session. */
-  const lenOk = (i: number, d: number) => { const w = liveWins[i]!; const nx = liveWins[i + 1]; return fits(chosenLive, w.start, d) && (!nx || w.start + d <= nx.start); };
-  /** Start times for session i (admin's increment, e.g. 4:30): free for its length, clear of the other sessions. */
-  const startsFor = (i: number) => {
-    const w = liveWins[i]!;
-    const others = liveWins.filter((_, j) => j !== i);
-    const out: number[] = [];
-    for (let m = 0; m < 1440; m += step) if (fits(chosenLive, m, w.duration) && !others.some((o) => o.start < m + w.duration && o.start + o.duration > m)) out.push(m);
-    return out;
-  };
-  const editWin = (i: number, next: Win) => { setSuggest(null); setWins(sortWins(liveWins.map((w, j) => (j === i ? next : w)))); };
-  const removeWin = (i: number) => setWins(liveWins.filter((_, j) => j !== i));
-  /** "+ Add another time": the first free hour after the last session (or the first of the day). */
-  const addWin = () => {
-    const from = liveWins.length ? liveWins[liveWins.length - 1]!.start + liveWins[liveWins.length - 1]!.duration + 60 : 0;
-    for (let m = Math.ceil(from / 60) * 60; m + one <= 1440; m += 60) {
-      if (fits(chosenLive, m, one) && !liveWins.some((o) => o.start < m + one && o.start + o.duration > m)) return setWins(sortWins([...liveWins, { start: m, duration: one }]));
-    }
   };
   const pickDate = (d: string) => { setDate(d); setWins([]); setSuggest(null); };
 
@@ -221,9 +208,22 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   // Phone: the date and slots open right under the tapped setup card (Setup 1 → under Setup 1, and so on).
   const phone = usePhone();
   const inline = phone && Boolean(chosen);
+  const lenStep = (
+      <fieldset className="bk-step bk-step-when bk-step-len" disabled={!chosen}>
+        <legend className="bk-step-title"><span>2</span>Select time</legend>
+        <div className="bk-lens" role="radiogroup" aria-label="Time length">
+          {([30, 60] as const).filter((l) => l === 60 || canHalf).map((l) => (
+            <button key={l} type="button" role="radio" aria-checked={cell === l} className={`bk-len${cell === l ? ' is-on' : ''}`} onClick={() => chooseLen(l)}>
+              <strong>{l === 30 ? '30' : '1'}</strong>
+              <span>{l === 30 ? 'minutes' : 'hour'}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+  );
   const dateStep = (
       <fieldset id="bk-date" className="bk-step bk-step-when">
-        <legend className="bk-step-title"><span>2</span>Select date</legend>
+        <legend className="bk-step-title"><span>3</span>Select date</legend>
         <div className="bk-dates-wrap">
           <button type="button" className="bk-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>
           <div ref={strip} className="bk-dates" role="radiogroup" aria-label={t('book_date')}>
@@ -240,10 +240,10 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   );
   const slotsStep = (
       <fieldset className="bk-step bk-step-slots">
-        <legend className="bk-step-title"><span>3</span>{chosen ? `${chosen.name} · slots on ${dayNum(date)}` : 'Check slots'}</legend>
+        <legend className="bk-step-title"><span>4</span>{chosen ? `${chosen.name} · ${cell === 30 ? '30-min' : '1-hour'} slots on ${dayNum(date)}` : 'Check slots'}</legend>
         {lostWins.length > 0 && <p className="bk-suggest" role="alert">{lostWins.map((w) => `${minuteLabel(w.start)} – ${minuteLabel(w.start + w.duration)}`).join(', ')} {lostWins.length === 1 ? 'was' : 'were'} just booked by someone else and removed from your selection.</p>}
         {chosen ? (
-          <SlotTimeline data={sched.data} error={sched.error} stationId={chosen.id} start={-1} duration={0} windows={liveWins} onPick={pick} onBooked={tapBooked} compact={phone} />
+          <SlotTimeline data={sched.data} error={sched.error} stationId={chosen.id} start={-1} duration={0} windows={liveWins} onPick={pick} onBooked={tapBooked} compact={phone} cell={cell} />
         ) : (
           <p className="bk-hint">Select a setup above to see its free and booked slots.</p>
         )}
@@ -288,12 +288,12 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
                     <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} className="bk-setup-tags" />
                     {s.description && <span className="bk-setup-desc">{s.description}</span>}
                     <span className="bk-setup-foot">
-                      <span className="bk-setup-price">{inr(s.basePricePerHour)}<small>/hour</small></span>
+                      <span className="bk-setup-price">{inr(hour)}<small>/hour</small></span>
                       <span className={`bk-setup-badge ${free === null ? '' : free > 0 ? 'is-free' : 'is-full'}`}>{badge}</span>
                     </span>
                   </span>
                 </button>
-                {on && inline && <div className="bk-inline">{dateStep}{slotsStep}</div>}
+                {on && inline && <div className="bk-inline">{lenStep}{dateStep}{slotsStep}</div>}
                 </Fragment>
               );
             })}
@@ -303,51 +303,19 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
         )}
       </fieldset>
 
-      {/* 2. Date and 3. that setup's slots (on phone they open under the chosen setup card instead) */}
+      {/* 2. Time length, 3. date and 4. that setup's slots (on phone they open under the chosen setup card instead) */}
+      {!inline && lenStep}
       {!inline && dateStep}
       {!inline && slotsStep}
 
-      {/* 4. Sessions (start + duration each), players, price */}
+      {/* 4. Players and price (times come from the seats tapped above) */}
       <fieldset className="bk-step bk-step-details" disabled={!chosen}>
-        <legend className="bk-step-title"><span>4</span>Time &amp; duration</legend>
-        {liveWins.length === 0 ? (
-          <p className="bk-hint">Tap a green seat above to pick a time. You can pick more than one.</p>
-        ) : (
-          <div className="bk-sessions">
-            {liveWins.map((w, i) => (
-              <div key={w.start} className="bk-sess">
-                {liveWins.length > 1 && <span className="bk-sess-no" aria-hidden>{i + 1}</span>}
-                <div className="bk-sess-start">
-                  <label className="bk-label" htmlFor={`bk-st-${i}`}>Start time</label>
-                  <select id={`bk-st-${i}`} className="bk-select" value={String(w.start)} onChange={(ev) => editWin(i, { ...w, start: Number(ev.target.value) })}>
-                    {startsFor(i).map((m) => <option key={m} value={m}>{minuteLabel(m)}</option>)}
-                  </select>
-                </div>
-                <div className="bk-sess-dur">
-                  <span className="bk-label" id={`bk-du-l-${i}`}>Duration</span>
-                  <div className="bk-sess-chips" role="radiogroup" aria-labelledby={`bk-du-l-${i}`}>
-                    {durations.map((d) => {
-                      const ok = lenOk(i, d);
-                      return (
-                        <button key={d} type="button" role="radio" aria-checked={w.duration === d} disabled={!ok} title={ok ? undefined : 'Overlaps a booked slot or your next session'} className={`bk-chip${w.duration === d ? ' is-on' : ''}`} onClick={() => editWin(i, { ...w, duration: d })}>
-                          {durationLabel(d, t.locale)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <button type="button" className="bk-sess-x" onClick={() => removeWin(i)} aria-label={`Remove ${minuteLabel(w.start)} session`} title="Remove">✕</button>
-              </div>
-            ))}
-            {liveWins.length < 6 && <button type="button" className="bk-add-link" onClick={addWin}>+ Add another time</button>}
-          </div>
-        )}
+        <legend className="bk-step-title"><span>5</span>Players</legend>
         <div className="bk-players">
           <span className="bk-label" id="bk-pl-l">{t('book_players')}</span>
           <div className="bk-chips" role="radiogroup" aria-labelledby="bk-pl-l">
-            {PLAYERS.map((n) => {
-              const ok = !chosen || n <= chosen.maxPlayers;
-              return <button key={n} type="button" role="radio" aria-checked={players === n} disabled={!ok} className={`bk-chip bk-chip-round${players === n ? ' is-on' : ''}`} onClick={() => setPlayers(n)}>{n}</button>;
+            {sizes.map((n) => {
+              return <button key={n} type="button" role="radio" aria-checked={players === n} className={`bk-chip bk-chip-round${players === n ? ' is-on' : ''}`} onClick={() => setPlayers(n)}>{n}</button>;
             })}
           </div>
         </div>
@@ -355,8 +323,9 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
           <dl className="bk-summary">
             <div><dt>Setup</dt><dd>{chosen.name}</dd></div>
             <div><dt>Date</dt><dd>{day(date)}, {dayNum(date)}</dd></div>
+            <div><dt>Players</dt><dd>{players} {players === 1 ? 'person' : 'persons'}</dd></div>
             <div><dt>{liveWins.length > 1 ? `Time · ${liveWins.length} sessions` : 'Time'}</dt><dd>{liveWins.map((w) => <span key={w.start} className="block">{minuteLabel(w.start)} – {minuteLabel(w.start + w.duration)}</span>)}</dd></div>
-            <div><dt>Total{liveWins.length > 1 ? ` · ${durationLabel(totalMinutes, t.locale)}` : ''}</dt><dd className="bk-summary-total">{total ? inr(total) : '…'}</dd></div>
+            <div><dt>Total · {durationLabel(totalMinutes, t.locale)}</dt><dd className="bk-summary-total">{total ? inr(total) : '…'}</dd></div>
           </dl>
         )}
       </fieldset>

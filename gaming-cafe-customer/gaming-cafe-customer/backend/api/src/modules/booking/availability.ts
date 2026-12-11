@@ -3,6 +3,7 @@ import type { AvailabilityQuery } from '@gcs/validation';
 import { AppError } from '../../lib/errors.js';
 import { requireTenant } from '../../tenancy/context.js';
 import { tenantDb } from '../../tenancy/tenant-db.js';
+import { assertPlayersPriced, loadPriceList } from './price-list.js';
 
 /**
  * Availability engine (read side). A station is free for [start, start+duration) when:
@@ -52,11 +53,11 @@ export async function searchAvailability(q: AvailabilityQuery, now = new Date())
   const localEndMinute = local.minuteOfDay + q.durationMinutes; // same-day windows only
 
   const db = tenantDb();
+  assertPlayersPriced(await loadPriceList(db), q.players);
   const stations = await db.station.findMany({
     where: {
       isActive: true,
       status: 'ACTIVE',
-      maxPlayers: { gte: q.players },
       branch: { isActive: true },
       ...(q.branchId ? { branchId: q.branchId } : {}),
       ...(q.consoleType ? { consoleType: q.consoleType } : {}),
@@ -68,11 +69,12 @@ export async function searchAvailability(q: AvailabilityQuery, now = new Date())
   if (!open.length) return { startAt: startAt.toISOString(), endAt: endAt.toISOString(), available: [] as AvailableStation[], closed: stations.length > 0 };
 
   const slots = atomicSlotsFor(startAt, q.durationMinutes);
-  const [taken, maintenance, pricingRules, holidays] = await Promise.all([
+  const [taken, maintenance, pricingRules, holidays, priceList] = await Promise.all([
     db.bookingSlot.findMany({ where: { stationId: { in: open.map((s) => s.id) }, slotStart: { in: slots } }, select: { stationId: true } }),
     db.stationMaintenance.findMany({ where: { stationId: { in: open.map((s) => s.id) }, resolvedAt: null, startsAt: { lt: endAt }, OR: [{ endsAt: null }, { endsAt: { gt: startAt } }] }, select: { stationId: true } }),
     db.pricingRule.findMany({ where: { isActive: true } }),
     db.holiday.findMany({ where: { date: { gte: new Date(`${addDaysIso(q.date, -1)}T00:00:00Z`), lte: new Date(`${addDaysIso(q.date, 1)}T00:00:00Z`) } } }),
+    loadPriceList(db),
   ]);
   const busy = new Set([...taken, ...maintenance].map((t) => t.stationId));
   const ruleInputs: PricingRuleInput[] = pricingRules.map((r) => ({ ...r, pricePerHour: r.pricePerHour.toFixed(2), extraPlayerPerHour: r.extraPlayerPerHour?.toFixed(2) ?? null }));
@@ -92,6 +94,7 @@ export async function searchAvailability(q: AvailabilityQuery, now = new Date())
       screenSizeInches: s.screenSizeInches?.toFixed(1) ?? null,
       screenType: s.screenType,
       quote: quoteSession({
+        priceList,
         station: { id: s.id, branchId: s.branchId, consoleType: s.consoleType, basePricePerHour: s.basePricePerHour.toFixed(2) },
         rules: ruleInputs,
         holidays: holidayInputs,

@@ -50,6 +50,20 @@ const LAYOUTS: Record<string, Def[]> = {
       ],
     },
   ],
+  priceList: [
+    { name: 'title', label: 'Heading', kind: 'text', hint: 'e.g. Price list' },
+    {
+      name: 'items',
+      label: 'Price cards on the Pricing page (one per group size)',
+      kind: 'list',
+      max: 6,
+      item: [
+        { name: 'players', label: 'Persons', kind: 'number', hint: '1 = 1 person, 2 = 2 persons…' },
+        { name: 'price30', label: '30 minutes (₹)', kind: 'number' },
+        { name: 'price60', label: '1 hour (₹)', kind: 'number' },
+      ],
+    },
+  ],
   seo: [
     { name: 'title', label: 'Page title (≤ 70 characters)', kind: 'text' },
     { name: 'description', label: 'Search description (≤ 160 characters)', kind: 'textarea' },
@@ -89,7 +103,7 @@ const LAYOUTS: Record<string, Def[]> = {
 };
 
 const LABELS: Record<ContentKey, string> = {
-  branding: 'Brand colours & logo', hero: 'Homepage hero', facilities: 'Homepage facility cards', seo: 'Search & sharing (SEO)', contact: 'Contact', social: 'Social links', stats: 'Statistics', experience: 'Gaming experiences', offers: 'Offers', faq: 'FAQ', footer: 'Footer', 'policies.privacy': 'Privacy policy', 'policies.terms': 'Terms', 'policies.refund': 'Refund policy',
+  branding: 'Brand colours & logo', hero: 'Homepage hero', facilities: 'Homepage facility cards', priceList: 'Price list (Pricing page)', seo: 'Search & sharing (SEO)', contact: 'Contact', social: 'Social links', stats: 'Statistics', experience: 'Gaming experiences', offers: 'Offers', faq: 'FAQ', footer: 'Footer', 'policies.privacy': 'Privacy policy', 'policies.terms': 'Terms', 'policies.refund': 'Refund policy',
 };
 
 const layoutFor = (key: string) => LAYOUTS[key.startsWith('policies.') ? 'policy' : key]!;

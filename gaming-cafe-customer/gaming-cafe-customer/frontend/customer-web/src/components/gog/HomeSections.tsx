@@ -1,13 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { consoleLabel, inr } from '../../lib/format.js';
-import { themeKey, themePosterUrl, themeVideoUrl } from '../../lib/theme-video.js';
-import type { FacilitiesContent, Game, HeroContent, PricingData, Station } from '../../lib/types.js';
+import { themeKey, themePosterUrl } from '../../lib/theme-video.js';
+import type { FacilitiesContent, Game, HeroContent, PriceListContent, Station } from '../../lib/types.js';
 import { Img } from '../Img.js';
-import { PricingNeon } from '../PricingNeon.js';
+import { PriceList } from '../PriceList.js';
 import { GamesCarousel3D } from './GamesCarousel3D.js';
-import {
-  IconArrow, IconGamepad,
-} from './icons.js';
+import { IconArrow, IconGamepad } from './icons.js';
+import { useHourFrom } from '../../lib/price-list.js';
 
 /**
  * Home page in the GOG black & gold design (reference: "Official website preview" + "Mobile view").
@@ -39,46 +38,18 @@ function splitHeadline(text: string): { lead: string; mid: string; gold: string 
   return { lead, mid: words.slice(0, -n).join(' '), gold: words.slice(-n).join(' ') };
 }
 
-/**
- * Facilities with a background that matches the name: a photo (public/images/…) where the cafe has one, otherwise a gold
- * pattern drawn in CSS (`gog-bg-<pattern>` in styles.css). Drop a photo in public/images/facilities/ and set `photo`.
- */
-type Facility = { label: string; short: string; href?: string; photo?: string; pattern?: 'frost' | 'signal' };
-const FACILITIES: Facility[] = [
-  { label: 'Air Conditioned', short: 'AC Environment', photo: '/images/facilities/ac-3.jpg' },
-  { label: 'Free Wi-Fi', short: 'Free Wi-Fi', photo: '/images/facilities/wifi-2.jpg' },
-  { label: 'Snacks Available', short: 'Snacks Available', href: '/menu', photo: '/images/facilities/snacks-popcorn.jpg' },
-  { label: 'Premium Seating', short: 'Premium Seating', photo: '/images/facilities/seating-beanbag.jpg' },
+/** Hero amenity tiles: gold icon + name, one picture each (public/images/facilities/icons/). */
+const HERO_ICONS: Array<{ label: string; img: string; href?: string }> = [
+  { label: 'Multiple Gaming Setups', img: 'setups', href: '/stations' },
+  { label: 'Large Screen Experience', img: 'screen' },
+  { label: 'Free Wi-Fi', img: 'wifi' },
+  { label: 'Premium Seating', img: 'seating' },
+  { label: 'Snacks Available', img: 'snacks', href: '/menu' },
+  { label: 'AC Environment', img: 'ac' },
 ];
 
-/** Class + inline style that put a facility's photo (or pattern) behind a chip / card. */
-const bgProps = (f: Pick<Facility, 'photo' | 'pattern'>) => ({
-  // gog-ph-<file> lets one photo get its own crop (e.g. zoom on the AC unit).
-  className: f.photo ? `gog-has-photo gog-ph-${f.photo.split('/').pop()!.split('.')[0]}` : `gog-bg-${f.pattern ?? 'frost'}`,
-  style: f.photo ? ({ ['--bg-img' as string]: `url("${f.photo}")` } as CSSProperties) : undefined,
-});
-
-/**
- * Facility cards from Website → Homepage facility cards (admin), else the built-in four. A card whose label matches a
- * built-in one keeps that card's crop rules (gog-ph-<file> in styles.css) even with an uploaded photo.
- */
-function facilityCards(items: FacilitiesContent['items'] | undefined): Array<Facility & { crop?: string }> {
-  if (!items?.length) return FACILITIES;
-  return items.map((i) => {
-    const builtIn = FACILITIES.find((f) => f.short.toLowerCase() === i.label.trim().toLowerCase());
-    return {
-      label: i.label,
-      short: i.label,
-      ...(i.href ? { href: i.href } : {}),
-      ...(i.photoUrl ? { photo: i.photoUrl } : {}),
-      ...(builtIn?.photo ? { crop: builtIn.photo.split('/').pop()!.split('.')[0] } : {}),
-    };
-  });
-}
-
-export function GogHero({ hero, facilities, cafeName }: { hero: HeroContent; facilities?: FacilitiesContent; cafeName: string }) {
+export function GogHero({ hero, cafeName: _cafeName }: { hero: HeroContent; facilities?: FacilitiesContent; cafeName: string }) {
   const h = splitHeadline(hero.headline || 'Enter the game. Experience the legend.');
-  const cards = facilityCards(facilities?.items);
   const media = hero.media?.url ? hero.media : null;
   return (
     <section className="gog-hero" aria-labelledby="hero-title">
@@ -100,15 +71,10 @@ export function GogHero({ hero, facilities, cafeName }: { hero: HeroContent; fac
           {/* Optional: shown only when the admin sets a supporting line (Website content → Homepage hero). */}
           {hero.subheadline?.trim() && <p className="gog-hero-sub">{hero.subheadline}</p>}
         </div>
-        <ul className="gog-chips" aria-label="Facilities">
-          {cards.map((f) => {
-            const b = bgProps(f);
-            const cls = `gog-chip ${b.className}${f.crop ? ` gog-ph-${f.crop}` : ''}`;
-            return f.href ? (
-              <li key={f.short} className={cls} style={b.style}><a href={f.href} className="contents"><span>{f.short}</span></a></li>
-            ) : (
-              <li key={f.short} className={cls} style={b.style}><span>{f.short}</span></li>
-            );
+        <ul className="gog-icons" aria-label="Facilities">
+          {HERO_ICONS.map((f, i) => {
+            const img = <img src={`/images/facilities/icons/${f.img}.webp`} alt={f.label} width={400} height={400} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" />;
+            return <li key={f.img} className="gog-icon" style={{ animationDelay: `${200 + i * 60}ms` }}>{f.href ? <a href={f.href}>{img}</a> : img}</li>;
           })}
         </ul>
       </div>
@@ -124,6 +90,7 @@ function stationImage(s: Station, games: Game[]): string | null {
 }
 
 export function GogSetups({ stations, games }: { stations: Station[]; games: Game[] }) {
+  const hour = useHourFrom();
   if (!stations.length) return null;
   return (
     <section className="gog-section gog-wrap reveal" aria-labelledby="setups-title" id="setups">
@@ -141,7 +108,7 @@ export function GogSetups({ stations, games }: { stations: Station[]; games: Gam
                 <p className="gog-setup-no"><IconGamepad /> Setup {String(i + 1).padStart(2, '0')}</p>
                 <h3 className="gog-setup-name"><a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`}>{s.name}</a></h3>
                 <p className="gog-setup-meta">{consoleLabel(s.consoleType)} Gaming Station{s.maxPlayers > 1 ? ` · up to ${s.maxPlayers}` : ''}</p>
-                <p className="gog-setup-price"><strong>{inr(s.basePricePerHour)}</strong> / Hour</p>
+                <p className="gog-setup-price"><strong>{inr(hour)}</strong> / Hour</p>
                 <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="gog-btn gog-btn-gold gog-btn-sm">Book Now</a>
               </div>
             </li>
@@ -156,13 +123,11 @@ export function GogSetups({ stations, games }: { stations: Station[]; games: Gam
  * Pricing on the home page: the same per-console card + time-based rates block as the Pricing page (PricingNeon),
  * fed by the cafe's real pricing data.
  */
-export function GogPricing({ data }: { data: PricingData }) {
-  if (!data.consoles.length) return null;
+export function GogPricing({ list, cafeName }: { list?: PriceListContent; cafeName: string }) {
   return (
-    <section className="gog-section gog-wrap reveal" aria-labelledby="pricing-title" id="pricing">
-      <GogTitle id="pricing-title" sub="Play more. Save more." action={<a href="/pricing" className="gog-link">Full pricing <IconArrow /></a>}>Pricing &amp; Packages</GogTitle>
-      <PricingNeon data={data} />
-    </section>
+    <div className="gog-section gog-wrap reveal">
+      <PriceList list={list} cafeName={cafeName} bare />
+    </div>
   );
 }
 
