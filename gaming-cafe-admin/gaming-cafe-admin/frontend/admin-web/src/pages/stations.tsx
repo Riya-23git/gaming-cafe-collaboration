@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { formatINR } from '@gcs/shared';
+import { formatINR, setupSlotMinutes } from '@gcs/shared';
 import { CONSOLE_TYPES } from '@gcs/types';
 import { stationSchema } from '@gcs/validation';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Textarea } from '@gcs/ui';
@@ -30,8 +30,8 @@ function StationForm({ initial, save, saving, error }: { initial: StationRow | n
   const { register, handleSubmit, formState, control } = useForm<V>({
     resolver: zodResolver(stationSchema),
     defaultValues: initial
-      ? { ...initial, consoleType: initial.consoleType as V['consoleType'], screenSizeInches: initial.screenSizeInches ? Number(initial.screenSizeInches) : null }
-      : { branchId: '', name: '', code: '', consoleType: 'PS5', maxPlayers: 4, controllerCount: 2, basePricePerHour: '', features: [], images: [], isActive: true, sortOrder: 0, description: null },
+      ? { ...initial, consoleType: initial.consoleType as V['consoleType'], screenSizeInches: initial.screenSizeInches ? Number(initial.screenSizeInches) : null, specifications: { ...(initial.specifications ?? {}), slotMinutes: String(setupSlotMinutes(initial)) } }
+      : { branchId: '', name: '', code: '', consoleType: 'PS5', maxPlayers: 4, controllerCount: 2, basePricePerHour: '', features: [], images: [], isActive: true, sortOrder: 0, description: null, specifications: { slotMinutes: '60' } },
   });
   const e = formState.errors;
   return (
@@ -56,6 +56,14 @@ function StationForm({ initial, save, saving, error }: { initial: StationRow | n
         <Field label="Screen type" error={e.screenType?.message}>{(ids) => <Input {...ids} placeholder="4K HDR 120Hz" {...register('screenType')} />}</Field>
         <Field label="Max players" error={e.maxPlayers?.message}>{(ids) => <Input {...ids} type="number" {...register('maxPlayers', { valueAsNumber: true })} />}</Field>
         <Field label="Controllers" error={e.controllerCount?.message}>{(ids) => <Input {...ids} type="number" {...register('controllerCount', { valueAsNumber: true })} />}</Field>
+        <Field label="Slot length" hint="How the booking slots of this setup are split">
+          {(ids) => (
+            <Select {...ids} {...register('specifications.slotMinutes')}>
+              <option value="30">30 minutes</option>
+              <option value="60">1 hour</option>
+            </Select>
+          )}
+        </Field>
       </div>
       <Field label="Setup description" hint="Optional. Shown to customers on the booking page." error={e.description?.message}>
         {(ids) => <Textarea {...ids} rows={3} maxLength={1000} placeholder="e.g. 55-inch 4K TV, 2 DualSense controllers, recliner seats" {...register('description', { setValueAs: (v: string) => (v?.trim() ? v : null) })} />}

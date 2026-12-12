@@ -18,6 +18,8 @@ export interface Station {
   videoUrl?: string | null;
   /** Optional setup description written in the admin (Setup management). */
   description?: string | null;
+  /** Admin settings for the setup; slotMinutes "30" → 30-minute booking slots, else 1-hour. */
+  specifications?: Record<string, string> | null;
   basePricePerHour: string;
   status: string;
 }

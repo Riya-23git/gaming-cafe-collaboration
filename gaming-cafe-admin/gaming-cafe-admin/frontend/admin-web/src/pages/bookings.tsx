@@ -8,7 +8,7 @@ import { apiFieldErrors, DataTable, errText, PageHeader, ResourcePage, SaveBar }
 import { SETUP_TYPE_LABEL, hhmmToMinutes, minutesToHhmm, type StationRow } from '../types.js';
 import { clearBookingDraft, readBookingDraft, saveBookingDraft } from '../components/booking-draft.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BOOKING_PAYMENT_STATUSES, PAYMENT_STATUS_LABEL } from '@gcs/shared';
+import { BOOKING_PAYMENT_STATUSES, PAYMENT_STATUS_LABEL, setupSlotMinutes } from '@gcs/shared';
 import { BillDialog, openPdf, QuickCollect, QuickPay, tendersMissingReference, tendersPayload, type Tender } from '../components/ops-kit.js';
 import { BOOKING_STATUS_LABEL, BookingStatusBadge, DateRangeFilter, FilterSelect, fmtDateTime, METHOD_LABEL, Pagination, PaymentStatusBadge, rangeFor, SOURCE_LABEL, StatCard, useConfirm, type DateRange, isMobile, MOBILE_ERROR, PlayerPicker, MOBILE_INPUT, mobileDigits, mobileHint, TimeSelect, to12h, useToast } from '../components/admin-ui.js';
 import { useLiveQueries } from '../services/live.js';
@@ -583,12 +583,13 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   }, [settings.data, step]);
   // Time length (30 minutes / 1 hour), picked before the slots: it sets the seat size of the slot map.
   const canHalf = step <= 30 && (settings.data?.booking.minBookingMinutes ?? 60) <= 30;
-  const [len, setLenState] = useState<30 | 60>(60);
   const [tooLong, setTooLong] = useState(false);
-  const cell = canHalf ? len : 60;
 
   const active = stations.data?.filter((s) => s.isActive) ?? [];
   const primary = active.find((s) => s.id === picked[0]);
+  /** Seat size comes from the setup itself (Setup management → Slot length): 30-minute or 1-hour slots. */
+  const slotOf = (s: StationRow | undefined) => (canHalf ? setupSlotMinutes(s) : 60);
+  const cell = slotOf(primary);
   /** The smallest limit among the picked stations, so every station in a group can take that many players. */
   // Player buttons: the group sizes on the price list (Pricing); 5 shows only once a 5-person price exists.
   const sizes = usePlayerSizes();
@@ -716,7 +717,6 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
     setTooLong(false);
     applyWins(nextWins);
   };
-  const chooseLen = (l: 30 | 60) => { if (l === len) return; setLenState(l); setTaken(null); setTooLong(false); applyWins([]); };
   /** A length for session i: free on the setup and not running into the next selected session. */
   const lenOk = (i: number, d: number) => { const w = wins[i]!; const nextW = wins[i + 1]; return fits(w.start, d) && (!nextW || w.start + d <= nextW.start); };
   const removeWin = (i: number) => applyWins(wins.filter((_, j) => j !== i));
@@ -772,18 +772,10 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
         {stage === 'when' && setup && (
           <section aria-label="Date and time" className="space-y-3">
             <h3 className="nbw-h">{setup.name} · date &amp; start time <button type="button" className="ml-2 text-xs font-semibold normal-case tracking-normal text-gold-300 underline-offset-4 hover:underline" onClick={() => go('setup')}>Change setup</button></h3>
-            <div>
-              <p className="mb-2 text-sm font-medium">Time</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Time length">
-                {([30, 60] as const).filter((l) => l === 60 || canHalf).map((l) => (
-                  <button key={l} type="button" role="radio" aria-checked={cell === l} className={`${pill(cell === l)} min-w-[7.5rem]`} onClick={() => chooseLen(l)}>{l === 30 ? '30 minutes' : '1 hour'}</button>
-                ))}
-              </div>
-            </div>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
               <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value && e.target.value >= today) { setTaken(null); setF((x) => ({ ...x, date: e.target.value, startTime: '' })); setExtra([]); } }} />}</Field>
             </div>
-            <p className="text-sm font-medium">{cell === 30 ? '30-minute' : '1-hour'} slots</p>
+            <p className="text-sm font-medium">{cell === 30 ? '30-minute' : '1-hour'} slots <span className="font-normal text-muted">· {setup.name} is booked {cell === 30 ? '30 minutes' : '1 hour'} at a time</span></p>
             <SlotSeats date={f.date} stationIds={picked} start={null} duration={0} windows={wins} cell={cell} onPick={tapSeat} onBooked={(minute, options) => setTaken({ minute, options })} />
             {tooLong && <p className="text-sm text-warning" role="alert">One session can be up to 4 hours. Tap a separate time to add another session.</p>}
             {wins.length > 0 && (
@@ -800,7 +792,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
                 {taken.options.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {taken.options.map((o) => (
-                      <button key={o.id} type="button" className={pill(false)} onClick={() => { setPicked([o.id]); setTaken(null); applyWins([{ start: taken.minute, duration: cell }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
+                      <button key={o.id} type="button" className={pill(false)} onClick={() => { const c = slotOf(active.find((x) => x.id === o.id)); setPicked([o.id]); setTaken(null); setTooLong(false); applyWins([{ start: Math.floor(taken.minute / c) * c, duration: c }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
                     ))}
                   </div>
                 )}

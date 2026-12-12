@@ -25,3 +25,9 @@ export function usePlayerSizes(): number[] {
   const data = usePageContext().data as { site?: PublicSiteBootstrap } | undefined;
   return [...new Set(sitePriceList(data?.site).items.map((r) => r.players))].filter((n) => n >= 1).sort((a, b) => a - b);
 }
+
+/** 30-minute price for one person, as a money string (setups booked in 30-minute slots). */
+export function useHalfFrom(): string {
+  const data = usePageContext().data as { site?: PublicSiteBootstrap } | undefined;
+  return (priceListRow(sitePriceList(data?.site), 1)?.price30 ?? 0).toFixed(2);
+}

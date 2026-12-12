@@ -4,6 +4,7 @@ import type { EventPackage, Game, Station, Tournament } from '../lib/types.js';
 import { Img } from './Img.js';
 import { themeKey, themePosterUrl } from '../lib/theme-video.js';
 import { useHourFrom } from '../lib/price-list.js';
+import { setupSlotMinutes } from '@gcs/shared';
 
 const GENRE: Record<string, string> = { ACTION: 'Action', ADVENTURE: 'Adventure', RACING: 'Racing', SPORTS: 'Sports', FIGHTING: 'Fighting', MULTIPLAYER: 'Multiplayer', SIMULATION: 'Simulation', SHOOTING: 'Shooter', OTHER: 'Other' };
 export const genreLabel = (g: string) => GENRE[g] ?? g;
@@ -12,11 +13,11 @@ export const genreLabel = (g: string) => GENRE[g] ?? g;
 export const SETUP_TYPE: Record<string, string> = { PS4: 'PS4 Gaming', PS5: 'PS5 Gaming', PS5_PRO: 'PS5 Pro Gaming', PC: 'PC Gaming', VR: 'VR Gaming', RACING_SIM: 'Racing Simulator' };
 
 /** 🎮 PS5 Gaming · ⏱ 1 hour · 👥 1 to 4 players — the same three tags as the admin setup cards. */
-export function SetupTags({ consoleType, maxPlayers, className = '' }: { consoleType: string; maxPlayers: number; className?: string }) {
+export function SetupTags({ consoleType, maxPlayers, slot = 60, className = '' }: { consoleType: string; maxPlayers: number; slot?: number; className?: string }) {
   return (
     <span className={`setup-tags ${className}`}>
       <span>🎮 {SETUP_TYPE[consoleType] ?? consoleLabel(consoleType)}</span>
-      <span>⏱ 1 hour</span>
+      <span>⏱ {slot === 30 ? '30 min slots' : '1 hour slots'}</span>
       <span>👥 {maxPlayers > 1 ? `1 to ${maxPlayers} players` : '1 player'}</span>
     </span>
   );
@@ -42,7 +43,7 @@ export function StationCard({ s, live, className = '', priority }: { s: Station;
       </div>
       <div className="flex flex-1 flex-col p-5">
         <h3 className="text-lg font-semibold">{s.name}</h3>
-        <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} className="mt-3" />
+        <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} slot={setupSlotMinutes(s)} className="mt-3" />
         {screen && <p className="mt-2 text-sm text-muted">{screen}</p>}
         <p className="mt-auto pt-5 font-stat text-3xl font-bold leading-none">
           {inr(hour)}

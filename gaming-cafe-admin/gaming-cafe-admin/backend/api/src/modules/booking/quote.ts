@@ -9,6 +9,7 @@ import {
   mulMoney,
   percentOf,
   quoteSession,
+  setupSlotMinutes,
   subtractMoney,
   validateDuration,
   zonedParts,
@@ -172,6 +173,10 @@ export async function buildQuote(db: Db, input: BookingQuoteInput, userId: strin
   const tenant = requireTenant();
   const { startAt, endAt } = checkSlotRules(input, now, opts);
   const station = await loadBookableStation(db, input.stationId, input.players, startAt, endAt);
+  const slot = setupSlotMinutes(station);
+  if (input.durationMinutes % slot !== 0 || input.startMinute % slot !== 0) {
+    throw new AppError('VALIDATION_FAILED', slot === 30 ? `${station.name} is booked in 30-minute slots` : `${station.name} is booked in 1-hour slots`, [{ path: 'durationMinutes', message: `Use ${slot}-minute steps` }]);
+  }
   const session = await priceSession(db, station, startAt, input.durationMinutes, input.players);
   const food = await foodLines(db, input.food);
   const foodSubtotal = food.length ? addMoney(...food.map((f) => f.lineTotal)) : M0;

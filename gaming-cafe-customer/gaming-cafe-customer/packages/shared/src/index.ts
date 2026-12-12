@@ -12,3 +12,4 @@ export * from './gst.js';
 export * from './operations.js';
 export * from './payment-status.js';
 export * from './attendance.js';
+export * from './setup-slot.js';
