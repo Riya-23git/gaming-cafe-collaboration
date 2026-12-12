@@ -203,9 +203,9 @@ export function ResourcePage<T extends { id: string; isActive?: boolean }>({
                     <Trash2 className="h-4 w-4" aria-hidden />{editing.isActive === false ? 'Already archived' : `Delete this ${rowActions.noun}`}
                   </button>
                 ) : (
-                  <Button variant="ghost" className="text-danger" disabled={remove.isPending} onClick={() => { const id = editing.id; void confirm({ title: 'Delete this item?', body: 'Items with history are archived instead, so past records stay intact.', confirmLabel: 'Delete' }).then((r) => { if (r.ok) remove.mutate(id); }); }}>
-                    {archivable ? 'Delete / archive' : 'Delete'}
-                  </Button>
+                  <button type="button" className="adm-del-btn" disabled={remove.isPending} onClick={() => { const id = editing.id; void confirm({ title: 'Delete this item?', body: 'Items with history are archived instead, so past records stay intact.', confirmLabel: 'Delete' }).then((r) => { if (r.ok) remove.mutate(id); }); }}>
+                    <Trash2 className="h-4 w-4" aria-hidden />{archivable ? 'Delete / archive' : 'Delete'}
+                  </button>
                 )}
               </div>
             )}

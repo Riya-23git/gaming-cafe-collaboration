@@ -9,7 +9,7 @@ import { usePageContext } from 'vike-react/usePageContext';
  * Pure decoration: nothing changes for screen readers; with "reduce motion" panels just appear.
  */
 export const HOLO_SELECTOR = [
-  '.bk-panel', '.fl-card', '.fl-map', '.login-shell', '.board', '.pr-console', '.pr-rule', '.cm-card', '.games-bento-tile',
+  '.bk-panel', '.fl-card', '.login-shell', '.board', '.pr-console', '.pr-rule', '.cm-card', '.games-bento-tile',
   'main:not(.gog) ul > li > a.group.relative.flex', 'main .rounded-card', 'main .rounded-2xl.border', 'main .border.border-line.rounded-xl',
   '.co-card', '.co-summary', '.ad-card', '.acct-card',
 ].join(', ');
@@ -36,7 +36,10 @@ export function HoloFX() {
     let n = 0;
     const scan = () => {
       document.querySelectorAll<HTMLElement>(HOLO_SELECTOR).forEach((el) => {
-        if (el.classList.contains('holo')) return;
+        if (el.classList.contains('holo')) {
+          if (!el.classList.contains('holo-in')) { if (io) io.observe(el); else el.classList.add('holo-in'); }
+          return;
+        }
         if (el.matches('input, select, textarea, button, img, video, iframe, label, span, p')) return; // controls and text, not panels
         if (el.getBoundingClientRect().width < 120) return;
         if (el.closest('.holo') && el.closest('.holo') !== el) return; // no panels inside panels

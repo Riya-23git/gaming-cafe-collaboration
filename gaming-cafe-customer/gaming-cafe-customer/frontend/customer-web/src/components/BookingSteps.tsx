@@ -104,8 +104,11 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
   const live = (id: string) => sched.data?.stations.find((s) => s.id === id);
   const chosen = setups.find((s) => s.id === stationId);
   /** Seat size comes from the setup (admin → Setup management → Slot length): 30-minute or 1-hour slots. */
-  const slotOf = (s: Station | undefined) => (canHalf ? setupSlotMinutes(s) : 60);
-  const cell = slotOf(chosen);
+  /** Default time length for a setup (admin → Setup management → Slot length); the customer can switch it. */
+  const slotOf = (s: Station | undefined): 30 | 60 => (canHalf ? setupSlotMinutes(s) : 60);
+  // Time length picked after the date: 30 minutes or 1 hour. It sets how the slots are split, on every setup.
+  const [len, setLen] = useState<30 | 60>(() => slotOf(setups.find((s) => s.id === stationId)));
+  const cell: 30 | 60 = canHalf ? len : 60;
   const chosenLive = live(stationId);
   const fits = (s: ScheduleStation | undefined, from: number, len: number) => Boolean(s && len <= maxLen && setupFreeFor(s, from, from + len, now));
   // Sessions still free on this setup (the schedule refreshes live; one taken meanwhile drops out and is reported).
@@ -135,16 +138,19 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
     setSuggest(null);
     setTooLong(false);
     if (keepWindow) {
-      const c = slotOf(setups.find((x) => x.id === id));
+      const c = cell;
       const from = Math.floor(keepWindow.from / c) * c;
       setStationId(id);
+      setLen(c);
       setWins([{ start: from, duration: Math.max(c, Math.ceil((keepWindow.from + keepWindow.len - from) / c) * c) }]);
       return;
     }
     // Accordion: the open setup closes when tapped again; opening another closes this one.
     setWins([]);
+    setLen(slotOf(setups.find((x) => x.id === id)));
     setStationId(id === stationId ? '' : id);
   };
+  const chooseLen = (l: 30 | 60) => { if (l === cell) return; setLen(l); setWins([]); setSuggest(null); setTooLong(false); };
   const pickDate = (d: string) => { setDate(d); setWins([]); setSuggest(null); };
 
   // Price from the existing pricing engine (station rate, peak / weekend / holiday rules), for every session.
@@ -233,9 +239,22 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
         </div>
       </fieldset>
   );
+  const lenStep = (
+      <fieldset className="bk-step bk-step-when bk-step-len">
+        <legend className="bk-step-title"><span>3</span>Select time</legend>
+        <div className="bk-lens" role="radiogroup" aria-label="Time length">
+          {([30, 60] as const).filter((l) => l === 60 || canHalf).map((l) => (
+            <button key={l} type="button" role="radio" aria-checked={cell === l} className={`bk-len${cell === l ? ' is-on' : ''}`} onClick={() => chooseLen(l)}>
+              <strong>{l === 30 ? '30' : '1'}</strong>
+              <span>{l === 30 ? 'minutes' : 'hour'}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+  );
   const slotsStep = (
       <fieldset className="bk-step bk-step-slots">
-        <legend className="bk-step-title"><span>3</span>{chosen ? `${cell === 30 ? '30-minute' : '1-hour'} slots on ${dayNum(date)}` : 'Check slots'}</legend>
+        <legend className="bk-step-title"><span>4</span>{chosen ? `${cell === 30 ? '30-minute' : '1-hour'} slots on ${dayNum(date)}` : 'Check slots'}</legend>
         {lostWins.length > 0 && <p className="bk-suggest" role="alert">{lostWins.map((w) => `${minuteLabel(w.start)} – ${minuteLabel(w.start + w.duration)}`).join(', ')} {lostWins.length === 1 ? 'was' : 'were'} just booked by someone else and removed from your selection.</p>}
         {chosen ? (
           <SlotTimeline data={sched.data} error={sched.error} stationId={chosen.id} start={-1} duration={0} windows={liveWins} onPick={pick} onBooked={tapBooked} compact={phone} cell={cell} />
@@ -262,7 +281,7 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
 
   const playersStep = (
       <fieldset className="bk-step bk-step-details">
-        <legend className="bk-step-title"><span>4</span>Players</legend>
+        <legend className="bk-step-title"><span>5</span>Players</legend>
         <div className="bk-players">
           <div className="bk-chips" role="radiogroup" aria-label={t('book_players')}>
             {sizes.map((n) => <button key={n} type="button" role="radio" aria-checked={players === n} className={`bk-chip bk-chip-round${players === n ? ' is-on' : ''}`} onClick={() => setPlayers(n)}>{n}</button>)}
@@ -304,7 +323,7 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
                     <img className="bk-setup-img" src={s.images?.[0] || DEFAULT_IMG} alt="" loading="lazy" />
                     <span className="bk-setup-body">
                       <span className="bk-setup-name">{s.name}{!/setup/i.test(s.name) && <small className="bk-setup-no">Setup {i + 1}</small>}</span>
-                      <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} slot={slotOf(s)} className="bk-setup-tags" />
+                      <SetupTags consoleType={s.consoleType} maxPlayers={s.maxPlayers} slot={canHalf ? 0 : 60} className="bk-setup-tags" />
                       {s.description && <span className="bk-setup-desc">{s.description}</span>}
                       <span className="bk-setup-foot">
                         <span className="bk-setup-price">{inr(hour)}<small>/hour</small></span>
@@ -315,7 +334,7 @@ export function BookingSteps({ branches, rules, stations, today, nowMinute: _now
                   </button>
                   {on && (
                     <div id={`bk-acc-p-${s.id}`} role="region" aria-labelledby={`bk-acc-h-${s.id}`} className="bk-inline bk-acc-panel">
-                      {dateStep}{slotsStep}{playersStep}
+                      {dateStep}{lenStep}{slotsStep}{playersStep}
                     </div>
                   )}
                 </div>

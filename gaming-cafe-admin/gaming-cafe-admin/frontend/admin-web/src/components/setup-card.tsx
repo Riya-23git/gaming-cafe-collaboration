@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { SETUP_TYPE_LABEL, type StationRow } from '../types.js';
-import { setupSlotMinutes } from '@gcs/shared';
 
 /**
  * One gaming setup as a picture card: image (+ video chip), name, status badge, "PS5 Gaming · 1 hour · 1 to 4
@@ -32,7 +31,7 @@ export function SetupCard({ setup: s, branchName, actions, selected, onSelect, a
         </span>
         <span className="setup-card-tags">
           <span>🎮 {SETUP_TYPE_LABEL[s.consoleType] ?? s.consoleType}</span>
-          <span>⏱ {setupSlotMinutes(s) === 30 ? '30 min slots' : '1 hour slots'}</span>
+          <span>⏱ 30 min / 1 hr</span>
           <span>👥 {s.maxPlayers > 1 ? `1 to ${s.maxPlayers} players` : '1 player'}</span>
         </span>
         {availability && <span className={`setup-avail ${availability.tone}`} title={availability.title}><i aria-hidden />{availability.text}</span>}

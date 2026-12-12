@@ -103,7 +103,7 @@ export function ContactLounge({ site, branches, as = 'h1' }: { site: PublicSiteB
 
             <div className="fl-map">
               <span className="fl-map-tag"><span aria-hidden>📍</span>{b.city}{b.state ? `, ${b.state}` : ''}</span>
-              <iframe title={`Map: ${b.name}`} src={`https://www.google.com/maps?q=${encodeURIComponent(mapQ)}&z=15&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+              <iframe title={`Map: ${b.name}`} src={`https://www.google.com/maps?q=${encodeURIComponent(mapQ)}&z=15&output=embed`} loading="eager" referrerPolicy="no-referrer-when-downgrade" />
             </div>
           </div>
         );

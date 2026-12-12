@@ -107,14 +107,14 @@ export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked,
     return free ? 'free' : 'booked';
   };
 
-  // Only the opening hours, split into AM (before noon) and PM, six seats per row.
+  // Only the opening hours, split into AM (up to the 12:xx slots) and PM (1:00 onwards), six seats per row.
   const open: number[] = [];
   for (let m = 0; m < 1440; m += CELL) if (stateOf(m) !== 'closed') open.push(m);
   if (!open.length) return <p className="text-sm text-muted">The cafe is closed on this day.</p>;
   const per = PER_ROW;
   const groups = (['AM', 'PM'] as const)
     .map((key) => {
-      const cells = open.filter((m) => (key === 'AM' ? m < 720 : m >= 720));
+      const cells = open.filter((m) => (key === 'AM' ? m < 780 : m >= 780));
       const rows: number[][] = [];
       for (let i = 0; i < cells.length; i += per) rows.push(cells.slice(i, i + per));
       return { key, cells, rows };
@@ -147,7 +147,7 @@ export function SlotSeats({ date, stationIds, start, duration, onPick, onBooked,
                           type="button"
                           disabled={st !== 'free' && !pick && !(st === 'booked' && onBooked)}
                           aria-pressed={pick}
-                          aria-label={`${seatTime(m)} ${m % 1440 < 720 ? 'AM' : 'PM'}: ${pick ? 'selected' : st === 'free' ? 'available' : st}`}
+                          aria-label={`${seatTime(m)} ${m % 1440 < 780 ? 'AM' : 'PM'}: ${pick ? 'selected' : st === 'free' ? 'available' : st}`}
                           title={`${seatTime(m)} · ${st === 'free' ? 'Available' : st === 'booked' ? 'Booked' : st === 'past' ? 'Past' : 'Closed'}`}
                           onClick={() => {
                             if (st === 'free') onPick(m);

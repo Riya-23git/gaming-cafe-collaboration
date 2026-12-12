@@ -588,8 +588,11 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const active = stations.data?.filter((s) => s.isActive) ?? [];
   const primary = active.find((s) => s.id === picked[0]);
   /** Seat size comes from the setup itself (Setup management → Slot length): 30-minute or 1-hour slots. */
-  const slotOf = (s: StationRow | undefined) => (canHalf ? setupSlotMinutes(s) : 60);
-  const cell = slotOf(primary);
+  /** Default time length of a setup (Setup management → Slot length); staff can switch it, like the customer site. */
+  const slotOf = (s: StationRow | undefined): 30 | 60 => (canHalf ? setupSlotMinutes(s) : 60);
+  // Time length picked after the date: 30 minutes or 1 hour; it sets how the slots are split. null = the setup's default.
+  const [lenPick, setLenPick] = useState<{ setup: string; len: 30 | 60 } | null>(null);
+  const cell: 30 | 60 = canHalf && lenPick && lenPick.setup === picked[0] ? lenPick.len : slotOf(primary);
   /** The smallest limit among the picked stations, so every station in a group can take that many players. */
   // Player buttons: the group sizes on the price list (Pricing); 5 shows only once a 5-person price exists.
   const sizes = usePlayerSizes();
@@ -775,7 +778,20 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
               <Field label="Date" error={fe.date}>{(ids) => <Input {...ids} type="date" className="w-48" min={today} value={f.date} onChange={(e) => { if (e.target.value && e.target.value >= today) { setTaken(null); setF((x) => ({ ...x, date: e.target.value, startTime: '' })); setExtra([]); } }} />}</Field>
             </div>
-            <p className="text-sm font-medium">{cell === 30 ? '30-minute' : '1-hour'} slots <span className="font-normal text-muted">· {setup.name} is booked {cell === 30 ? '30 minutes' : '1 hour'} at a time</span></p>
+            {canHalf && (
+              <div>
+                <p className="mb-2 text-sm font-medium">Time</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Time length">
+                  {([30, 60] as const).map((l) => (
+                    <button key={l} type="button" role="radio" aria-checked={cell === l} className={`${pill(cell === l)} min-w-[7.5rem]`}
+                      onClick={() => { if (l === cell) return; setLenPick({ setup: picked[0] ?? '', len: l }); setTaken(null); setTooLong(false); applyWins([]); }}>
+                      {l === 30 ? '30 minutes' : '1 hour'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-sm font-medium">{cell === 30 ? '30-minute' : '1-hour'} slots</p>
             <SlotSeats date={f.date} stationIds={picked} start={null} duration={0} windows={wins} cell={cell} onPick={tapSeat} onBooked={(minute, options) => setTaken({ minute, options })} />
             {tooLong && <p className="text-sm text-warning" role="alert">One session can be up to 4 hours. Tap a separate time to add another session.</p>}
             {wins.length > 0 && (
@@ -792,7 +808,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
                 {taken.options.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {taken.options.map((o) => (
-                      <button key={o.id} type="button" className={pill(false)} onClick={() => { const c = slotOf(active.find((x) => x.id === o.id)); setPicked([o.id]); setTaken(null); setTooLong(false); applyWins([{ start: Math.floor(taken.minute / c) * c, duration: c }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
+                      <button key={o.id} type="button" className={pill(false)} onClick={() => { const c = cell; setLenPick({ setup: o.id, len: c }); setPicked([o.id]); setTaken(null); setTooLong(false); applyWins([{ start: Math.floor(taken.minute / c) * c, duration: c }]); }}>Book {o.name} at {to12h(minutesToHhmm(taken.minute))}</button>
                     ))}
                   </div>
                 )}

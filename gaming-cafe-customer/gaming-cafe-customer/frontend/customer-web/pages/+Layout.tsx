@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { navigate } from 'vike/client/router';
 import { usePageContext } from 'vike-react/usePageContext';
 import { brandStyle } from '@gcs/ui';
 import type { PublicSiteBootstrap } from '@gcs/types';
@@ -42,29 +41,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const site = data?.site;
   const [offline, setOffline] = useState(false);
 
-  // A fresh page load (open or reload) always shows the home page from the top, whatever URL it was on.
-  // Sign-in, account and checkout are left alone so login links and payment returns keep working.
-  // In-site link clicks are client-side navigations, so they are not affected.
-  useEffect(() => {
-    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    const { pathname, search, hash } = window.location;
-    // Kept on reload: sign-in, the account pages, and a checkout that is resuming a held booking's payment
-    // (/checkout?booking=...). A fresh Review page (/checkout?stationId=...) goes home like every other page.
-    if (/^\/(login|account)(\/|$)/.test(pathname)) return;
-    if (pathname === '/checkout' && new URLSearchParams(search).has('booking')) return;
-    if (pathname !== '/') {
-      // Switch the address right away so a page's own redirect (e.g. checkout's sign-in check) sees we left.
-      (window as { __gcsGoingHome?: boolean }).__gcsGoingHome = true;
-      history.replaceState(history.state, '', '/');
-      void navigate('/', { overwriteLastHistoryEntry: true }).finally(() => {
-        // Let late sign-in checks from the abandoned page settle, then allow redirects again.
-        setTimeout(() => ((window as { __gcsGoingHome?: boolean }).__gcsGoingHome = false), 1500);
-      });
-      return;
-    }
-    if (hash) history.replaceState(history.state, '', `/${search}`);
-    window.scrollTo(0, 0);
-  }, []);
+  // A reload or a link opened directly stays on that page (Pricing stays Pricing); the browser keeps the place.
 
   useEffect(() => {
     if (import.meta.env.PROD && !DEMO && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);

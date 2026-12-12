@@ -4185,3 +4185,112 @@ a.pl-card:focus-visible { outline: none; }
 /* Home setup cards: slot length chip */
 .gog-setup-slot { display: inline-flex; align-items: center; margin: 0.25rem 0 0; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; color: #ffe39a; background: rgb(246 196 83 / 0.12); border: 1px solid rgb(246 196 83 / 0.45); }
 @media (max-width: 639px) { .gog-setup-slot { font-size: 0.75rem; } }
+
+/* Hero facility tiles: move up on hover, back down smoothly when the mouse leaves */
+.gog-icon:hover { transform: translateY(-10px); }
+/* The slide-in only applies before it starts; afterwards the hover lift can move the tile */
+.gog-icon { animation-fill-mode: backwards; }
+
+/* Arena: no progress bar; the video wall slowly swings left and right (one full swing a minute) */
+.ar3-progress { display: none; }
+@keyframes ar3-sway { 0%, 100% { transform: rotateY(0deg); } 25% { transform: rotateY(14deg); } 75% { transform: rotateY(-14deg); } }
+.ar3-room { animation: ar3-sway 60s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ar3-room { animation: none; } }
+/* Arena scrolls like a normal section: one screen tall, not pinned */
+.ar3, .ar3.is-live { height: auto; }
+.ar3 .ar3-sticky { position: relative; height: 86vh; height: 86dvh; min-height: 34rem; }
+/* Arena wall: 1 second to the left, 1 second to the right */
+@keyframes ar3-sway-fast { from { transform: rotateY(-10deg); } to { transform: rotateY(10deg); } }
+.ar3-room { animation: ar3-sway-fast 1s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .ar3-room { animation: none; } }
+/* Contact map: shown straight away on load and refresh (no fade or fly-in) */
+.fl-map, .site-bg .fl-map { animation: none; opacity: 1; }
+/* Select time (30 minutes / 1 hour): centred, in its own box like the other steps */
+.bk-setupflow .bk-step-len .bk-lens { justify-content: center; grid-template-columns: repeat(2, minmax(0, 10rem)); }
+@media (max-width: 639px) { .bk-setupflow .bk-step-len .bk-lens { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Select time: smaller buttons, centred */
+.bk-setupflow .bk-step-len .bk-lens { display: flex; justify-content: center; gap: 0.6rem; width: 100%; }
+.bk-setupflow .bk-step-len .bk-len { flex: 0 0 7.5rem; min-height: 3.4rem; padding: 0.35rem 0.6rem; border-radius: 0.8rem; gap: 0.05rem; }
+.bk-setupflow .bk-step-len .bk-len strong { font-size: 1.35rem; }
+.bk-setupflow .bk-step-len .bk-len span { font-size: 0.66rem; letter-spacing: 0.1em; }
+@media (max-width: 639px) { .bk-setupflow .bk-step-len .bk-len { flex-basis: 6.8rem; min-height: 3.2rem; } }
+/* Select time buttons move on their own (no hover needed): a gentle float, and the chosen one glows */
+@keyframes bk-len-float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes bk-len-glow { 0%, 100% { box-shadow: 0 6px 16px -8px rgb(246 196 83 / 0.8); } 50% { box-shadow: 0 0 0 2px rgb(255 243 209 / 0.55), 0 10px 26px -6px rgb(246 196 83 / 1); } }
+.bk-setupflow .bk-step-len .bk-len { animation: bk-len-float 1.4s ease-in-out infinite alternate; }
+.bk-setupflow .bk-step-len .bk-len + .bk-len { animation-delay: -0.7s; }
+.bk-setupflow .bk-step-len .bk-len.is-on { animation: bk-len-float 1.4s ease-in-out infinite alternate, bk-len-glow 1.6s ease-in-out infinite; }
+.bk-setupflow .bk-step-len .bk-len + .bk-len.is-on { animation-delay: -0.7s, 0s; }
+@media (prefers-reduced-motion: reduce) { .bk-setupflow .bk-step-len .bk-len, .bk-setupflow .bk-step-len .bk-len.is-on { animation: none; } }
+/* Select time buttons: one by one, every 2 seconds a button hops up and back down */
+@keyframes bk-len-hop { 0%, 22%, 100% { transform: translateY(0); } 10% { transform: translateY(-8px); } }
+.bk-setupflow .bk-step-len .bk-len { animation: bk-len-hop 4s ease-in-out infinite; }
+.bk-setupflow .bk-step-len .bk-len + .bk-len { animation-delay: 2s; }
+.bk-setupflow .bk-step-len .bk-len.is-on { animation: bk-len-hop 4s ease-in-out infinite, bk-len-glow 1.6s ease-in-out infinite; }
+.bk-setupflow .bk-step-len .bk-len + .bk-len.is-on { animation-delay: 2s, 0s; }
+@media (prefers-reduced-motion: reduce) { .bk-setupflow .bk-step-len .bk-len, .bk-setupflow .bk-step-len .bk-len.is-on { animation: none; } }
+
+/* Hero facility tiles: one by one, every 2 seconds a tile hops up and back down (no hover needed).
+   Uses `translate`, so the hover lift (transform) still works. Entry delays are kept per tile. */
+@keyframes gog-icon-hop { 0%, 7%, 100% { translate: 0 0; } 3.5% { translate: 0 -10px; } }
+.gog-icons > .gog-icon:nth-child(1) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop 12s ease-in-out infinite; animation-delay: 200ms, 1s !important; }
+.gog-icons > .gog-icon:nth-child(2) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop 12s ease-in-out infinite; animation-delay: 260ms, 3s !important; }
+.gog-icons > .gog-icon:nth-child(3) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop 12s ease-in-out infinite; animation-delay: 320ms, 5s !important; }
+.gog-icons > .gog-icon:nth-child(4) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop 12s ease-in-out infinite; animation-delay: 380ms, 7s !important; }
+.gog-icons > .gog-icon:nth-child(5) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop 12s ease-in-out infinite; animation-delay: 440ms, 9s !important; }
+.gog-icons > .gog-icon:nth-child(6) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop 12s ease-in-out infinite; animation-delay: 500ms, 11s !important; }
+@media (prefers-reduced-motion: reduce) { .gog-icons > .gog-icon { animation: none !important; } }
+
+/* Hero tiles a bit faster: a new tile hops every 1 second (full round 6 s) */
+@keyframes gog-icon-hop-fast { 0%, 10%, 100% { translate: 0 0; } 5% { translate: 0 -10px; } }
+.gog-icons > .gog-icon:nth-child(1) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-fast 6s ease-in-out infinite; animation-delay: 200ms, 0.8s !important; }
+.gog-icons > .gog-icon:nth-child(2) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-fast 6s ease-in-out infinite; animation-delay: 260ms, 1.8s !important; }
+.gog-icons > .gog-icon:nth-child(3) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-fast 6s ease-in-out infinite; animation-delay: 320ms, 2.8s !important; }
+.gog-icons > .gog-icon:nth-child(4) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-fast 6s ease-in-out infinite; animation-delay: 380ms, 3.8s !important; }
+.gog-icons > .gog-icon:nth-child(5) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-fast 6s ease-in-out infinite; animation-delay: 440ms, 4.8s !important; }
+.gog-icons > .gog-icon:nth-child(6) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-fast 6s ease-in-out infinite; animation-delay: 500ms, 5.8s !important; }
+@media (prefers-reduced-motion: reduce) { .gog-icons > .gog-icon { animation: none !important; } }
+
+/* Hero tiles: all six hop up and down together (every 2 s) */
+@keyframes gog-icon-hop-all { 0%, 30%, 100% { translate: 0 0; } 15% { translate: 0 -10px; } }
+.gog-icons > .gog-icon:nth-child(1) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-all 2s ease-in-out infinite; animation-delay: 200ms, 1s !important; }
+.gog-icons > .gog-icon:nth-child(2) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-all 2s ease-in-out infinite; animation-delay: 260ms, 1s !important; }
+.gog-icons > .gog-icon:nth-child(3) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-all 2s ease-in-out infinite; animation-delay: 320ms, 1s !important; }
+.gog-icons > .gog-icon:nth-child(4) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-all 2s ease-in-out infinite; animation-delay: 380ms, 1s !important; }
+.gog-icons > .gog-icon:nth-child(5) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-all 2s ease-in-out infinite; animation-delay: 440ms, 1s !important; }
+.gog-icons > .gog-icon:nth-child(6) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-hop-all 2s ease-in-out infinite; animation-delay: 500ms, 1s !important; }
+@media (prefers-reduced-motion: reduce) { .gog-icons > .gog-icon { animation: none !important; } }
+
+/* Hero tiles: wave. 1st goes up, 2nd is half way, 3rd moves like the 1st, 4th like the 2nd, and so on */
+@keyframes gog-icon-wave { from { translate: 0 0; } to { translate: 0 -10px; } }
+.gog-icons > .gog-icon:nth-child(1) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.8s ease-in-out infinite alternate; animation-delay: 200ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(2) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.8s ease-in-out infinite alternate; animation-delay: 260ms, -0.4s !important; }
+.gog-icons > .gog-icon:nth-child(3) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.8s ease-in-out infinite alternate; animation-delay: 320ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(4) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.8s ease-in-out infinite alternate; animation-delay: 380ms, -0.4s !important; }
+.gog-icons > .gog-icon:nth-child(5) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.8s ease-in-out infinite alternate; animation-delay: 440ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(6) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.8s ease-in-out infinite alternate; animation-delay: 500ms, -0.4s !important; }
+@media (prefers-reduced-motion: reduce) { .gog-icons > .gog-icon { animation: none !important; } }
+
+/* Hero tile wave, faster: 0.45 s each way */
+.gog-icons > .gog-icon:nth-child(1) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.45s ease-in-out infinite alternate; animation-delay: 200ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(2) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.45s ease-in-out infinite alternate; animation-delay: 260ms, -0.225s !important; }
+.gog-icons > .gog-icon:nth-child(3) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.45s ease-in-out infinite alternate; animation-delay: 320ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(4) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.45s ease-in-out infinite alternate; animation-delay: 380ms, -0.225s !important; }
+.gog-icons > .gog-icon:nth-child(5) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.45s ease-in-out infinite alternate; animation-delay: 440ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(6) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.45s ease-in-out infinite alternate; animation-delay: 500ms, -0.225s !important; }
+@media (prefers-reduced-motion: reduce) { .gog-icons > .gog-icon { animation: none !important; } }
+/* Arena wall: slower swing, 3 seconds to each side */
+.ar3-room { animation: ar3-sway-fast 3s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .ar3-room { animation: none; } }
+/* Arena wall: even slower, 6 seconds to each side */
+.ar3-room { animation: ar3-sway-fast 6s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .ar3-room { animation: none; } }
+
+/* Hero tile wave, a little slower: 0.65 s each way */
+.gog-icons > .gog-icon:nth-child(1) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.65s ease-in-out infinite alternate; animation-delay: 200ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(2) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.65s ease-in-out infinite alternate; animation-delay: 260ms, -0.325s !important; }
+.gog-icons > .gog-icon:nth-child(3) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.65s ease-in-out infinite alternate; animation-delay: 320ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(4) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.65s ease-in-out infinite alternate; animation-delay: 380ms, -0.325s !important; }
+.gog-icons > .gog-icon:nth-child(5) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.65s ease-in-out infinite alternate; animation-delay: 440ms, 0s !important; }
+.gog-icons > .gog-icon:nth-child(6) { animation: gog-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, gog-icon-wave 0.65s ease-in-out infinite alternate; animation-delay: 500ms, -0.325s !important; }
+@media (prefers-reduced-motion: reduce) { .gog-icons > .gog-icon { animation: none !important; } }

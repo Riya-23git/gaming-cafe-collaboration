@@ -2,10 +2,9 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { InViewVideo } from './InViewVideo.js';
 
 /**
- * "Step into the arena": a scroll-pinned 3D room. The visitor stands inside a curved wall of looping game clips and
- * cafe footage (two rows on a cylinder); scrolling turns the wall around them and pushes the camera forward, while
- * three captions swap in the centre. Pure CSS 3D driven by one --p (0..1) scroll variable.
- * With "reduce motion" the section is a short, still panorama (no pinning).
+ * "Step into the arena": a 3D room. The visitor stands inside a curved wall of looping game clips and cafe footage
+ * (two rows on a cylinder). The section scrolls normally; the wall slowly swings left and right and the captions in
+ * the centre take turns. With "reduce motion" the wall stays still.
  */
 type Tile = { video: string; poster: string };
 const TILES: Tile[] = [
@@ -23,31 +22,16 @@ const TILES: Tile[] = [
 export function Arena3D({ captions }: { captions: Array<{ kicker: string; title: string }> }) {
   const sec = useRef<HTMLElement>(null);
 
+  // Normal scrolling (no pinned scroll). The wall swings left and right on its own (CSS); the captions take turns.
   useEffect(() => {
     const el = sec.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    el.classList.add('is-live');
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const r = el.getBoundingClientRect();
-      const span = r.height - window.innerHeight;
-      const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
-      el.style.setProperty('--p', p.toFixed(4));
-      const idx = Math.min(captions.length - 1, Math.floor(p * captions.length * 0.999));
+    if (!el || captions.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let idx = 0;
+    const id = window.setInterval(() => {
+      idx = (idx + 1) % captions.length;
       el.querySelectorAll('.ar3-cap').forEach((c, i) => c.classList.toggle('is-on', i === idx));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
+    }, 3500);
+    return () => window.clearInterval(id);
   }, [captions.length]);
 
   const per = TILES.length;
@@ -86,7 +70,6 @@ export function Arena3D({ captions }: { captions: Array<{ kicker: string; title:
           </div>
           <a href="/book" className="gog-btn gog-btn-gold ar3-cta">Book your slot</a>
         </div>
-        <div className="ar3-progress" aria-hidden><span /></div>
       </div>
     </section>
   );

@@ -7,7 +7,6 @@ import { PriceList } from '../PriceList.js';
 import { GamesCarousel3D } from './GamesCarousel3D.js';
 import { IconArrow, IconGamepad } from './icons.js';
 import { useHalfFrom, useHourFrom } from '../../lib/price-list.js';
-import { setupSlotMinutes } from '@gcs/shared';
 
 /**
  * Home page in the GOG black & gold design (reference: "Official website preview" + "Mobile view").
@@ -110,8 +109,8 @@ export function GogSetups({ stations, games }: { stations: Station[]; games: Gam
                 <p className="gog-setup-no"><IconGamepad /> Setup {String(i + 1).padStart(2, '0')}</p>
                 <h3 className="gog-setup-name"><a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`}>{s.name}</a></h3>
                 <p className="gog-setup-meta">{consoleLabel(s.consoleType)} Gaming Station{s.maxPlayers > 1 ? ` · up to ${s.maxPlayers}` : ''}</p>
-                <p className="gog-setup-slot">⏱ {setupSlotMinutes(s) === 30 ? '30 min slots' : '1 hour slots'}</p>
-                <p className="gog-setup-price">{setupSlotMinutes(s) === 30 ? <><strong>{inr(half)}</strong> / 30 min</> : <><strong>{inr(hour)}</strong> / Hour</>}</p>
+                <p className="gog-setup-slot">⏱ 30 min / 1 hour</p>
+                <p className="gog-setup-price"><strong>{inr(half)}</strong> / 30 min · <strong>{inr(hour)}</strong> / Hour</p>
                 <a href={`/book?setup=${encodeURIComponent(s.id)}#bk-date`} className="gog-btn gog-btn-gold gog-btn-sm">Book Now</a>
               </div>
             </li>

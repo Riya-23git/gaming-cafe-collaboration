@@ -2448,3 +2448,10 @@ main.adm-login { height: 100dvh; min-height: 0 !important; padding-top: clamp(0.
   .adm-table td.adm-col-act { text-align: left; }
   .adm-table :is(th, td):is(.adm-col-price, .adm-col-status, .adm-col-act) { width: auto; }
 }
+
+/* Delete button: a clear red button so it stands out on the dark edit pop-up. */
+.adm-del-btn { width: 100%; justify-content: center; height: 2.9rem; font-size: 0.95rem; color: #fff; border: 1px solid #fca5a5; background: linear-gradient(135deg, #dc2626, #991b1b); box-shadow: 0 6px 18px -6px rgb(220 38 38 / 0.6); }
+.adm-del-btn:hover:not(:disabled) { background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+
+/* Pop-up header stays pinned to the very top while the pop-up scrolls (the dialog itself scrolls, so top is 0). */
+dialog > div > div:first-child { position: sticky; top: 0 !important; }

@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
  */
 
 /** Let the logo finish assembling before leaving (ms since navigation start). */
-const MIN_MS = 900; // short: the page itself is the show (was 4.5 s)
+const MIN_MS = 4500; // the full logo animation plays on every load and refresh (4.5 s)
 /** Upper limit; keep in step with the 5.2s delay of .preloader in styles.css. */
 const MAX_MS = 5200;
 /** Length of the fade-out (.preloader.is-done) before the element is removed. */
