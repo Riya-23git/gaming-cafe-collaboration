@@ -120,3 +120,13 @@
   font-display: swap;
   src: url(/fonts/exo2-latin.woff2) format('woff2');
 }
+
+/* Orbitron Black: wide, squared lettering with cut corners, the closest match to "GOD OF GAMERS" in the logo.
+   Latin subset only (6 KB), used only for the navbar brand (.nav-brand-name). SIL Open Font License. */
+@font-face {
+  font-family: "Orbitron";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url(/fonts/orbitron-900-latin.woff2) format('woff2');
+}

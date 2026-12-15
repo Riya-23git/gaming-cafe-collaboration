@@ -45,7 +45,7 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
     window.clearTimeout(hoverTimer.current);
     if (suppress.current === id) suppress.current = null;
   };
-  // Touch / pen: a tap on a card previews its clip ("Book now" on the card, or the button in the preview, still books).
+  // Touch / pen: a tap on a card previews its clip (the button in the preview books). Cards show only the clip: no name or "Book now".
   // Handled natively in the capture phase so the site's link router never sees the tap as a navigation.
   const previews = useRef<Array<GamePreview | null>>([]);
   useEffect(() => {
@@ -54,7 +54,6 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
     const onTap = (e: MouseEvent) => {
       if (lastPointer.current === 'mouse' || st.dataset.justDragged) return;
       const t = e.target as HTMLElement;
-      if (t.closest('.gc3-cta')) return;
       const a = t.closest<HTMLElement>('[data-preview-idx]');
       const p = a ? previews.current[Number(a.dataset.previewIdx)] : null;
       if (!p) return;
@@ -236,8 +235,6 @@ export function GamesCarousel3D({ games, stations }: { games: Game[]; stations: 
                     <span className="gc3-ph"><IconGamepad /></span>
                   )}
                   <span className="gc3-shine" aria-hidden />
-                  <span className="gc3-name">{g.title}</span>
-                  <span className="gc3-cta">Book now <IconArrow /></span>
                 </a>
               </div>
             );

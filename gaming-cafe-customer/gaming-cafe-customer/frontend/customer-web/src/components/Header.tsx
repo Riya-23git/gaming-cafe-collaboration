@@ -3,7 +3,6 @@ import type React from 'react';
 import { usePageContext } from 'vike-react/usePageContext';
 import type { PublicSiteBootstrap } from '@gcs/types';
 import { useT, type MsgKey } from '../lib/i18n.js';
-import { IconCalendar } from './gog/icons.js';
 import { can3D, getViewMode, setViewMode, type ViewMode } from '../lib/view-mode.js';
 
 interface NavItem {
@@ -112,7 +111,7 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
   });
   const items = navItems(site);
   const primary = items.filter((i) => i.primary);
-  const logo = site.branding?.logoUrl;
+  const brand = (site.content.footer as { brandName?: string } | undefined)?.brandName?.trim() || 'God of Gamers';
 
   // On the home page the nav item of the section on screen is highlighted (Games, Pricing, Food & drinks);
   // "Home" the rest of the time.
@@ -195,20 +194,13 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
           role="img"
           aria-label={site.tenant.name}
         >
-          {/* With a logo the logo carries the name (the aria-label announces it), so the text is not repeated. */}
-          {logo ? (
-            <img src={logo} alt="" width={36} height={36} className="h-10 w-auto md:h-14" />
-          ) : (
-            <>
-              <span
-                aria-hidden
-                className="grid h-9 w-9 place-items-center rounded-lg bg-brand-action font-stat text-xl leading-none text-on-brand"
-              >
-                {site.tenant.name.trim()[0]}
-              </span>
-              <span className="max-w-[9rem] truncate sm:max-w-[12rem]">{site.tenant.name}</span>
-            </>
-          )}
+          {/* Brand lettering in place of the logo image: "GOD OF GAMERS" in the logo's chrome-silver block letters,
+              "PLAYING ARENA" in gold between gold bars (Website → Footer → Brand name in the admin). The aria-label on
+              this box announces the cafe name, so the lettering itself is hidden from screen readers. */}
+          <b className="nav-brand" aria-hidden>
+            <span className="nav-brand-name">{brand}</span>
+            <span className="nav-brand-sub"><i />Playing Arena<i /></span>
+          </b>
         </div>
 
         <nav aria-label="Main" className="ml-auto hidden lg:block">
@@ -251,10 +243,7 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
           </a>
           {/* Live session timer (LiveSession puts it here while a session is on) */}
           <span id="ls-nav-slot" className="ls-nav-slot" />
-          <a href="/book" className="gog-header-book" aria-label={t('nav_book_now')}>
-            <IconCalendar className="gog-header-book-ic" />
-            <span className="gog-header-book-txt">{t('nav_book_now')}</span>
-          </a>
+          {/* No "Book now" button in the bar: booking is in the menu drawer and the page buttons. */}
           <button
             ref={toggleRef}
             type="button"

@@ -1,17 +1,15 @@
 import { useT } from '../lib/i18n.js';
-import { themeKey, themePosterUrl } from '../lib/theme-video.js';
 import type { Game, LiveBoardData, Station } from '../lib/types.js';
-import { Img } from './Img.js';
 import { GameClips } from './GameClips.js';
 import { LiveBoard } from './LiveBoard.js';
 import { Section } from './Section.js';
 
 /**
- * The games section: a bento of up to five games plus the "Right Now" live board under it. Shared by the home page
+ * The games section: every game as a clip card (video, consoles, Book now). Shared by the home page
  * and the /games page (which the navbar's Games link opens), so both look the same.
  * `more` adds the "View all" link to /games (home only; on /games it would point at itself).
  */
-export function GamesSection({ games, stations, live, timeZone, more = false }: {
+export function GamesSection({ games, live, timeZone, more = false }: {
   games: Game[];
   stations: Station[];
   live: LiveBoardData;
@@ -31,26 +29,8 @@ export function GamesSection({ games, stations, live, timeZone, more = false }: 
 
   return (
     <Section id="games" title={t('nav_games')} {...(more ? { more: { href: '/games', label: t('view_all') } } : {})} gradTitle>
-      {/* Bento: first game large on the left, the next four in a 2x2 grid; each tile is tagged with the game name and
-          jumps to that game's card in Right Now below (Book now there opens booking).
-          Image: the game's cover, else the photo of the station with the same name, else the bundled game picture. */}
-      <ul className="games-bento">
-        {games.slice(0, 5).map((g, i) => {
-          const same = (name: string) => name.trim().toLowerCase() === g.title.trim().toLowerCase();
-          const key = themeKey(g.title);
-          const img = g.coverImageUrl ?? stations.find((s) => same(s.name))?.images?.[0] ?? (key ? themePosterUrl(key) : '/images/default-station.webp');
-          return (
-            <li key={g.id} className={i === 0 ? 'games-bento-big' : ''}>
-              <a href={`#gc-${g.id}`} className="games-bento-tile" aria-label={`${g.title}: watch the clip and book`}>
-                {img ? <Img src={img} alt={`${g.title}`} sizes={i === 0 ? '(min-width:768px) 50vw, 100vw' : '(min-width:768px) 25vw, 50vw'} className="h-full w-full object-cover" /> : <span aria-hidden className="games-bento-fallback" />}
-                <span className="games-bento-tag">{g.title}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      {/* Under the bento: the five games with their clips playing, consoles and Book now. */}
-      <div id="right-now" className="relative z-10 mt-14">
+      {/* Each game with its clip playing, consoles and Book now. */}
+      <div id="right-now" className="relative z-10">
         <GameClips games={games} />
       </div>
     </Section>
