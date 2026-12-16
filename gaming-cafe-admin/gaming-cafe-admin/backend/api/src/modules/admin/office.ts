@@ -157,6 +157,8 @@ officeRouter.post('/bookings/office-quote', requirePermission('booking:manage'),
     snacksAmount: p.quotes[0]!.foodSubtotal,
     gamingAmount: subtractMoney(p.gross, p.quotes[0]!.foodSubtotal),
     coupon: p.quotes[0]!.coupon,
+    // The customer's game pass / membership hours: how many are left and how much of this booking they cover.
+    membership: p.quotes[0]!.membership,
     gross: p.gross,
     discount: p.discount,
     total: p.total,

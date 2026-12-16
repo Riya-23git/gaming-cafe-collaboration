@@ -265,3 +265,30 @@ export function FilterChips({ options, current, param, base }: { options: Array<
     </nav>
   );
 }
+
+/** Game pass offers as a ticket: the pass name and its price (₹1000, or ₹799 with the pass key). */
+export function GamePassBlock({ passes }: { passes: MembershipPlan[] }) {
+  return (
+    <ul className="gp-grid">
+      {passes.map((p) => (
+        <li key={p.id} className="gp-ticket">
+          <div className="gp-ticket-main">
+            <p className="gp-tag">🎮 Game pass</p>
+            <h3 className="gp-name">{p.name}</h3>
+          </div>
+          <div className="gp-ticket-stub">
+            {p.passKeyPrice ? (
+              <>
+                <span className="gp-old" aria-label={`Normal price ${inr(p.price)}`}>{inr(p.price)}</span>
+                <span className="gp-new">{inr(p.passKeyPrice)}</span>
+                <span className="gp-with">with pass key</span>
+              </>
+            ) : (
+              <span className="gp-new">{inr(p.price)}</span>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

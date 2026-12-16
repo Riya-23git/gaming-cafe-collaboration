@@ -22,13 +22,13 @@ const byCustomer = () => `c:${currentCustomer().userId}`;
 
 // ---------------------------------------------------------------- memberships
 growthCustomerRouter.get('/memberships', requireFeature('memberships'), async (_req, res) => {
-  const plans = await db().membershipPlan.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }] });
+  const plans = await db().membershipPlan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }], omit: { passKey: true } });
   sendOk(res, { plans: plain(plans), mine: await myMemberships(me()) });
 });
 
 growthCustomerRouter.post('/memberships', requireFeature('memberships'), rateLimit({ name: 'membership-buy', limit: 10, windowSeconds: 600, onRedisError: 'closed', key: byCustomer }), async (req, res) => {
   const body = membershipPurchaseSchema.parse(req.body);
-  const r = await idempotent(`membership:${me()}`, idempotencyKeyOf(req, true), body, async () => ({ status: 200, data: await purchaseMembership(me(), body.planId, body.method) }));
+  const r = await idempotent(`membership:${me()}`, idempotencyKeyOf(req, true), body, async () => ({ status: 200, data: await purchaseMembership(me(), body.planId, body.method, body.passKey) }));
   sendOk(res, r.data);
 });
 

@@ -189,9 +189,16 @@ adminBookingsRouter.get('/payments', requirePermission('finance:view'), async (r
   ]);
   const staffIds = [...new Set(rows.map((p) => p.receivedById).filter((x): x is string => Boolean(x)))];
   const staff = staffIds.length ? await db().staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, user: { select: { name: true } } } }) : [];
+  // Membership payments name their plan, so a game pass sale shows as a game pass (not as a membership).
+  const planIdOf = (p: (typeof rows)[number]) => (p.purpose === 'MEMBERSHIP' ? (p.metadata as { planId?: string } | null)?.planId ?? null : null);
+  const planIds = [...new Set(rows.map(planIdOf).filter((x): x is string => Boolean(x)))];
+  const plans = planIds.length ? await db().membershipPlan.findMany({ where: { id: { in: planIds } }, select: { id: true, name: true, isGamePass: true } }) : [];
   sendOk(
     res,
-    rows.map((p) => ({ ...(plain(p) as object), reference: (p.metadata as { reference?: string } | null)?.reference ?? null, receivedByName: staff.find((s) => s.id === p.receivedById)?.user.name ?? null })),
+    rows.map((p) => {
+      const plan = plans.find((x) => x.id === planIdOf(p));
+      return { ...(plain(p) as object), reference: (p.metadata as { reference?: string } | null)?.reference ?? null, receivedByName: staff.find((s) => s.id === p.receivedById)?.user.name ?? null, plan: plan ? { name: plan.name, isGamePass: plan.isGamePass } : null };
+    }),
     { page: q.page, pageSize: 25, total },
   );
 });

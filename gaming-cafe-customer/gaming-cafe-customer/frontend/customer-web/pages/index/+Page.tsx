@@ -1,5 +1,7 @@
 import { useData } from 'vike-react/useData';
-import { FaqBlock, faqJsonLd, localBusinessJsonLd, MembershipsBlock, OffersBlock, ReviewsBlock } from '../../src/components/blocks.js';
+import { FaqBlock, faqJsonLd, GamePassBlock, localBusinessJsonLd, MembershipsBlock, OffersBlock, ReviewsBlock } from '../../src/components/blocks.js';
+import { onlyMemberships, onlyPasses } from '../../src/lib/types.js';
+import { GamePassPopup } from '../../src/components/GamePassPopup.js';
 import { EventCard, TournamentCard } from '../../src/components/cards.js';
 import { ExperienceStory } from '../../src/components/ExperienceStory.js';
 import { GogBookBar, GogGames, GogHero, GogPricing, GogSetups, GogTitle } from '../../src/components/gog/HomeSections.js';
@@ -59,6 +61,7 @@ export default function Page() {
     <main id="main" className="gog">
       <Meta image={heroImg} jsonLd={[...localBusinessJsonLd(d.origin, site.tenant.name, d.branches, d.reviews, heroImg), ...(faq?.items.length ? [faqJsonLd(faq)] : [])]} />
 
+      <GamePassPopup passes={onlyPasses(d.pricing.memberships)} />
       <GogHero hero={hero} facilities={site.content.facilities as FacilitiesContent | undefined} cafeName={site.tenant.name} />
       {/* Fixed WebGL layer: above the hero video, below every section's content (see "3D layer" in styles.css). */}
       <GoldScene3D />
@@ -73,8 +76,9 @@ export default function Page() {
       {((offers?.items.length ?? 0) > 0 || d.pricing.memberships.length > 0) && (
         <section className="gog-section gog-wrap reveal" aria-labelledby="offers-title" id="offers">
           <GogTitle id="offers-title" action={<a href="/offers" className="gog-link">{t('view_all')}</a>}>{t('nav_offers')}</GogTitle>
-          {offers && offers.items.length > 0 && <OffersBlock offers={{ items: offers.items.slice(0, 3) }} />}
-          {d.pricing.memberships.length > 0 && <div className={offers?.items.length ? 'mt-12' : ''}><MembershipsBlock plans={d.pricing.memberships.slice(0, 3)} /></div>}
+          {onlyPasses(d.pricing.memberships).length > 0 && <GamePassBlock passes={onlyPasses(d.pricing.memberships).slice(0, 3)} />}
+          {offers && offers.items.length > 0 && <div className={onlyPasses(d.pricing.memberships).length ? 'mt-12' : ''}><OffersBlock offers={{ items: offers.items.slice(0, 3) }} /></div>}
+          {onlyMemberships(d.pricing.memberships).length > 0 && <div className="mt-12"><MembershipsBlock plans={onlyMemberships(d.pricing.memberships).slice(0, 3)} /></div>}
         </section>
       )}
 

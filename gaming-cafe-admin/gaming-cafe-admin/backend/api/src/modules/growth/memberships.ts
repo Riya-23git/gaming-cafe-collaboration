@@ -1,6 +1,6 @@
-import { addMinutes, signedCash } from '@gcs/shared';
+import { addMinutes, localIsoDate, signedCash } from '@gcs/shared';
 import { AppError } from '../../lib/errors.js';
-import { requireTenantId } from '../../tenancy/context.js';
+import { requireTenant, requireTenantId } from '../../tenancy/context.js';
 import { tenantDb } from '../../tenancy/tenant-db.js';
 import { audit } from '../audit/audit.js';
 import { formatSlot, rupees, type Tx } from '../booking/state.js';
@@ -22,17 +22,62 @@ export async function grantMembership(tx: Tx, input: { userId: string; planId: s
   const now = input.now ?? new Date();
   const plan = await tx.membershipPlan.findFirst({ where: { id: input.planId } });
   if (!plan) return null;
-  const current = await tx.userMembership.findFirst({ where: { userId: input.userId, status: 'ACTIVE', endsAt: { gt: now } }, orderBy: { endsAt: 'desc' } });
+  // A game pass runs on its own: it starts at once and never queues behind (or holds up) a membership.
+  const current = await tx.userMembership.findFirst({ where: { userId: input.userId, status: 'ACTIVE', endsAt: { gt: now }, membershipPlan: { isGamePass: plan.isGamePass } }, orderBy: { endsAt: 'desc' } });
   const days = plan.durationDays * 1440;
-  if (current && current.membershipPlanId === plan.id) {
+  if (current && current.membershipPlanId === plan.id && plan.isGamePass) {
+    // Buying the same game pass again (allowed only once the old one has no hours left): close the old pass and
+    // start a fresh one below with the full hours and days.
+    await tx.userMembership.update({ where: { id: current.id }, data: { status: 'EXPIRED' } });
+  } else if (current && current.membershipPlanId === plan.id) {
     await tx.userMembership.update({ where: { id: current.id }, data: { endsAt: addMinutes(current.endsAt, days), hoursRemaining: { increment: plan.includedHours.toFixed(2) } } });
-    return { membershipId: current.id, label: `${plan.name} membership (renewed)` };
+    return { membershipId: current.id, label: `${plan.name} ${kindLabel(plan)} (renewed)` };
   }
-  const startsAt = current ? current.endsAt : now;
+  const startsAt = current && !plan.isGamePass ? current.endsAt : now;
+  // What the customer actually paid (the pass key price, when they used the key).
+  const paid = await tx.payment.findFirst({ where: { id: input.paymentId }, select: { amount: true } });
   const m = await tx.userMembership.create({
-    data: { tenantId: requireTenantId(), userId: input.userId, membershipPlanId: plan.id, paymentId: input.paymentId, status: 'ACTIVE', startsAt, endsAt: addMinutes(startsAt, days), hoursRemaining: plan.includedHours.toFixed(2), priceSnapshot: plan.price.toFixed(2) },
+    data: { tenantId: requireTenantId(), userId: input.userId, membershipPlanId: plan.id, paymentId: input.paymentId, status: 'ACTIVE', startsAt, endsAt: addMinutes(startsAt, days), hoursRemaining: plan.includedHours.toFixed(2), priceSnapshot: (paid?.amount ?? plan.price).toFixed(2) },
   });
-  return { membershipId: m.id, label: `${plan.name} membership` };
+  return { membershipId: m.id, label: `${plan.name} ${kindLabel(plan)}` };
+}
+
+const kindLabel = (plan: { isGamePass: boolean }) => (plan.isGamePass ? 'game pass' : 'membership');
+
+/** The plan a MEMBERSHIP payment bought (every sale stores its planId on the payment). */
+export const planIdOfPayment = (p: { purpose: string; metadata: unknown }): string | null => (p.purpose === 'MEMBERSHIP' ? ((p.metadata as { planId?: string } | null)?.planId ?? null) : null);
+
+/**
+ * Reports show a game pass sale as "GAME_PASS" instead of "MEMBERSHIP" (both are stored as membership payments).
+ * Returns a function giving the purpose to show for each payment.
+ */
+export async function paymentPurposeLabeller(payments: Array<{ purpose: string; metadata: unknown }>): Promise<(p: { purpose: string; metadata: unknown }) => string> {
+  const ids = [...new Set(payments.map(planIdOfPayment).filter((x): x is string => Boolean(x)))];
+  const passes = ids.length ? new Set((await db().membershipPlan.findMany({ where: { id: { in: ids }, isGamePass: true }, select: { id: true } })).map((x) => x.id)) : new Set<string>();
+  return (p) => (passes.has(planIdOfPayment(p) ?? '') ? 'GAME_PASS' : p.purpose);
+}
+
+/**
+ * The price to charge. With no key it is the normal price. A pass key must match the plan's key (one key for
+ * everyone, compared without case) and then the lower pass key price applies.
+ */
+export function planPrice(plan: { price: { toFixed(n: number): string }; passKey: string | null; passKeyPrice: { toFixed(n: number): string } | null }, passKey?: string): { amount: string; keyUsed: boolean } {
+  const key = passKey?.trim().toUpperCase();
+  if (!key) return { amount: plan.price.toFixed(2), keyUsed: false };
+  if (!plan.passKey || !plan.passKeyPrice || key !== plan.passKey.toUpperCase()) throw new AppError('VALIDATION_FAILED', 'That pass key is not valid');
+  return { amount: plan.passKeyPrice.toFixed(2), keyUsed: true };
+}
+
+/**
+ * A game pass is sold again only when the customer's current one is finished: every hour used (10 h → 0 h) or its
+ * days are over. Until then the same pass cannot be bought twice.
+ */
+export async function assertPassCanBeSold(userId: string, plan: { id: string; name: string; isGamePass: boolean }, now = new Date()) {
+  if (!plan.isGamePass) return;
+  const live = await db().userMembership.findFirst({ where: { userId, membershipPlanId: plan.id, status: 'ACTIVE', endsAt: { gt: now }, hoursRemaining: { gt: 0 } }, orderBy: { endsAt: 'desc' } });
+  if (!live) return;
+  const [y, m, d] = localIsoDate(live.endsAt, requireTenant().timezone).split('-');
+  throw new AppError('CONFLICT', `This customer's ${plan.name} still has ${Number(live.hoursRemaining.toFixed(2))} h left (valid till ${d}/${m}/${y}). A new pass can be sold when all the hours are used or the pass ends.`, [{ path: 'planId', message: 'Pass still running' }]);
 }
 
 async function activePlan(planId: string) {
@@ -42,23 +87,29 @@ async function activePlan(planId: string) {
 }
 
 /** Customer buys a membership online or from the wallet. */
-export async function purchaseMembership(userId: string, planId: string, method: 'ONLINE' | 'WALLET'): Promise<OnlineCheckout | { method: 'WALLET'; paymentId: string; status: 'ACTIVE' }> {
+export async function purchaseMembership(userId: string, planId: string, method: 'ONLINE' | 'WALLET', passKey?: string): Promise<OnlineCheckout | { method: 'WALLET'; paymentId: string; status: 'ACTIVE' }> {
   const plan = await activePlan(planId);
-  const amount = plan.price.toFixed(2);
+  if (!plan.showOnSite) throw new AppError('NOT_FOUND', 'Membership plan not found');
+  // Game passes are paid for at the counter only; the website just shows the offer.
+  if (plan.isGamePass) throw new AppError('CONFLICT', 'Game passes are sold at the cafe counter. Please ask the staff.');
+  const { amount, keyUsed } = planPrice(plan, passKey);
   if (Number(amount) <= 0) throw new AppError('CONFLICT', 'This plan has no price set');
-  if (method === 'ONLINE') return startOnlinePayment({ userId, purpose: 'MEMBERSHIP', amount, description: `${plan.name} membership`, metadata: { planId } });
-  const paymentId = await payFromWallet({ userId, purpose: 'MEMBERSHIP', amount, reason: `${plan.name} membership`, metadata: { planId } });
+  const what = `${plan.name} ${kindLabel(plan)}${keyUsed ? ' (pass key)' : ''}`;
+  if (method === 'ONLINE') return startOnlinePayment({ userId, purpose: 'MEMBERSHIP', amount, description: what, metadata: { planId, ...(keyUsed ? { passKey: 'yes' } : {}) } });
+  const paymentId = await payFromWallet({ userId, purpose: 'MEMBERSHIP', amount, reason: what, metadata: { planId, ...(keyUsed ? { passKey: 'yes' } : {}) } });
   return { method: 'WALLET', paymentId, status: 'ACTIVE' };
 }
 
 /** Staff sells a membership at the counter (cash goes into the seller's open shift). */
-export async function sellMembership(input: { userId: string; planId: string; method: 'CASH' | 'UPI' | 'CARD' | 'WALLET'; reference?: string; staffId: string }) {
+export async function sellMembership(input: { userId: string; planId: string; method: 'CASH' | 'UPI' | 'CARD' | 'WALLET'; reference?: string; passKey?: string; staffId: string }) {
   const plan = await activePlan(input.planId);
-  const amount = plan.price.toFixed(2);
+  const { amount, keyUsed } = planPrice(plan, input.passKey);
+  const what = `${plan.name} ${kindLabel(plan)}${keyUsed ? ' (pass key)' : ''}`;
   const user = await db().user.findFirst({ where: { id: input.userId, staff: { is: null } } });
   if (!user) throw new AppError('NOT_FOUND', 'Customer not found');
+  await assertPassCanBeSold(input.userId, plan);
   if (input.method === 'WALLET') {
-    const paymentId = await payFromWallet({ userId: input.userId, purpose: 'MEMBERSHIP', amount, reason: `${plan.name} membership (counter)`, metadata: { planId: plan.id } });
+    const paymentId = await payFromWallet({ userId: input.userId, purpose: 'MEMBERSHIP', amount, reason: `${what} (counter)`, metadata: { planId: plan.id } });
     await audit({ action: 'membership.sold', entityType: 'user', entityId: input.userId, after: { plan: plan.name, method: 'WALLET', paymentId } });
     return { paymentId };
   }
@@ -67,25 +118,26 @@ export async function sellMembership(input: { userId: string; planId: string; me
   const paymentId = await db().$transaction(async (tx) => {
     const tenantId = requireTenantId();
     const p = await tx.payment.create({
-      data: { tenantId, purpose: 'MEMBERSHIP', method: input.method, provider: 'MANUAL', status: 'CAPTURED', userId: input.userId, amount, capturedAt: new Date(), receivedById: input.staffId, shiftId: shift?.id ?? null, metadata: { planId: plan.id, reference: input.reference ?? null } },
+      data: { tenantId, purpose: 'MEMBERSHIP', method: input.method, provider: 'MANUAL', status: 'CAPTURED', userId: input.userId, amount, capturedAt: new Date(), receivedById: input.staffId, shiftId: shift?.id ?? null, metadata: { planId: plan.id, reference: input.reference ?? null, ...(keyUsed ? { passKey: 'yes' } : {}) } },
     });
-    if (input.method === 'CASH') await tx.cashTransaction.create({ data: { tenantId, branchId: shift!.branchId, shiftId: shift!.id, paymentId: p.id, type: 'SALE', amount: signedCash('SALE', amount), reason: `${plan.name} membership`, createdById: input.staffId } });
+    if (input.method === 'CASH') await tx.cashTransaction.create({ data: { tenantId, branchId: shift!.branchId, shiftId: shift!.id, paymentId: p.id, type: 'SALE', amount: signedCash('SALE', amount), reason: what, createdById: input.staffId } });
     const granted = await grantMembership(tx, { userId: input.userId, planId: plan.id, paymentId: p.id });
-    if (!granted) throw new AppError('NOT_FOUND', 'Membership plan not found');
+    if (!granted) throw new AppError('NOT_FOUND', 'Plan not found');
     return p.id;
   });
   await audit({ action: 'membership.sold', entityType: 'user', entityId: input.userId, after: { plan: plan.name, method: input.method, paymentId } });
   await runCaptureHooks(paymentId);
-  await notifyCustomer({ userId: input.userId, templateKey: 'payment_received', params: [rupees(amount), `${plan.name} membership`], title: 'Membership active', data: { paymentId } });
+  await notifyCustomer({ userId: input.userId, templateKey: 'payment_received', params: [rupees(amount), what], title: plan.isGamePass ? 'Game pass active' : 'Membership active', data: { paymentId } });
   return { paymentId };
 }
 
 export async function myMemberships(userId: string) {
   const now = new Date();
-  const rows = await db().userMembership.findMany({ where: { userId }, orderBy: { startsAt: 'desc' }, take: 20, include: { membershipPlan: { select: { name: true, discountPercent: true, includedHours: true, benefits: true } } } });
+  const rows = await db().userMembership.findMany({ where: { userId }, orderBy: { startsAt: 'desc' }, take: 20, include: { membershipPlan: { select: { name: true, discountPercent: true, includedHours: true, benefits: true, isGamePass: true } } } });
   return rows.map((m) => ({
     id: m.id,
     plan: m.membershipPlan.name,
+    isGamePass: m.membershipPlan.isGamePass,
     discountPercent: m.membershipPlan.discountPercent.toFixed(2),
     includedHours: m.membershipPlan.includedHours.toFixed(2),
     benefits: m.membershipPlan.benefits,

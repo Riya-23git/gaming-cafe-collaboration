@@ -83,7 +83,13 @@ export interface MembershipPlan {
   includedHours: string;
   benefits: string[];
   terms: string | null;
+  /** Game pass: prepaid play hours sold as an offer; passKeyPrice is the lower price with the cafe's pass key. */
+  isGamePass?: boolean;
+  passKeyPrice?: string | null;
 }
+/** Memberships and game passes come from the same list; they are shown in different places. */
+export const onlyPasses = (plans: MembershipPlan[]) => plans.filter((p) => p.isGamePass);
+export const onlyMemberships = (plans: MembershipPlan[]) => plans.filter((p) => !p.isGamePass);
 export interface PricingData {
   consoles: Array<{ consoleType: ConsoleType; from: string; to: string; stations: number; maxPlayers: number }>;
   rules: Array<{ id: string; name: string; consoleType: ConsoleType | null; dayType: string; startMinute: number; endMinute: number; pricePerHour: string; extraPlayerPerHour: string | null; minPlayers: number | null; maxPlayers: number | null }>;

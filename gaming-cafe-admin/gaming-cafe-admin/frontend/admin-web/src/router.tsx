@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FileSpreadsheet, Menu, Timer, UserCheck, X, BadgePercent, CalendarClock, CalendarRange, LayoutGrid, IndianRupee, TicketPercent, CalendarHeart, Star, Trophy, Gamepad2, LayoutDashboard, LogOut, Monitor, ScrollText, Settings, Tags, UserCog, Users, UtensilsCrossed, type LucideIcon, ChevronLeft, CalendarDays, Plus, Clock } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileSpreadsheet, Menu, Timer, UserCheck, X, BadgePercent, CalendarClock, CalendarRange, LayoutGrid, IndianRupee, TicketPercent, CalendarHeart, Star, Trophy, Gamepad2, LayoutDashboard, LogOut, Monitor, ScrollText, Settings, Tags, UserCog, Users, UtensilsCrossed, type LucideIcon, ChevronLeft, CalendarDays, Plus, Clock, Ticket } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { cn, Spinner } from '@gcs/ui';
@@ -64,6 +64,7 @@ const FloorPage = lazy(() => import('./pages/floor.js').then((m) => ({ default: 
 const AttendancePage = lazy(() => import('./pages/attendance.js').then((m) => ({ default: m.AttendancePage })));
 const SessionsPage = lazy(() => import('./pages/sessions.js').then((m) => ({ default: m.SessionsPage })));
 const CollectionsPage = lazy(() => import('./pages/collections.js').then((m) => ({ default: m.CollectionsPage })));
+const GamePassPage = lazy(() => import('./pages/game-pass.js').then((m) => ({ default: m.GamePassPage })));
 
 interface NavItem { to: string; label: string; icon: LucideIcon; perm: string | null; any?: string[]; element: ReactNode }
 
@@ -110,6 +111,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { to: '/tournaments', label: 'Tournaments', icon: Trophy, perm: 'content:manage', element: <TournamentsAdminPage /> },
       { to: '/events', label: 'Parties & events', icon: CalendarHeart, perm: 'content:manage', element: <EventsAdminPage /> },
+      { to: '/game-pass', label: 'Game pass', icon: Ticket, perm: 'dashboard:view', element: <GamePassPage /> },
       { to: '/memberships', label: 'Memberships', icon: BadgePercent, perm: 'dashboard:view', element: <MembershipsAdminPage /> },
       { to: '/reviews', label: 'Reviews', icon: Star, perm: 'content:manage', element: <ReviewsAdminPage /> },
       { to: '/settings', label: 'Café settings', icon: Settings, perm: 'dashboard:view', element: <SettingsPage /> },

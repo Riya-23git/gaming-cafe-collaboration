@@ -47,7 +47,7 @@ publicContentRouter.get('/pricing', async (_req, res) => {
       orderBy: [{ priority: 'desc' }],
       select: { id: true, name: true, consoleType: true, dayType: true, startMinute: true, endMinute: true, pricePerHour: true, extraPlayerPerHour: true, minPlayers: true, maxPlayers: true, validFrom: true, validTo: true },
     }),
-    db.membershipPlan.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }] }),
+    db.membershipPlan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }], omit: { passKey: true } }),
   ]);
   const byConsole = new Map<string, { consoleType: string; from: number; to: number; stations: number; maxPlayers: number }>();
   for (const s of stations) {
@@ -91,7 +91,7 @@ publicContentRouter.get('/menu', async (_req, res) => {
 });
 
 publicContentRouter.get('/memberships', async (_req, res) => {
-  sendOk(res, plain(await tenantDb().membershipPlan.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }] })));
+  sendOk(res, plain(await tenantDb().membershipPlan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }], omit: { passKey: true } })));
 });
 
 const PUBLIC_TOURNAMENT = ['PUBLISHED', 'REGISTRATION_CLOSED', 'ONGOING', 'COMPLETED'] as const;

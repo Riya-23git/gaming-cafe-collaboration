@@ -18,10 +18,12 @@ interface Plan {
   discountPercent: string;
   includedHours: string;
   benefits: string[];
+  isGamePass?: boolean;
 }
 interface Mine {
   id: string;
   plan: string;
+  isGamePass?: boolean;
   status: 'ACTIVE' | 'UPCOMING' | 'EXPIRED' | 'CANCELLED';
   discountPercent: string;
   includedHours: string;
@@ -77,6 +79,8 @@ export default function Page() {
     }
   };
 
+  // Game passes are shown on the website as an offer and sold at the counter, not bought here.
+  const plans = data.plans.filter((p) => !p.isGamePass);
   const current = data.mine.filter((m) => m.status === 'ACTIVE' || m.status === 'UPCOMING');
   const past = data.mine.filter((m) => m.status === 'EXPIRED' || m.status === 'CANCELLED');
   const wallet = Number(profile.walletBalance);
@@ -91,13 +95,13 @@ export default function Page() {
             <section key={m.id} aria-label={m.plan} className="rounded-[1.75rem] border border-line bg-card p-6">
               <div className="flex items-start justify-between gap-3">
                 <h2 className="text-2xl font-bold">{m.plan}</h2>
-                <Badge tone={TONE[m.status]}>{m.status === 'UPCOMING' ? `Starts ${fmtDate(m.startsAt, tz)}` : 'Active'}</Badge>
+                <Badge tone={TONE[m.status]}>{m.status === 'UPCOMING' ? `Starts ${fmtDate(m.startsAt, tz)}` : m.isGamePass ? 'Game pass' : 'Active'}</Badge>
               </div>
               <dl className="mt-5 grid grid-cols-2 gap-4">
                 <div>
                   <dt className="text-sm text-muted">Hours left</dt>
                   <dd className="font-stat text-4xl font-bold">{hours(m.hoursRemaining)}</dd>
-                  {Number(m.includedHours) > 0 && <dd className="text-xs text-muted">{hours(m.includedHours)} added with each purchase</dd>}
+                  {Number(m.includedHours) > 0 && <dd className="text-xs text-muted">{m.isGamePass ? `of ${hours(m.includedHours)} on this pass` : `${hours(m.includedHours)} added with each purchase`}</dd>}
                 </div>
                 <div>
                   <dt className="text-sm text-muted">Valid until</dt>
@@ -105,7 +109,7 @@ export default function Page() {
                 </div>
               </dl>
               {Number(m.discountPercent) > 0 && <p className="mt-4 text-sm">{Number(m.discountPercent)}% off every booking.</p>}
-              {Number(m.hoursRemaining) > 0 && <p className="mt-1 text-sm text-muted">Use your hours at checkout with "Use membership hours".</p>}
+              {Number(m.hoursRemaining) > 0 && <p className="mt-1 text-sm text-muted">{m.isGamePass ? "To use your pass hours, ask the staff at the cafe counter when you book." : 'Use your hours at checkout with "Use membership hours".'}</p>}
             </section>
           ))}
         </div>
@@ -115,11 +119,11 @@ export default function Page() {
 
       <section aria-labelledby="plans-title" className="mt-10">
         <h2 id="plans-title" className="text-lg font-semibold">{current.length ? 'Renew or add a plan' : 'Plans'}</h2>
-        {data.plans.length === 0 ? (
+        {plans.length === 0 ? (
           <p className="mt-3 text-muted">This cafe has no membership plans right now.</p>
         ) : (
           <ul className="mt-4 grid gap-4 md:grid-cols-2">
-            {data.plans.map((p) => (
+            {plans.map((p) => (
               <li key={p.id} className="flex flex-col rounded-2xl border border-line p-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-xl font-bold">{p.name}</h3>

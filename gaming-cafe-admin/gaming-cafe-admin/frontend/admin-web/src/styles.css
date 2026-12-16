@@ -2455,3 +2455,24 @@ main.adm-login { height: 100dvh; min-height: 0 !important; padding-top: clamp(0.
 
 /* Pop-up header stays pinned to the very top while the pop-up scrolls (the dialog itself scrolls, so top is 0). */
 dialog > div > div:first-child { position: sticky; top: 0 !important; }
+
+/* Game pass: show on the customer site (switch on each row + Yes/No choice in the form) */
+.gp-site-sw { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.75rem 0.3rem 0.3rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; color: #6b5b63; background: #f1e9ec; border: 1px solid rgb(155 33 73 / 0.2); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.gp-site-sw .gp-site-knob { position: relative; width: 2.1rem; height: 1.2rem; border-radius: 999px; background: #c9b9c0; transition: background-color 0.15s; }
+.gp-site-sw .gp-site-knob::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.15s; }
+.gp-site-sw.is-on { color: #0f6b3a; background: #e3f6ea; border-color: rgb(22 140 76 / 0.35); }
+.gp-site-sw.is-on .gp-site-knob { background: #1f9d57; }
+.gp-site-sw.is-on .gp-site-knob::after { transform: translateX(0.9rem); }
+.gp-site-sw:disabled { opacity: 0.6; cursor: not-allowed; }
+.gp-site-sw:focus-visible { outline: 2px solid #9b2149; outline-offset: 2px; }
+.gp-site-pick { display: grid; gap: 0.55rem; padding: 0.85rem 1rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.35); background: rgb(0 0 0 / 0.18); color: inherit; }
+.gp-site-pick legend { float: left; width: 100%; margin-bottom: 0.2rem; padding: 0; font-weight: 700; font-size: 0.9rem; }
+.gp-site-pick label { display: flex; align-items: center; gap: 0.55rem; font-size: 0.9rem; cursor: pointer; }
+.gp-site-pick input { flex: none; width: 1.05rem; height: 1.05rem; accent-color: #ffcf5a; }
+
+/* New booking: use the customer's game pass hours */
+.nbw-pass { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.75rem 0.9rem; border-radius: 0.9rem; border: 1px solid rgb(246 196 83 / 0.55); background: linear-gradient(135deg, rgb(246 196 83 / 0.16), rgb(246 196 83 / 0.05)); cursor: pointer; }
+.nbw-pass input { flex: none; margin-top: 0.2rem; width: 1.15rem; height: 1.15rem; accent-color: #f6c453; }
+.nbw-pass span { display: grid; gap: 0.15rem; }
+.nbw-pass strong { font-size: 0.95rem; }
+.nbw-pass small { font-size: 0.8rem; opacity: 0.85; }

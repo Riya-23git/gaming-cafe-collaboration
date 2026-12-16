@@ -194,6 +194,8 @@ export const officeQuoteSchema = z.object({
   discount: discountSchema.nullable().default(null),
   food: z.array(foodLineSchema).max(20).default([]),
   extraWindows: extraWindowsField,
+  /** Pay for the time with the customer's game pass / membership hours (staff only). */
+  useMembershipHours: z.boolean().default(false),
 });
 
 const hhmm = z

@@ -20,19 +20,24 @@ const db = () => tenantDb();
 
 growthAdminRouter.post('/customers/:id/memberships', requireFeature('memberships'), requirePermission('pos:operate'), async (req, res) => {
   const body = adminMembershipSaleSchema.parse(req.body);
-  sendOk(res, await sellMembership({ userId: idParam(req), planId: body.planId, method: body.method, ...(body.reference ? { reference: body.reference } : {}), staffId: currentStaff().staffId }), undefined, 201);
+  sendOk(res, await sellMembership({ userId: idParam(req), planId: body.planId, method: body.method, ...(body.reference ? { reference: body.reference } : {}), ...(body.passKey ? { passKey: body.passKey } : {}), staffId: currentStaff().staffId }), undefined, 201);
 });
 
 growthAdminRouter.get('/memberships', requireFeature('memberships'), requirePermission('customer:view'), async (req, res) => {
-  const q = z.object({ status: z.enum(['ACTIVE', 'EXPIRED', 'CANCELLED']).optional(), page: z.coerce.number().int().min(1).default(1) }).parse(req.query);
-  const where = q.status ? { status: q.status } : {};
+  const q = z.object({ status: z.enum(['ACTIVE', 'EXPIRED', 'CANCELLED']).optional(), kind: z.enum(['pass', 'plan']).optional(), page: z.coerce.number().int().min(1).default(1) }).parse(req.query);
+  // kind=pass: game pass holders only; kind=plan: memberships only.
+  const kind = q.kind ? { membershipPlan: { isGamePass: q.kind === 'pass' } } : {};
+  // A membership or pass whose days are over counts as expired even before anything marks it so.
+  const now = new Date();
+  const byStatus = q.status === 'ACTIVE' ? { status: 'ACTIVE' as const, endsAt: { gt: now } } : q.status === 'EXPIRED' ? { OR: [{ status: 'EXPIRED' as const }, { status: 'ACTIVE' as const, endsAt: { lte: now } }] } : q.status ? { status: q.status } : {};
+  const where = { ...kind, ...byStatus };
   const [rows, total, active, revenue] = await Promise.all([
-    db().userMembership.findMany({ where, orderBy: { endsAt: 'asc' }, skip: (q.page - 1) * 50, take: 50, include: { user: { select: { id: true, name: true, phone: true } }, membershipPlan: { select: { name: true } } } }),
+    db().userMembership.findMany({ where, orderBy: { endsAt: 'asc' }, skip: (q.page - 1) * 50, take: 50, include: { user: { select: { id: true, name: true, phone: true } }, membershipPlan: { select: { name: true, includedHours: true } } } }),
     db().userMembership.count({ where }),
-    db().userMembership.count({ where: { status: 'ACTIVE', endsAt: { gt: new Date() } } }),
+    db().userMembership.count({ where: { ...kind, status: 'ACTIVE', endsAt: { gt: new Date() } } }),
     db().payment.aggregate({ where: { purpose: 'MEMBERSHIP', status: { in: ['CAPTURED', 'PARTIALLY_REFUNDED'] } }, _sum: { amount: true, amountRefunded: true } }),
   ]);
-  sendOk(res, { rows: plain(rows), active, revenue: ((Number(revenue._sum.amount ?? 0) - Number(revenue._sum.amountRefunded ?? 0))).toFixed(2) }, { page: q.page, pageSize: 50, total });
+  sendOk(res, { rows: plain(rows.map((r) => (r.status === 'ACTIVE' && r.endsAt <= now ? { ...r, status: 'EXPIRED' as const } : r))), active, revenue: ((Number(revenue._sum.amount ?? 0) - Number(revenue._sum.amountRefunded ?? 0))).toFixed(2) }, { page: q.page, pageSize: 50, total });
 });
 
 growthAdminRouter.get('/tournaments/:id/registrations', requireFeature('tournaments'), requirePermission('customer:view'), async (req, res) => {

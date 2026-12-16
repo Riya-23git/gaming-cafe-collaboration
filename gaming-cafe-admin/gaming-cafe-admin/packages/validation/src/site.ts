@@ -113,7 +113,21 @@ export const membershipPlanSchema = z.object({
   terms: nullableText(10_000),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
-});
+  /** Game pass: prepaid play hours sold as an offer, with one pass key for everyone that unlocks passKeyPrice. */
+  isGamePass: z.boolean().default(false),
+  /** false = not shown on the customer website (still sold at the counter). */
+  showOnSite: z.boolean().default(true),
+  passKey: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[A-Za-z0-9_-]*$/, "Use letters, numbers, - or _ only")
+    .transform((v) => (v ? v.toUpperCase() : null))
+    .nullish()
+    .transform((v) => v ?? null),
+  passKeyPrice: money.nullish().transform((v) => v ?? null),
+}).refine((v) => !v.passKey || v.passKeyPrice !== null, { path: ["passKeyPrice"], message: "Enter the price with the pass key" })
+  .refine((v) => v.passKeyPrice === null || Number(v.passKeyPrice) < Number(v.price), { path: ["passKeyPrice"], message: "Price with the pass key must be less than the normal price" });
 
 export const reviewCreateSchema = z.object({
   bookingId: cuidId,

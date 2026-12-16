@@ -182,11 +182,16 @@ export async function buildQuote(db: Db, input: BookingQuoteInput, userId: strin
   let membership: BookingQuote['membership'] = null;
   let user: { loyaltyPoints: number } | null = null;
   if (userId) {
-    const [m, u] = await Promise.all([
-      db.userMembership.findFirst({ where: { userId, status: 'ACTIVE', startsAt: { lte: now }, endsAt: { gt: now } }, include: { membershipPlan: { select: { name: true, discountPercent: true } } }, orderBy: { endsAt: 'asc' } }),
+    const [running, u] = await Promise.all([
+      // Game pass hours are counted and used by staff only (the counter takes the money and the hours); a customer's
+      // own online booking never touches the pass.
+      db.userMembership.findMany({ where: { userId, status: 'ACTIVE', startsAt: { lte: now }, endsAt: { gt: now }, ...(opts.staff ? {} : { membershipPlan: { isGamePass: false } }) }, include: { membershipPlan: { select: { name: true, discountPercent: true } } }, orderBy: { endsAt: 'asc' } }),
       db.user.findFirst({ where: { id: userId }, select: { loyaltyPoints: true } }),
     ]);
     user = u;
+    // A customer can hold a membership and a game pass at once: hours are used from the one that still has hours
+    // (ending soonest first); with no hours left anywhere, the membership's discount (if any) still applies.
+    const m = running.find((r) => Number(r.hoursRemaining.toFixed(2)) > 0) ?? running.find((r) => Number(r.membershipPlan.discountPercent) > 0) ?? running[0];
     if (m) {
       // Included hours (prepaid gaming hours) cover whole 15-minute blocks of the session, valued at its own price;
       // the plan's percentage discount applies to the rest.

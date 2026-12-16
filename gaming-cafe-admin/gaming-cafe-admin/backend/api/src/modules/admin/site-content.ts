@@ -111,6 +111,8 @@ siteContentRouter.use(
     orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }],
     archive: true,
     decimals: { discountPercent: 2, includedHours: 2 },
+    // ?kind=pass lists game passes only, ?kind=plan memberships only (the two admin pages share this API).
+    extraWhere: (req) => (req.query.kind === 'pass' ? { isGamePass: true } : req.query.kind === 'plan' ? { isGamePass: false } : {}),
     toData: (i) => ({ ...i, discountPercent: i.discountPercent.toFixed(2), includedHours: i.includedHours.toFixed(2) }),
   }),
 );

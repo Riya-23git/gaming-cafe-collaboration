@@ -17,6 +17,9 @@ const MAX_MS = 5200;
 /** Length of the fade-out (.preloader.is-done) before the element is removed. */
 const FADE_MS = 700;
 
+/** Fired on window when the loading screen starts fading out; window.__gcsPreloaderDone is set at the same time. */
+export const PRELOADER_DONE = 'gcs:preloader-done';
+
 export function Preloader({ logo, name }: { logo?: string | null; name: string }) {
   const [phase, setPhase] = useState<'run' | 'done' | 'gone'>('run');
   const [js, setJs] = useState(false);
@@ -42,6 +45,9 @@ export function Preloader({ logo, name }: { logo?: string | null; name: string }
 
   useEffect(() => {
     if (phase !== 'done') return;
+    // Tell the page the loading screen is leaving (the home page opens its Game pass offer then).
+    (window as { __gcsPreloaderDone?: boolean }).__gcsPreloaderDone = true;
+    window.dispatchEvent(new Event(PRELOADER_DONE));
     const t = window.setTimeout(() => setPhase('gone'), FADE_MS);
     return () => window.clearTimeout(t);
   }, [phase]);

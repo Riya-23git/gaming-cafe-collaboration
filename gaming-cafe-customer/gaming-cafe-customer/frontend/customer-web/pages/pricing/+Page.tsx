@@ -6,6 +6,7 @@ import { PriceList } from '../../src/components/PriceList.js';
 import { consoleLabel, inr } from '../../src/lib/format.js';
 import { useT } from '../../src/lib/i18n.js';
 import type { PriceListContent } from '../../src/lib/types.js';
+import { onlyMemberships } from '../../src/lib/types.js';
 import type { Data } from './+data.js';
 
 export default function Page() {
@@ -24,10 +25,10 @@ export default function Page() {
       <div className="mx-auto max-w-7xl px-5 pb-20 md:px-8">
         <PriceList list={d.site.content.priceList as PriceListContent | undefined} logoUrl={d.site.branding?.logoUrl ?? null} cafeName={d.site.tenant.name} />
 
-        {d.pricing.memberships.length > 0 && (
+        {onlyMemberships(d.pricing.memberships).length > 0 && (
           <section aria-labelledby="m-title" className="pr-members mt-24">
             <h2 id="m-title" className="mb-10 text-[clamp(2rem,4.2vw,3.25rem)] font-bold">Memberships</h2>
-            <MembershipsBlock plans={d.pricing.memberships} />
+            <MembershipsBlock plans={onlyMemberships(d.pricing.memberships)} />
           </section>
         )}
       </div>

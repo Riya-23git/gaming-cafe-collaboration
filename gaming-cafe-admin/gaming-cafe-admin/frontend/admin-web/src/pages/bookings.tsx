@@ -421,6 +421,8 @@ interface OfficeQuote {
   customer: { id: string; name: string | null; phone: string; walletBalance: string } | null;
   lines: Array<{ stationId: string; stationName: string; consoleType: string; startAt: string; endAt: string; subtotal: string; membershipDiscount: string; couponDiscount: string; total: string }>;
   coupon: { status: string; message?: string };
+  /** The customer's game pass / membership hours (null when they have none running). */
+  membership: { name: string; hoursRemaining: string; availableMinutes: number; minutesCovered: number; hoursValue: string } | null;
   gross: string;
   discount: string;
   total: string;
@@ -567,6 +569,8 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   /** Tapped a booked seat: that hour and the other setups free then. */
   const [taken, setTaken] = useState<{ minute: number; options: Array<{ id: string; name: string }> } | null>(null);
   const [disc, setDisc] = useState({ on: false, type: 'PERCENT' as 'PERCENT' | 'AMOUNT', value: '', reason: '' });
+  /** Pay for the time with the customer's game pass hours (the hours come off the pass when booked). */
+  const [useHours, setUseHours] = useState(false);
   const [tenders, setTenders] = useState<Tender[] | null>(null);
   const [key, setKey] = useState(newKey);
   const [tried, setTried] = useState(false);
@@ -603,7 +607,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
   const slot = { date: f.date, startMinute, durationMinutes: f.durationMinutes, players: f.players };
   // Live price: re-quoted (debounced) whenever games, time, players, coupon, discount or customer change.
   const extraWindows = extra.map((w) => ({ startMinute: w.start, durationMinutes: w.duration }));
-  const quoteBody = picked.length && f.startTime ? JSON.stringify({ ...slot, ...(extra.length ? { extraWindows } : {}), stationIds: picked, ...(f.couponCode.trim() ? { couponCode: f.couponCode.trim() } : {}), ...(isMobile(f.phone) ? { customerPhone: f.phone } : {}), discount, ...(food.length ? { food } : {}) }) : null;
+  const quoteBody = picked.length && f.startTime ? JSON.stringify({ ...slot, ...(extra.length ? { extraWindows } : {}), stationIds: picked, ...(f.couponCode.trim() ? { couponCode: f.couponCode.trim() } : {}), ...(isMobile(f.phone) ? { customerPhone: f.phone } : {}), discount, ...(food.length ? { food } : {}), ...(useHours ? { useMembershipHours: true } : {}) }) : null;
   const [quoteKey, setQuoteKey] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setQuoteKey(quoteBody), 350);
@@ -634,6 +638,7 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
           ...(f.notes.trim() ? { notes: f.notes.trim() } : {}),
           discount,
           ...(food.length ? { food } : {}),
+          ...(useHours ? { useMembershipHours: true } : {}),
           payments: payTenders ? tendersPayload(payTenders) : [],
         },
         { 'Idempotency-Key': key },
@@ -729,9 +734,9 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
 
   const quoteError = quoteQ.error && quoteKey === quoteBody ? quoteQ.error : null;
   const collecting = cashMode ? totalPaise / 100 : payTenders ? paySum : 0;
-  const payStatus = !quote ? null : collecting >= Number(quote.total) - 0.004 && Number(quote.total) > 0 ? 'PAID' : collecting > 0 ? 'PARTIALLY_PAID' : 'UNPAID';
+  const payStatus = !quote ? null : Number(quote.total) <= 0 || collecting >= Number(quote.total) - 0.004 ? 'PAID' : collecting > 0 ? 'PARTIALLY_PAID' : 'UNPAID';
   const payStatusLabel = { PAID: 'Paid', PARTIALLY_PAID: 'Partially paid', UNPAID: 'Unpaid (pay later)' } as const;
-  const payMethodLabel = !canPay ? 'Collect at the desk' : cashMode ? 'Cash' : payTenders?.length ? [...new Set(payTenders.map((t) => METHOD_LABEL[t.method] ?? t.method))].join(' + ') : 'Pay later';
+  const payMethodLabel = quote && Number(quote.total) <= 0 && quote.membership?.minutesCovered ? 'Game pass hours' : !canPay ? 'Collect at the desk' : cashMode ? 'Cash' : payTenders?.length ? [...new Set(payTenders.map((t) => METHOD_LABEL[t.method] ?? t.method))].join(' + ') : 'Pay later';
 
   const canGo: Record<WizStage, boolean> = {
     setup: Boolean(setup),
@@ -858,6 +863,15 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
               <Button type="button" variant="glass" size="sm" onClick={() => setSnackOpen(true)}>🍿 ADD SNACKS{food.length ? ` (${food.reduce((a, x) => a + x.quantity, 0)})` : ''}</Button>
             </div>
             <SnackPicker open={snackOpen} onClose={() => setSnackOpen(false)} cart={snacks} onChange={setSnacks} />
+            {quote?.membership && (quote.membership.availableMinutes > 0 || useHours) && (
+              <label className="nbw-pass">
+                <input type="checkbox" checked={useHours} onChange={(e) => setUseHours(e.target.checked)} />
+                <span>
+                  <strong>🎮 Use {quote.membership.name} hours</strong>
+                  <small>{Number(quote.membership.hoursRemaining)} h left on the pass{useHours && quote.membership.minutesCovered > 0 ? ` · covers ${durLabel(quote.membership.minutesCovered)} (−${rupees(quote.membership.hoursValue)}) · ${Math.max(0, Number(quote.membership.hoursRemaining) - quote.membership.minutesCovered / 60)} h left after this booking` : ''}</small>
+                </span>
+              </label>
+            )}
             {canPay ? (
               <div className="space-y-3">
                 <div role="radiogroup" aria-label="Payment method" className="grid max-w-xs grid-cols-2 gap-2">
@@ -919,7 +933,8 @@ function NewBooking({ onDone, onPaid, onBooked }: { onDone: (id: string) => void
               <div className="nb-sum-amt mt-4">
                 {quote.lines.length > 1
                   ? quote.lines.map((l) => <p key={l.startAt}><span>{clockLabel(l.startAt)} – {clockLabel(l.endAt)}</span><strong>{rupees(l.total)}</strong></p>)
-                  : <p><span>Gaming ({rupees(setup.basePricePerHour)}/hr pricing)</span><strong>{rupees(quote.gamingAmount)}</strong></p>}
+                  : <p><span>Gaming ({rupees(setup.basePricePerHour)}/hr pricing)</span><strong>{rupees(Number(quote.gamingAmount) + (quote.membership?.minutesCovered ? Number(quote.membership.hoursValue) : 0))}</strong></p>}
+                {quote.lines.length === 1 && quote.membership && quote.membership.minutesCovered > 0 && <p><span>Paid with {quote.membership.name} ({durLabel(quote.membership.minutesCovered)})</span><strong>−{rupees(quote.membership.hoursValue)}</strong></p>}
                 {Number(quote.snacksAmount) > 0 && <p><span>Snacks ({quote.food.reduce((a, x) => a + x.quantity, 0)})</span><strong>{rupees(quote.snacksAmount)}</strong></p>}
                 {Number(quote.discount) > 0 && <p><span>Discount</span><strong>−{rupees(quote.discount)}</strong></p>}
                 <p className="nb-sum-total"><span>Total</span><strong>{rupees(quote.total)}</strong></p>
@@ -987,6 +1002,8 @@ interface PaymentRow extends Payment {
   order: { id: string; orderNumber: string } | null;
   user: { name: string | null; phone: string } | null;
   refunds: Array<{ id: string; amount: string; status: string; failureReason: string | null }>;
+  /** The membership plan or game pass a MEMBERSHIP payment bought. */
+  plan: { name: string; isGamePass: boolean } | null;
 }
 interface Summary { gross: string; refunded: string; net: string; walletTopups: string; byProvider: Array<{ provider: string; count: number; amount: string }>; byMethod: Array<{ method: string; count: number; amount: string }> }
 interface Reconcile { matched: number; recovered: string[]; missingLocally: string[]; amountMismatch: string[]; notCapturedAtRazorpay: string[]; checked: number }
@@ -1062,7 +1079,7 @@ function Transactions() {
         empty="No payments match these filters."
         columns={[
           { header: 'Date', cell: (p) => when(p.capturedAt ?? p.createdAt) },
-          { header: 'For', cell: (p) => (p.booking ? <Link className="text-gold-300 hover:underline" to={`/bookings?open=${p.booking.id}`}>{p.booking.bookingNumber}</Link> : p.order ? p.order.orderNumber : p.purpose === 'WALLET_TOPUP' ? 'Wallet top-up' : p.purpose.toLowerCase()) },
+          { header: 'For', cell: (p) => (p.booking ? <Link className="text-gold-300 hover:underline" to={`/bookings?open=${p.booking.id}`}>{p.booking.bookingNumber}</Link> : p.order ? p.order.orderNumber : p.purpose === 'WALLET_TOPUP' ? 'Wallet top-up' : p.purpose === 'MEMBERSHIP' && p.plan ? <><span className="block">{p.plan.isGamePass ? 'Game pass' : 'Membership'}</span><span className="block text-xs text-muted">{p.plan.name}</span></> : p.purpose.toLowerCase()) },
           { header: 'Customer', cell: (p) => p.booking?.customerName ?? p.user?.name ?? p.user?.phone ?? '—' },
           { header: 'Method', cell: (p) => <div><p>{METHOD_LABEL[p.method] ?? p.method}</p>{(p.reference ?? p.providerPaymentId) && <p className="font-mono text-xs text-muted">{p.reference ?? p.providerPaymentId}</p>}</div> },
           { header: 'Collected by', cell: (p) => p.receivedByName ?? (p.provider === 'RAZORPAY' ? 'Online' : '—') },

@@ -14,8 +14,8 @@ const optionalText = (max: number) =>
 
 export const referralCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/, 'Invalid referral code');
 
-export const membershipPurchaseSchema = z.object({ planId: cuidId, method: z.enum(['ONLINE', 'WALLET']).default('ONLINE') });
-export const adminMembershipSaleSchema = z.object({ planId: cuidId, method: z.enum(['CASH', 'UPI', 'CARD', 'WALLET']), reference: optionalText(80) });
+export const membershipPurchaseSchema = z.object({ planId: cuidId, method: z.enum(['ONLINE', 'WALLET']).default('ONLINE'), passKey: z.string().trim().max(40).transform((v) => v.toUpperCase()).optional() });
+export const adminMembershipSaleSchema = z.object({ planId: cuidId, method: z.enum(['CASH', 'UPI', 'CARD', 'WALLET']), reference: optionalText(80), passKey: z.string().trim().max(40).transform((v) => v.toUpperCase()).optional() });
 
 export const tournamentRegisterSchema = z
   .object({

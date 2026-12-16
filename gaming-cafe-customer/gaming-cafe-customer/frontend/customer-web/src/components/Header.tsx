@@ -253,18 +253,8 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
             aria-label={open ? t('menu_close') : t('menu_open')}
             onClick={() => setOpen((o) => !o)}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 18 18"
-              aria-hidden
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            >
-              {open ? <path d="M4 4l10 10M14 4L4 14" /> : <path d="M2 5h14M2 9h14M2 13h9" />}
-            </svg>
+            {/* three gold bars that fold into an X (styles.css .mnav-bars) */}
+            <span className={`mnav-bars${open ? ' is-open' : ''}`} aria-hidden><i /><i /><i /></span>
           </button>
         </div>
       </div>
@@ -285,14 +275,14 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
                   href={i.href}
                   aria-current={isActive(i.href) ? 'page' : undefined}
                   className="flex items-center justify-between py-4 font-heading text-2xl font-semibold"
-                >
-                  {t(i.key)}
+                >
+                  <span className="mnav-txt">{t(i.key)}</span>
                 </a>
               </li>
             ))}
             <li>
-              <a href="/account" className="flex py-4 font-heading text-2xl font-semibold">
-                {t('nav_account')}
+              <a href="/account" aria-current={isActive('/account') ? 'page' : undefined} className="flex py-4 font-heading text-2xl font-semibold">
+                <span className="mnav-txt">{t('nav_account')}</span>
               </a>
             </li>
           </ul>

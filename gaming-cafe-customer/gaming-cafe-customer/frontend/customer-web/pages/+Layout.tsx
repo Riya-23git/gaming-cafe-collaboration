@@ -9,6 +9,7 @@ import { Footer } from '../src/components/Footer.js';
 import { Header } from '../src/components/Header.js';
 import { LiveSession } from '../src/components/LiveSession.js';
 import { InnerWorld3D } from '../src/components/gog/InnerWorld3D.js';
+import { IconArrow, IconGamepad } from '../src/components/gog/icons.js';
 import { HoloFX } from '../src/components/HoloFX.js';
 import { Preloader } from '../src/components/Preloader.js';
 import { RevealOnScroll } from '../src/components/Reveal.js';
@@ -31,6 +32,10 @@ function DemoBadge() {
     </div>
   );
 }
+
+/** Phones: the gold "Book Your Gaming Slot Now" button sticks to the bottom of every page (the home page has its own),
+ *  except where it does not fit: booking, checkout, account and sign-in. */
+const NO_BOOK_BAR = /^\/(book|checkout|account|login)(\/|$)/;
 
 /** Pages that render their own minimal chrome (sign-in flow): no preloader or footer, but the top navbar stays. */
 const BARE = new Set(['/login']);
@@ -77,6 +82,11 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="world-content flex-1">
         <div key={pageContext.urlPathname} className={pageContext.urlPathname === '/' ? undefined : 'page-warp'}>{children}</div>
       </div>
+      {chrome && pageContext.urlPathname !== '/' && !NO_BOOK_BAR.test(pageContext.urlPathname) && (
+        <div className="gog-bookbar gog-bookbar-all">
+          <a href="/book" className="gog-btn gog-btn-gold gog-bookbar-btn"><IconGamepad className="gog-bookbar-ic" />Book Your Gaming Slot Now<IconArrow className="gog-btn-ic" /></a>
+        </div>
+      )}
       {DEMO && <DemoBadge />}
       {/* Signed-in customers: live session timer and pop-ups (reminder, started, time up, completed) on every page. */}
       {site && !DEMO && <LiveSession timeZone={site.tenant.timezone} />}

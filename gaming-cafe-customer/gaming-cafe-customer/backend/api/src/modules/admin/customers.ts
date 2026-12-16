@@ -13,6 +13,7 @@ import { audit } from '../audit/audit.js';
 import { currentStaff, requirePermission } from '../auth/middleware.js';
 import { revokeAllUserSessions } from '../auth/session.service.js';
 import { idParam, plain } from './crud.js';
+import { paymentPurposeLabeller } from '../growth/memberships.js';
 
 /** Customer CRM. All figures are computed from real bookings, payments and ledgers. */
 export const customersRouter: Router = Router();
@@ -70,13 +71,14 @@ customersRouter.get('/customers/:id', requirePermission('customer:view'), async 
     db.booking.count({ where: { userId: id } }),
     db.payment.aggregate({ where: { userId: id, status: { in: ['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED'] }, purpose: { not: 'WALLET_TOPUP' } }, _sum: { amount: true, amountRefunded: true } }),
     db.booking.aggregate({ where: { userId: id, status: 'COMPLETED' }, _sum: { durationMinutes: true } }),
-    db.userMembership.findFirst({ where: { userId: id, status: 'ACTIVE', endsAt: { gt: new Date() } }, include: { membershipPlan: { select: { name: true } } } }),
+    db.userMembership.findFirst({ where: { userId: id, status: 'ACTIVE', endsAt: { gt: new Date() } }, include: { membershipPlan: { select: { name: true, isGamePass: true } } } }),
     db.booking.findMany({ where: { userId: id }, orderBy: { startAt: 'desc' }, take: 25, select: { id: true, bookingNumber: true, startAt: true, durationMinutes: true, status: true, source: true, total: true, amountPaid: true, amountRefunded: true, station: { select: { name: true } } } }),
     db.booking.findMany({ where: { userId: id, status: { in: ['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'COMPLETED'] }, total: { gt: 0 } }, select: { id: true, bookingNumber: true, startAt: true, status: true, total: true, amountPaid: true, amountRefunded: true } }),
     db.booking.findMany({ where: { userId: id, status: { in: ['CANCELLED', 'NO_SHOW'] } }, orderBy: { startAt: 'desc' }, take: 25, select: { id: true, bookingNumber: true, startAt: true, status: true, cancelReason: true, cancelledAt: true, total: true, amountPaid: true, amountRefunded: true } }),
     db.payment.findMany({ where: { userId: id, status: { in: ['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED'] } }, orderBy: { capturedAt: 'desc' }, take: 25, select: { id: true, method: true, purpose: true, amount: true, amountRefunded: true, status: true, capturedAt: true, receivedById: true, metadata: true, booking: { select: { id: true, bookingNumber: true } } } }),
     db.booking.groupBy({ by: ['source'], where: { userId: id }, _count: { _all: true } }),
   ]);
+  const purposeOf = await paymentPurposeLabeller(payments);
   const gross = spend._sum.amount ?? null;
   const refunded = spend._sum.amountRefunded ?? null;
   const owing = liveBookings.map((b) => ({ ...b, ...bookingMoney(b) })).filter((b) => compareMoney(b.outstanding, '0.00') > 0);
@@ -94,11 +96,11 @@ customersRouter.get('/customers/:id', requirePermission('customer:view'), async 
       noShows: cancellations.filter((c) => c.status === 'NO_SHOW').length,
       bySource: Object.fromEntries(sources.map((s) => [s.source, s._count._all])),
     },
-    membership: membership ? { plan: membership.membershipPlan.name, endsAt: membership.endsAt.toISOString(), hoursRemaining: membership.hoursRemaining.toFixed(2) } : null,
+    membership: membership ? { plan: membership.membershipPlan.name, isGamePass: membership.membershipPlan.isGamePass, endsAt: membership.endsAt.toISOString(), hoursRemaining: membership.hoursRemaining.toFixed(2) } : null,
     recentBookings: recentBookings.map((b) => ({ ...(plain(b) as object), ...bookingMoney(b), paymentStatus: bookingPaymentStatus(b) })),
     outstandingBookings: owing.map((b) => ({ id: b.id, bookingNumber: b.bookingNumber, startAt: b.startAt, status: b.status, total: b.total, paid: b.paid, outstanding: b.outstanding })),
     cancellations: plain(cancellations),
-    payments: payments.map((p) => ({ ...(plain(p) as object), reference: (p.metadata as { reference?: string } | null)?.reference ?? null, receivedByName: staff.find((s) => s.id === p.receivedById)?.user.name ?? (p.receivedById ? 'Former staff' : 'Online') })),
+    payments: payments.map((p) => ({ ...(plain(p) as object), purpose: purposeOf(p), reference: (p.metadata as { reference?: string } | null)?.reference ?? null, receivedByName: staff.find((s) => s.id === p.receivedById)?.user.name ?? (p.receivedById ? 'Former staff' : 'Online') })),
   });
 });
 

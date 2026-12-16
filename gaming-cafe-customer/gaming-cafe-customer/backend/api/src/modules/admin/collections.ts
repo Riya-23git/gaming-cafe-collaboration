@@ -10,6 +10,7 @@ import { requireTenant } from '../../tenancy/context.js';
 import { audit } from '../audit/audit.js';
 import { currentStaff, requirePermission } from '../auth/middleware.js';
 import { accessibleBranchIds, db } from '../ops/common.js';
+import { paymentPurposeLabeller } from '../growth/memberships.js';
 
 /**
  * Money reports built only from ledger rows (payments, refunds, bookings) in the cafe's timezone:
@@ -113,6 +114,7 @@ export async function collectionsReport(r: Range) {
     }),
     db().station.findMany({ where: { branchId: { in: r.branchIds }, isActive: true }, select: { id: true, name: true, consoleType: true, branch: { select: { openingHours: true } } } }),
   ]);
+  const purposeOf = await paymentPurposeLabeller(payments);
   const processed = refunds.filter((x) => x.status === 'PROCESSED' && x.processedAt && x.processedAt >= r.start);
   const names = await staffNames([...payments.map((p) => p.receivedById), ...refunds.map((x) => x.initiatedById)]);
   const amt = (p: { amount: { toFixed(n: number): string } }) => p.amount.toFixed(2);
@@ -220,7 +222,7 @@ export async function collectionsReport(r: Range) {
     outstanding,
     refunds: refunds.map((x) => ({ id: x.id, amount: amt(x), status: x.status, reason: x.reason, method: x.payment.method, bookingNumber: x.payment.booking?.bookingNumber ?? null, bookingId: x.payment.booking?.id ?? null, customerName: x.payment.booking?.customerName ?? null, createdAt: x.createdAt, processedAt: x.processedAt, initiatedBy: x.initiatedById ? (names.get(x.initiatedById)?.name ?? null) : null })),
     transactions: payments.map((p) => ({
-      id: p.id, capturedAt: p.capturedAt, method: p.method, provider: p.provider, purpose: p.purpose, amount: amt(p),
+      id: p.id, capturedAt: p.capturedAt, method: p.method, provider: p.provider, purpose: purposeOf(p), amount: amt(p),
       reference: (p.metadata as { reference?: string } | null)?.reference ?? p.providerPaymentId ?? null,
       bookingNumber: p.booking?.bookingNumber ?? null, bookingId: p.booking?.id ?? null, orderNumber: p.order?.orderNumber ?? null,
       customer: p.booking?.customerName ?? p.user?.name ?? null, collectedBy: p.receivedById ? (names.get(p.receivedById)?.name ?? 'Former staff') : 'Online',
@@ -255,7 +257,7 @@ function sheets(r: CollectionsReport): Array<{ title: string; head: string[]; ro
     { title: 'By source', head: ['Source', 'Bookings', 'Confirmed+', 'Cancelled', 'No-show', 'Booking value', 'Collected'], rows: r.bySource.map((s) => [SOURCE_LABEL[s.source]!, s.bookings, s.confirmed, s.cancelled, s.noShow, n(s.bookingValue), n(s.collected)]) },
     { title: 'Outstanding', head: ['Booking', 'Slot', 'Customer', 'Phone', 'Station', 'Source', 'Total', 'Paid', 'Outstanding'], rows: r.outstanding.map((o) => [o.bookingNumber, fmtTime(o.startAt), o.customerName ?? '', o.customerPhone ?? '', o.station, SOURCE_LABEL[o.source]!, n(o.total), n(o.paid), n(o.outstanding)]) },
     { title: 'Refunds', head: ['Created', 'Processed', 'Booking', 'Customer', 'Method', 'Amount', 'Status', 'Reason', 'By'], rows: r.refunds.map((x) => [fmtTime(x.createdAt), fmtTime(x.processedAt), x.bookingNumber ?? '', x.customerName ?? '', METHOD_LABEL[x.method] ?? x.method, n(x.amount), x.status, x.reason, x.initiatedBy ?? '']) },
-    { title: 'Transactions', head: ['Time', 'Method', 'Amount', 'Reference', 'Booking / order', 'Customer', 'Collected by'], rows: r.transactions.map((t) => [fmtTime(t.capturedAt), METHOD_LABEL[t.method] ?? t.method, n(t.amount), t.reference ?? '', t.bookingNumber ?? t.orderNumber ?? t.purpose, t.customer ?? '', t.collectedBy]) },
+    { title: 'Transactions', head: ['Time', 'Method', 'Amount', 'Reference', 'Booking / order', 'Customer', 'Collected by'], rows: r.transactions.map((t) => [fmtTime(t.capturedAt), METHOD_LABEL[t.method] ?? t.method, n(t.amount), t.reference ?? '', t.bookingNumber ?? t.orderNumber ?? t.purpose.toLowerCase().replace('_', ' '), t.customer ?? '', t.collectedBy]) },
     { title: 'Station utilisation', head: ['Station', 'Type', 'Bookings', 'Booked (h)', 'Open (h)', 'Utilisation %', 'Booking value'], rows: r.utilization.map((u) => [u.name, u.consoleType, u.bookings, Math.round((u.bookedMinutes / 60) * 10) / 10, Math.round(u.openMinutes / 60), u.percent, n(u.revenue)]) },
   ];
 }

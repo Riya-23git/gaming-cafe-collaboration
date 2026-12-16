@@ -342,6 +342,7 @@ export function MembershipsAdminPage() {
       title="Memberships"
       description="Plans shown on the Pricing page. Customers buy them online from their account; you can also sell one from a customer card."
       endpoint="/membership-plans"
+      params={{ kind: 'plan' }}
       canManage={can('pricing:manage')}
       newLabel="Add plan"
       columns={[

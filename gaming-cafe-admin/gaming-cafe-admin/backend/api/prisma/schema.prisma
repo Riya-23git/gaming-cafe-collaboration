@@ -1699,6 +1699,13 @@ model MembershipPlan {
   includedHours   Decimal  @default(0.00) @map("included_hours") @db.Decimal(8, 2)
   benefits        Json
   terms           String?  @db.Text
+  /// Game pass: a prepaid block of play hours sold as an offer (shown on the Game pass page, not under Memberships)
+  isGamePass      Boolean  @default(false) @map("is_game_pass")
+  /// One key for every customer; entering it charges passKeyPrice instead of price
+  passKey         String?  @map("pass_key") @db.VarChar(40)
+  passKeyPrice    Decimal? @map("pass_key_price") @db.Decimal(12, 2)
+  /// false = kept off the customer website (it can still be sold at the counter)
+  showOnSite      Boolean  @default(true) @map("show_on_site")
   isActive        Boolean  @default(true) @map("is_active")
   sortOrder       Int      @default(0) @map("sort_order")
   createdAt       DateTime @default(now()) @map("created_at")

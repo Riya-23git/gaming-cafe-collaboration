@@ -18,7 +18,7 @@ interface CustomerDetail extends CustomerRow {
   marketingConsent: boolean;
   whatsappOptIn: boolean;
   stats: { bookings: number; totalSpend: string; gamingHours: number; outstanding: string; outstandingBookings: number; cancelled: number; noShows: number; bySource: Record<string, number> };
-  membership: { plan: string; endsAt: string } | null;
+  membership: { plan: string; endsAt: string; isGamePass?: boolean; hoursRemaining?: string } | null;
   recentBookings: Array<{ id: string; bookingNumber: string; startAt: string; durationMinutes: number; status: string; source: string; total: string; paid: string; outstanding: string; paymentStatus: string; station: { name: string } }>;
   outstandingBookings: Array<{ id: string; bookingNumber: string; startAt: string; status: string; total: string; paid: string; outstanding: string }>;
   cancellations: Array<{ id: string; bookingNumber: string; startAt: string; status: string; cancelReason: string | null; cancelledAt: string | null; total: string; amountPaid: string; amountRefunded: string }>;
@@ -153,7 +153,7 @@ function CustomerDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <ul className="cust-dlg-chips">
             <li><span>Loyalty points</span><strong>{c.loyaltyPoints}</strong></li>
             <li><span>Wallet</span><strong>{formatINR(c.walletBalance)}</strong></li>
-            <li><span>Membership</span><strong>{c.membership ? `${c.membership.plan} until ${fmtDate(c.membership.endsAt)}` : 'None'}</strong></li>
+            <li><span>{c.membership?.isGamePass ? 'Game pass' : 'Membership'}</span><strong>{c.membership ? `${c.membership.plan}${c.membership.isGamePass ? ` · ${Number(c.membership.hoursRemaining ?? 0)} h left` : ''} until ${fmtDate(c.membership.endsAt)}` : 'None'}</strong></li>
             <li><span>WhatsApp updates</span><strong>{c.whatsappOptIn ? 'Yes' : 'No'}</strong></li>
             <li><span>Marketing</span><strong>{c.marketingConsent ? 'Yes' : 'No'}</strong></li>
           </ul>

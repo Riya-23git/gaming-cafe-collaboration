@@ -92,19 +92,20 @@ interface Member {
   endsAt: string;
   hoursRemaining: string;
   user: { id: string; name: string | null; phone: string };
-  membershipPlan: { name: string };
+  membershipPlan: { name: string; includedHours?: string };
 }
 
-export function MembersList() {
+export function MembersList({ kind = 'plan' }: { kind?: 'plan' | 'pass' }) {
   const [status, setStatus] = useState<'ACTIVE' | 'EXPIRED' | ''>('ACTIVE');
-  const q = useQuery({ queryKey: ['members', status], queryFn: () => api.get<{ rows: Member[]; active: number; revenue: string }>(`/api/v1/admin/memberships${status ? `?status=${status}` : ''}`), retry: false });
+  const pass = kind === 'pass';
+  const q = useQuery({ queryKey: ['members', kind, status], queryFn: () => api.get<{ rows: Member[]; active: number; revenue: string }>(`/api/v1/admin/memberships?kind=${kind}${status ? `&status=${status}` : ''}`), retry: false });
   if (q.error instanceof ApiClientError && q.error.code === 'FEATURE_NOT_AVAILABLE') return <Alert tone="info" className="mt-8">Selling memberships online and at the counter is part of a higher plan.</Alert>;
   return (
     <section className="mt-10" aria-labelledby="members-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="members-title" className="text-lg font-semibold">Members</h2>
-          {q.data && <p className="text-sm text-muted">{q.data.active} active now · {formatINR(q.data.revenue)} membership sales to date</p>}
+          <h2 id="members-title" className="text-lg font-semibold">{pass ? 'Pass holders' : 'Members'}</h2>
+          {q.data && <p className="text-sm text-muted">{q.data.active} active now{pass ? '' : ` · ${formatINR(q.data.revenue)} membership and pass sales to date`}</p>}
         </div>
         <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="w-40">
           <option value="ACTIVE">Active</option>
@@ -115,13 +116,13 @@ export function MembersList() {
       <DataTable
         loading={q.isPending}
         rows={q.data?.rows}
-        empty="No members yet. Customers buy plans from their account, or you sell one from their customer card."
+        empty={pass ? 'No game passes sold yet. Customers buy one from the Offers page, or you sell one from their customer card.' : 'No members yet. Customers buy plans from their account, or you sell one from their customer card.'}
         columns={[
           { header: 'Customer', cell: (m) => <><p className="font-medium">{m.user.name ?? '-'}</p><p className="text-xs text-muted">{m.user.phone}</p></> },
-          { header: 'Plan', cell: (m) => m.membershipPlan.name },
-          { header: 'Hours left', cell: (m) => Number(m.hoursRemaining) },
+          { header: pass ? 'Pass' : 'Plan', cell: (m) => m.membershipPlan.name },
+          { header: 'Hours left', cell: (m) => (pass ? `${Number(m.hoursRemaining)} of ${Number(m.membershipPlan.includedHours ?? 0)} h` : Number(m.hoursRemaining)) },
           { header: 'Valid', cell: (m) => `${new Date(m.startsAt).toLocaleDateString('en-IN')} to ${new Date(m.endsAt).toLocaleDateString('en-IN')}` },
-          { header: '', cell: (m) => <Badge tone={m.status === 'ACTIVE' ? 'success' : 'muted'}>{m.status.toLowerCase()}</Badge> },
+          { header: '', cell: (m) => (pass && m.status === 'ACTIVE' && Number(m.hoursRemaining) <= 0 ? <Badge tone="muted">used up · can buy again</Badge> : <Badge tone={m.status === 'ACTIVE' ? 'success' : 'muted'}>{m.status === 'EXPIRED' && pass ? 'ended · can buy again' : m.status.toLowerCase()}</Badge>) },
         ]}
       />
     </section>
@@ -130,29 +131,31 @@ export function MembersList() {
 
 /** Counter sale of a membership from the customer card (cash needs an open shift). */
 export function SellMembership({ userId, onDone }: { userId: string; onDone: () => void }) {
-  const plans = useQuery({ queryKey: ['membership-plans-active'], queryFn: () => api.get<Array<{ id: string; name: string; price: string; durationDays: number; isActive: boolean }>>('/api/v1/admin/membership-plans?pageSize=100') });
+  const plans = useQuery({ queryKey: ['membership-plans-active'], queryFn: () => api.get<Array<{ id: string; name: string; price: string; durationDays: number; isActive: boolean; isGamePass?: boolean; passKey?: string | null; passKeyPrice?: string | null }>>('/api/v1/admin/membership-plans?pageSize=100') });
   const [planId, setPlanId] = useState('');
   const [method, setMethod] = useState<'CASH' | 'UPI' | 'CARD' | 'WALLET'>('UPI');
   const [reference, setReference] = useState('');
+  const [passKey, setPassKey] = useState('');
   const [ok, setOk] = useState(false);
   const sell = useMutation({
-    mutationFn: () => api.post(`/api/v1/admin/customers/${userId}/memberships`, { planId, method, ...(reference ? { reference } : {}) }),
+    mutationFn: () => api.post(`/api/v1/admin/customers/${userId}/memberships`, { planId, method, ...(reference ? { reference } : {}), ...(passKey.trim() ? { passKey: passKey.trim() } : {}) }),
     onSuccess: () => {
       setOk(true);
       onDone();
     },
   });
   const active = (plans.data ?? []).filter((p) => p.isActive);
+  const chosen = active.find((p) => p.id === planId);
   if (!active.length) return null;
   return (
     <div className="space-y-2 border-t border-line pt-4">
-      <p className="font-medium">Sell a membership</p>
+      <p className="font-medium">Sell a membership or game pass</p>
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
         <Field label="Plan">
           {(ids) => (
             <Select {...ids} value={planId} onChange={(e) => setPlanId(e.target.value)}>
               <option value="">Choose…</option>
-              {active.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatINR(p.price)}</option>)}
+              {active.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatINR(p.price)}{p.passKeyPrice ? ` (${formatINR(p.passKeyPrice)} with key)` : ''}</option>)}
             </Select>
           )}
         </Field>
@@ -169,7 +172,12 @@ export function SellMembership({ userId, onDone }: { userId: string; onDone: () 
         <Field label="Reference (optional)">{(ids) => <Input {...ids} value={reference} maxLength={80} onChange={(e) => setReference(e.target.value)} />}</Field>
         <Button disabled={!planId || sell.isPending} onClick={() => sell.mutate()}>Sell</Button>
       </div>
-      {ok && <Alert tone="success">Membership added.</Alert>}
+      {chosen?.passKey && (
+        <Field label="Pass key (optional)" hint={`With the key the customer pays ${formatINR(chosen.passKeyPrice ?? chosen.price)} instead of ${formatINR(chosen.price)}.`}>
+          {(ids) => <Input {...ids} value={passKey} maxLength={40} autoCapitalize="characters" onChange={(e) => setPassKey(e.target.value)} className="sm:max-w-xs" />}
+        </Field>
+      )}
+      {ok && <Alert tone="success">{chosen?.isGamePass ? 'Game pass added.' : 'Membership added.'}</Alert>}
       {sell.error && <Alert>{errText(sell.error)}</Alert>}
     </div>
   );
