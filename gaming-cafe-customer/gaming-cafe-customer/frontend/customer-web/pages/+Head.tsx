@@ -10,6 +10,8 @@ export function Head() {
       <meta name="theme-color" content="#000000" />
       <meta name="color-scheme" content="dark" />
       <meta name="format-detection" content="telephone=no" />
+      {/* Hides the opening loading screen before the first paint when this tab has already seen it (see Preloader). */}
+      <script src="/intro.js" />
       <link rel="manifest" href="/manifest.webmanifest" />
       <link rel="icon" href={favicon ?? '/icon-192.png'} />
       <link rel="apple-touch-icon" href="/icon-192.png" />

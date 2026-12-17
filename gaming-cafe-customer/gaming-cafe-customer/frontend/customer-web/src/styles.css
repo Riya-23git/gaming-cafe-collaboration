@@ -37,28 +37,28 @@
 }
 
 /*
- * Gaming cursor (mouse devices only): red gamepad everywhere, red crosshair on anything clickable,
+ * Gaming cursor (mouse devices only; also on layers drawn on <body>: offer pop-up, request form, phone menu): red gamepad everywhere, red crosshair on anything clickable,
  * normal text cursor in text fields. Files: public/fx/cursor-*.svg (hotspot = centre).
  */
 @media (hover: hover) and (pointer: fine) {
-  :is(.site-bg, .gpv) { cursor: url("/fx/cursor-gamepad.svg") 16 16, default; }
-  :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer) {
+  :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) { cursor: url("/fx/cursor-gamepad.svg") 16 16, default; }
+  :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer) {
     cursor: url("/fx/cursor-crosshair.svg") 16 16, pointer;
   }
   /* While pressing a link/button the crosshair zooms out a little and its circle fills in (cursor-crosshair-active.svg). */
-  :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
-  :is(.site-bg, .gpv) :is(a[href], button, summary, label, [role="button"], .cursor-pointer):active * {
+  :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
+  :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(a[href], button, summary, label, [role="button"], .cursor-pointer):active * {
     cursor: url("/fx/cursor-crosshair-active.svg") 20 20, pointer;
   }
   /* Animated crosshair (CursorFx.tsx): over clickables the native cursor hides and .cfx follows the mouse. */
-  .cfx-on :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer),
-  .cfx-on :is(.site-bg, .gpv) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
-  .cfx-on :is(.site-bg, .gpv) :is(a[href], button, summary, label, [role="button"], .cursor-pointer) * { cursor: none; }
+  .cfx-on :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer),
+  .cfx-on :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(a[href], button, summary, label, select, [role="button"], input[type="checkbox"], input[type="radio"], .cursor-pointer):active,
+  .cfx-on :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(a[href], button, summary, label, [role="button"], .cursor-pointer) * { cursor: none; }
   /* Text fields and disabled controls keep their normal cursors (also inside labels). */
-  .cfx-on :is(.site-bg, .gpv) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]),
-  :is(.site-bg, .gpv) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]) { cursor: text; }
-  :is(.site-bg, .gpv) :is(button, input, select):disabled, :is(.site-bg, .gpv) .cursor-not-allowed,
-  .cfx-on :is(.site-bg, .gpv) :is(button, input, select):disabled, .cfx-on :is(.site-bg, .gpv) .cursor-not-allowed { cursor: not-allowed; }
+  .cfx-on :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]),
+  :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]) { cursor: text; }
+  :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(button, input, select):disabled, :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) .cursor-not-allowed,
+  .cfx-on :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) :is(button, input, select):disabled, .cfx-on :is(.site-bg, .gpv, .gp-pop, .gpr-modal, .mnav2-backdrop) .cursor-not-allowed { cursor: not-allowed; }
 }
 .cfx { position: fixed; left: 0; top: 0; z-index: 2147483647; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.12s ease; }
 .cfx.is-on { opacity: 1; }
@@ -4957,3 +4957,6 @@ html[data-world] .site-bg header.fixed.gog-header {
   animation: mnav2-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 @media (prefers-reduced-motion: reduce) { .nav-dot::after { animation: none; } }
+
+/* Opening loading screen already played in this tab (public/intro.js adds .intro-seen): never show it again. */
+.intro-seen .preloader { display: none !important; }

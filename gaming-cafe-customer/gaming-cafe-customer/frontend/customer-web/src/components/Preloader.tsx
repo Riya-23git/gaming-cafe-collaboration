@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 /**
  * Opening loading screen (decorative, hidden from assistive technology): the cafe logo is revealed from left to right
  * behind a light line, a red progress bar fills, then the screen fades away and the hero animates in.
- *  - Shown on every full page load (opening the site, refresh, typing a URL). Moving between pages inside the site
- *    does not show it again (the layout stays mounted), so browsing stays instant.
+ *  - Shown when the website is opened in a new tab or window. When it finishes it marks the tab (sessionStorage
+ *    INTRO_KEY); /intro.js (loaded in <head>) then hides it before the first paint on refreshes and typed URLs in
+ *    that tab, and this component skips straight to the end. Moving between pages inside the site never shows it.
  *  - Never holds a visitor longer than MAX_MS. CSS hides it at that time on its own (styles.css .preloader), so it can
  *    never block the page even if JavaScript fails. The site's CSP allows no inline scripts, so none are used.
  *  - With "reduce motion" switched on, the pieces do not fly in and the screen leaves as soon as the page has loaded.
@@ -17,6 +18,9 @@ const MAX_MS = 5200;
 /** Length of the fade-out (.preloader.is-done) before the element is removed. */
 const FADE_MS = 700;
 
+/** sessionStorage key (one per tab) set once the loading screen has played; keep in step with public/intro.js. */
+const INTRO_KEY = 'gcs_intro';
+
 /** Fired on window when the loading screen starts fading out; window.__gcsPreloaderDone is set at the same time. */
 export const PRELOADER_DONE = 'gcs:preloader-done';
 
@@ -26,6 +30,11 @@ export function Preloader({ logo, name }: { logo?: string | null; name: string }
 
   useEffect(() => {
     setJs(true);
+    // Already played in this tab (public/intro.js has hidden it): finish at once so the page and its pop-up go ahead.
+    if (document.documentElement.classList.contains('intro-seen')) {
+      setPhase('done');
+      return;
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Only ever move forward: the page-load timer and the MAX_MS cap both end the run, whichever comes first.
     const done = () => setPhase((p) => (p === 'run' ? 'done' : p));
@@ -47,6 +56,11 @@ export function Preloader({ logo, name }: { logo?: string | null; name: string }
     if (phase !== 'done') return;
     // Tell the page the loading screen is leaving (the home page opens its Game pass offer then).
     (window as { __gcsPreloaderDone?: boolean }).__gcsPreloaderDone = true;
+    try {
+      sessionStorage.setItem(INTRO_KEY, '1');
+    } catch {
+      // storage blocked: the loading screen simply plays again next time
+    }
     window.dispatchEvent(new Event(PRELOADER_DONE));
     const t = window.setTimeout(() => setPhase('gone'), FADE_MS);
     return () => window.clearTimeout(t);

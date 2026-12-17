@@ -5,22 +5,43 @@ import { GamePassBlock } from './blocks.js';
 import { PRELOADER_DONE } from './Preloader.js';
 
 /**
- * Game pass offer that pops up as soon as the home page opens: right after the loading screen on a full page load,
- * or at once when the visitor comes to Home from another page. Closed with ✕, Esc or a click outside.
+ * Game pass offer that pops up on the home page once per browser tab, like the opening loading screen: right after the
+ * loading screen when the site is opened in a new tab, or the first time the visitor reaches Home in that tab.
+ * Refreshes and later visits to Home in the same tab do not show it again (sessionStorage OFFER_KEY; a new tab does).
+ * Closed with ✕, Esc or a click outside.
  */
+const OFFER_KEY = 'gcs_offer_seen';
+const offerSeen = () => {
+  try {
+    return sessionStorage.getItem(OFFER_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const markOfferSeen = () => {
+  try {
+    sessionStorage.setItem(OFFER_KEY, '1');
+  } catch {
+    // storage blocked: the offer may show again next time
+  }
+};
+
 export function GamePassPopup({ passes }: { passes: MembershipPlan[] }) {
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!passes.length) return;
+    if (!passes.length || offerSeen()) return;
     const w = window as { __gcsPreloaderDone?: boolean };
-    // No loading screen on this visit (already gone, or never shown): open now.
-    if (w.__gcsPreloaderDone || !document.querySelector('.preloader')) {
+    const show = () => {
+      markOfferSeen();
       setOpen(true);
+    };
+    // No loading screen on this visit (already gone, or never shown): open now.
+    if (w.__gcsPreloaderDone || !document.querySelector('.preloader') || document.documentElement.classList.contains('intro-seen')) {
+      show();
       return;
     }
-    const show = () => setOpen(true);
     window.addEventListener(PRELOADER_DONE, show, { once: true });
     return () => window.removeEventListener(PRELOADER_DONE, show);
   }, [passes.length]);
