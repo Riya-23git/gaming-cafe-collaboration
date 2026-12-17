@@ -4644,35 +4644,33 @@ html[data-world] .site-bg header.fixed.gog-header {
 }
 
 /* ---------- Game pass offer: a ticket with the pass name and its price (Offers, Home) ---------- */
-.gp-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 38rem)); justify-content: center; }
-.gp-ticket { --notch: 1.1rem; position: relative; display: grid; grid-template-columns: 1fr auto; min-height: 9.5rem; color: #fff;
+.gp-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 28rem)); justify-content: center; }
+/* Compact ticket: --stub is the price stub's width; the notches sit on its edge. */
+.gp-ticket { --notch: 0.8rem; --stub: 7rem; position: relative; display: grid; grid-template-columns: 1fr auto; min-height: 6.25rem; color: #fff;
   background: linear-gradient(120deg, #2a0a17 0%, #6a1431 55%, #a3264f 100%);
-  -webkit-mask: radial-gradient(circle var(--notch) at calc(100% - 9.5rem) 0, #0000 98%, #000) top / 100% 51% no-repeat,
-                radial-gradient(circle var(--notch) at calc(100% - 9.5rem) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
-          mask: radial-gradient(circle var(--notch) at calc(100% - 9.5rem) 0, #0000 98%, #000) top / 100% 51% no-repeat,
-                radial-gradient(circle var(--notch) at calc(100% - 9.5rem) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
-  border-radius: 1.25rem; filter: drop-shadow(0 18px 28px rgb(106 20 49 / 0.45)); transition: transform 0.2s ease; }
-.gp-ticket:hover { transform: translateY(-4px) rotate(-0.4deg); }
-.gp-ticket-main { display: flex; flex-direction: column; justify-content: center; gap: 0.6rem; padding: 1.4rem 1.6rem; min-width: 0; }
-.gp-ticket-stub { width: 9.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; padding: 1rem 0.75rem; text-align: center;
+  -webkit-mask: radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  border-radius: 1rem; filter: drop-shadow(0 12px 20px rgb(106 20 49 / 0.45)); transition: transform 0.2s ease; }
+.gp-ticket:hover { transform: translateY(-3px) rotate(-0.4deg); }
+.gp-ticket-main { display: flex; flex-direction: column; justify-content: center; gap: 0.4rem; padding: 0.85rem 1.1rem; min-width: 0; }
+.gp-ticket-stub { width: var(--stub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0.7rem 0.5rem; text-align: center;
   background: linear-gradient(160deg, #ffd166, #f4a93a); color: #3a0d1c; border-left: 2px dashed rgb(58 13 28 / 0.35); }
-.gp-tag { align-self: flex-start; padding: 0.25rem 0.75rem; border-radius: 999px; background: rgb(255 209 102 / 0.18); border: 1px solid rgb(255 209 102 / 0.6); color: #ffd166; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-.gp-name { font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 800; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
-.gp-old { font-size: 1rem; font-weight: 700; opacity: 0.65; text-decoration: line-through; }
-.gp-new { font-family: var(--font-stat, inherit); font-size: 2.3rem; font-weight: 900; line-height: 1; }
-.gp-with { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.gp-tag { align-self: flex-start; padding: 0.18rem 0.6rem; border-radius: 999px; background: rgb(255 209 102 / 0.18); border: 1px solid rgb(255 209 102 / 0.6); color: #ffd166; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.gp-name { font-size: clamp(1.05rem, 1.8vw, 1.3rem); font-weight: 800; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
+.gp-old { font-size: 0.82rem; font-weight: 700; opacity: 0.65; text-decoration: line-through; }
+.gp-new { font-family: var(--font-stat, inherit); font-size: 1.7rem; font-weight: 900; line-height: 1; }
+.gp-with { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 @media (max-width: 420px) {
-  .gp-ticket { --notch: 0.9rem; -webkit-mask-position: top, bottom; }
-  .gp-ticket-stub { width: 7.5rem; }
-  .gp-ticket { -webkit-mask: radial-gradient(circle var(--notch) at calc(100% - 7.5rem) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at calc(100% - 7.5rem) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
-                       mask: radial-gradient(circle var(--notch) at calc(100% - 7.5rem) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at calc(100% - 7.5rem) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
-  .gp-new { font-size: 1.9rem; }
+  .gp-ticket { --notch: 0.7rem; --stub: 6rem; }
+  .gp-new { font-size: 1.45rem; }
 }
 @media (prefers-reduced-motion: reduce) { .gp-ticket { transition: none; } .gp-ticket:hover { transform: none; } }
 
 /* ---------- Game pass pop-up on the home page ---------- */
 .gp-pop { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 0.7); backdrop-filter: blur(4px); animation: gp-pop-fade 0.3s ease-out; }
-.gp-pop-box { position: relative; width: min(100%, 40rem); padding: 2.4rem 1.25rem 1.5rem; border-radius: 1.75rem; background: radial-gradient(circle at 50% 0%, rgb(255 209 102 / 0.18), transparent 60%), #120509; border: 1px solid rgb(255 209 102 / 0.5); box-shadow: 0 30px 80px -20px #000, 0 0 40px -10px rgb(255 209 102 / 0.35); animation: gp-pop-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+.gp-pop-box { position: relative; width: min(100%, 30rem); padding: 2.4rem 1.25rem 1.5rem; border-radius: 1.75rem; background: radial-gradient(circle at 50% 0%, rgb(255 209 102 / 0.18), transparent 60%), #120509; border: 1px solid rgb(255 209 102 / 0.5); box-shadow: 0 30px 80px -20px #000, 0 0 40px -10px rgb(255 209 102 / 0.35); animation: gp-pop-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
 .gp-pop-title { margin-bottom: 1.1rem; text-align: center; font-weight: 900; font-size: 1.5rem; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd166; }
 .gp-pop-close { position: absolute; top: 0.8rem; right: 0.8rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.3); color: #fff; font-size: 1rem; cursor: pointer; }
 .gp-pop-close:hover { background: #ffd166; color: #3a0d1c; }
@@ -4689,3 +4687,273 @@ html[data-world] .site-bg header.fixed.gog-header {
   background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.45) 55%, transparent);
   font-family: "Orbitron", var(--font-stat); font-weight: 900; font-size: clamp(0.95rem, 1.6vw, 1.2rem); line-height: 1.15; letter-spacing: 0.06em; text-transform: uppercase;
   color: #ffe39a; text-shadow: 0 0 12px rgb(246 196 83 / 0.65), 0 2px 6px #000; overflow-wrap: anywhere; }
+
+/* ── Phone / tablet menu (Header.tsx .mnav2, on <body>): a dark panel with a gold edge; each link is a rounded card with
+ *    a gold line icon, its name and a round gold arrow; the current page is the solid gold card; Offers carries a red
+ *    HOT tag; the 3D View and Book buttons sit at the bottom. ── */
+.mnav2-backdrop {
+  position: fixed; inset: 0; z-index: 2147482500; display: flex; padding: 0.6rem;
+  background: rgb(0 0 0 / 0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: mnav2-fade 0.25s ease both;
+}
+@keyframes mnav2-fade { from { opacity: 0; } to { opacity: 1; } }
+.mnav2 {
+  position: relative; align-self: flex-start; width: 100%; max-width: 18.5rem; max-height: 100%; margin: 0 0 0 auto; overflow: hidden; overscroll-behavior: none; touch-action: none;
+  padding: 0.7rem 0.7rem 0.85rem; border-radius: 1.1rem; border: 1.5px solid rgb(246 196 83 / 0.8); color: #f3ede4;
+  background:
+    radial-gradient(ellipse 70% 30% at 100% 8%, rgb(246 196 83 / 0.16), transparent 70%),
+    radial-gradient(ellipse 60% 25% at 0% 100%, rgb(246 196 83 / 0.14), transparent 70%),
+    linear-gradient(180deg, #15110d 0%, #0b0907 100%);
+  box-shadow: 0 0 0 1px rgb(246 196 83 / 0.12), 0 0 34px -6px rgb(246 196 83 / 0.55), 0 30px 60px -20px #000;
+  animation: mnav2-in 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes mnav2-in { from { opacity: 0; transform: translateY(-0.8rem) scale(0.97); } to { opacity: 1; transform: none; } }
+.mnav2-top { display: grid; grid-template-columns: 2.1rem 1fr 2.1rem; align-items: center; margin-bottom: 0.7rem; }
+.mnav2-close {
+  display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.65rem; color: #1d1404; cursor: pointer;
+  background: linear-gradient(145deg, #ffe7a8, #f6c453 50%, #d99a1e); box-shadow: 0 6px 16px -6px rgb(246 196 83 / 0.9);
+  transition: transform 0.15s ease;
+}
+.mnav2-close:active { transform: scale(0.92); }
+.mnav2-close svg { width: 1.05rem; height: 1.05rem; }
+.mnav2-close:focus-visible { outline: 2px solid #fff3d1; outline-offset: 3px; }
+.mnav2-brand { justify-self: center; transform: scale(0.82); }
+.mnav2-crown { width: 1.8rem; height: 0.72rem; margin-bottom: 0.1rem; fill: #f6c453; filter: drop-shadow(0 0 6px rgb(246 196 83 / 0.6)); }
+.mnav2-list { display: grid; gap: 0.38rem; }
+.mnav2-list > li { animation: mnav2-item 0.45s cubic-bezier(0.25, 1.2, 0.5, 1) both; animation-delay: calc(0.08s + var(--n, 0) * 0.045s); }
+@keyframes mnav2-item { from { opacity: 0; translate: -1.2rem 0; } to { opacity: 1; translate: 0 0; } }
+.mnav2-item {
+  position: relative; display: flex; align-items: center; gap: 0.65rem; padding: 0.48rem 0.6rem 0.48rem 0.65rem; border-radius: 0.75rem;
+  border: 1px solid rgb(246 196 83 / 0.22); background: linear-gradient(180deg, rgb(42 32 25 / 0.9), rgb(20 16 12 / 0.95));
+  color: #f3ede4; font-size: 0.9rem; font-weight: 600; letter-spacing: 0.01em;
+  box-shadow: inset 0 1px 0 rgb(255 230 170 / 0.06); transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+.mnav2-item:is(:hover, :focus-visible) { border-color: rgb(246 196 83 / 0.65); box-shadow: 0 0 16px -6px rgb(246 196 83 / 0.7); outline: none; }
+.mnav2-item:active { transform: scale(0.98); }
+.mnav2-ic { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; color: #f6c453; }
+.mnav2-ic svg { width: 1.2rem; height: 1.2rem; }
+.mnav2-hot {
+  padding: 0.08rem 0.34rem; border-radius: 0.3rem; font-size: 0.55rem; font-weight: 800; letter-spacing: 0.08em; color: #fff;
+  background: linear-gradient(180deg, #ff4b4b, #d11a1f); box-shadow: 0 0 10px rgb(224 38 43 / 0.6);
+}
+.mnav2-go {
+  display: grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-left: auto; flex: none; border-radius: 50%;
+  border: 1.5px solid rgb(246 196 83 / 0.85); color: #f6c453; transition: transform 0.25s ease;
+}
+.mnav2-go svg { width: 0.8rem; height: 0.8rem; }
+.mnav2-item:is(:hover, :focus-visible) .mnav2-go { transform: translateX(3px); }
+/* current page: solid gold card with a bright left edge */
+.mnav2-item[aria-current="page"] {
+  color: #1d1404; font-weight: 800; border-color: #ffe3a0;
+  background: linear-gradient(90deg, #f9d684 0%, #eab03a 55%, #c98a17 100%);
+  box-shadow: 0 0 20px -3px rgb(246 196 83 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.mnav2-item[aria-current="page"]::before {
+  content: ""; position: absolute; left: -1px; top: 18%; bottom: 18%; width: 4px; border-radius: 4px;
+  background: #fff6d8; box-shadow: 0 0 12px 2px rgb(255 230 160 / 0.9);
+}
+.mnav2-item[aria-current="page"] .mnav2-ic { color: #1d1404; }
+.mnav2-item[aria-current="page"] .mnav2-go { background: #1d1404; border-color: #1d1404; color: #f6c453; }
+.mnav2-foot { display: grid; justify-items: center; gap: 0.5rem; margin-top: 0.8rem; animation: mnav2-item 0.45s cubic-bezier(0.25, 1.2, 0.5, 1) 0.6s both; }
+.mnav2-foot .view-toggle {
+  min-width: 8.5rem; justify-content: center; padding: 0.5rem 1.3rem; border-radius: 0.75rem; font-size: 0.85rem; font-weight: 700;
+  color: #f3ede4; background: linear-gradient(180deg, rgb(42 32 25 / 0.9), rgb(14 11 8 / 0.95)); border: 1.5px solid rgb(246 196 83 / 0.7);
+  box-shadow: 0 0 18px -6px rgb(246 196 83 / 0.7);
+}
+.mnav2-foot .view-toggle-icon { color: #f6c453; width: 1.05rem; height: 1.05rem; }
+.mnav2-book {
+  display: block; width: 100%; padding: 0.6rem 0.9rem; border-radius: 999px; text-align: center; font-weight: 800; letter-spacing: 0.08em;
+  text-transform: uppercase; font-size: 0.8rem; color: #1d1404; background: linear-gradient(180deg, #ffe7a8, #f6c453 45%, #d99a1e);
+  box-shadow: 0 8px 22px -10px rgb(246 196 83 / 0.9);
+}
+.mnav2-book:focus-visible { outline: 2px solid #fff3d1; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .mnav2-backdrop, .mnav2, .mnav2-list > li, .mnav2-foot { animation: none; } }
+
+/* ── Phone menu (.mnav2) animations ──
+ * - the gold edge of the panel glows in and out, and two soft gold lights drift slowly behind the cards
+ * - the logo crown bobs and shines; the ✕ button gives a small spin when the menu opens
+ * - the current (gold) card has a light that sweeps across it and its arrow nudges right
+ * - touching a card: a gold wash fills it from the left, its icon pops and its arrow slides
+ * - HOT pulses; the 3D View edge shimmers; a light runs across Book a station */
+.mnav2 { animation: mnav2-in 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both, mnav2-edge 3.2s ease-in-out 0.4s infinite; }
+@keyframes mnav2-edge {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(246 196 83 / 0.12), 0 0 26px -8px rgb(246 196 83 / 0.45), 0 30px 60px -20px #000; border-color: rgb(246 196 83 / 0.65); }
+  50% { box-shadow: 0 0 0 1px rgb(246 196 83 / 0.25), 0 0 40px -4px rgb(246 196 83 / 0.75), 0 30px 60px -20px #000; border-color: rgb(255 220 140 / 0.95); }
+}
+.mnav2::before, .mnav2::after {
+  content: ""; position: absolute; z-index: 0; width: 14rem; height: 14rem; border-radius: 50%; pointer-events: none; filter: blur(30px);
+  background: radial-gradient(circle, rgb(246 196 83 / 0.22), transparent 70%);
+}
+.mnav2::before { top: -4rem; right: -5rem; animation: mnav2-drift 9s ease-in-out infinite; }
+.mnav2::after { bottom: -5rem; left: -6rem; animation: mnav2-drift 11s ease-in-out -4s infinite reverse; }
+@keyframes mnav2-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-2.5rem, 3rem) scale(1.15); } }
+.mnav2 > * { position: relative; z-index: 1; }
+
+.mnav2-crown { animation: mnav2-crown 2.6s ease-in-out infinite; }
+@keyframes mnav2-crown {
+  0%, 100% { transform: translateY(0); filter: drop-shadow(0 0 4px rgb(246 196 83 / 0.5)); }
+  50% { transform: translateY(-2px); filter: drop-shadow(0 0 10px rgb(255 225 150 / 0.95)); }
+}
+.mnav2-close { animation: mnav2-spin 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) 0.1s both; }
+@keyframes mnav2-spin { from { transform: rotate(-90deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* gold wash from the left on touch / hover */
+.mnav2-item { overflow: hidden; isolation: isolate; }
+.mnav2-item:not([aria-current="page"])::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: linear-gradient(90deg, rgb(246 196 83 / 0.28), rgb(246 196 83 / 0.04)); transform: scaleX(0); transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.mnav2-item:is(:hover, :focus-visible, :active)::after { transform: scaleX(1); }
+.mnav2-item:is(:hover, :focus-visible, :active) .mnav2-ic { animation: mnav2-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mnav2-pop { 0% { transform: scale(1); } 45% { transform: scale(1.25) rotate(-8deg); } 100% { transform: scale(1); } }
+.mnav2-item:is(:hover, :focus-visible, :active) .mnav2-go { background: #f6c453; color: #1d1404; }
+.mnav2-go { transition: transform 0.25s ease, background-color 0.25s ease, color 0.25s ease; }
+
+/* current page: a light sweeps across the gold card, the edge breathes and the arrow nudges */
+.mnav2-item[aria-current="page"] { animation: mnav2-glow 2.4s ease-in-out infinite; }
+@keyframes mnav2-glow {
+  0%, 100% { box-shadow: 0 0 16px -4px rgb(246 196 83 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.35); }
+  50% { box-shadow: 0 0 28px 0 rgb(246 196 83 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.35); }
+}
+.mnav2-item[aria-current="page"]::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 35%; z-index: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent); transform: skewX(-18deg);
+  animation: mnav2-sweep 2.8s ease-in-out 0.7s infinite;
+}
+@keyframes mnav2-sweep { 0% { left: -40%; } 55%, 100% { left: 120%; } }
+.mnav2-item[aria-current="page"] > * { position: relative; z-index: 1; }
+.mnav2-item[aria-current="page"]::before { animation: mnav2-bar 2.4s ease-in-out infinite; }
+@keyframes mnav2-bar { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; box-shadow: 0 0 18px 4px rgb(255 230 160 / 1); } }
+.mnav2-item[aria-current="page"] .mnav2-go svg { animation: mnav2-nudge 1.6s ease-in-out 0.8s infinite; }
+@keyframes mnav2-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+
+/* HOT pulses */
+.mnav2-hot { animation: mnav2-hot 1.4s ease-in-out infinite; }
+@keyframes mnav2-hot {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 8px rgb(224 38 43 / 0.5); }
+  50% { transform: scale(1.1); box-shadow: 0 0 16px rgb(255 70 70 / 0.95); }
+}
+
+/* 3D View edge shimmer and a light across Book a station */
+.mnav2-foot .view-toggle { animation: mnav2-view 3s ease-in-out infinite; }
+@keyframes mnav2-view {
+  0%, 100% { border-color: rgb(246 196 83 / 0.7); box-shadow: 0 0 14px -6px rgb(246 196 83 / 0.6); }
+  50% { border-color: rgb(255 228 160 / 1); box-shadow: 0 0 24px -4px rgb(246 196 83 / 0.95); }
+}
+.mnav2-book { position: relative; overflow: hidden; }
+.mnav2-book::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -30%; width: 25%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.7), transparent); transform: skewX(-20deg);
+  animation: mnav2-sweep 3.2s ease-in-out 1.2s infinite;
+}
+.mnav2-book:active { transform: scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mnav2, .mnav2::before, .mnav2::after, .mnav2-crown, .mnav2-close, .mnav2-item, .mnav2-item::after, .mnav2-item::before,
+  .mnav2-ic, .mnav2-go svg, .mnav2-hot, .mnav2-foot .view-toggle, .mnav2-book::after { animation: none !important; }
+}
+
+/* ── Game pass: the cafe's picture above the ticket, and the "Use game pass" button + request form ── */
+.gp-item { display: grid; gap: 0.8rem; min-width: 0; }
+.gp-img {
+  display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 1.25rem;
+  border: 1px solid rgb(255 209 102 / 0.45); box-shadow: 0 14px 34px -14px rgb(0 0 0 / 0.8), 0 0 24px -10px rgb(255 209 102 / 0.55);
+}
+.gp-use {
+  justify-self: center; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.85rem 2rem; border-radius: 999px; cursor: pointer;
+  font-weight: 800; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: #1d1404;
+  background: linear-gradient(180deg, #ffe7a8, #f6c453 45%, #d99a1e); box-shadow: 0 10px 24px -10px rgb(246 196 83 / 0.9);
+  position: relative; overflow: hidden; transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+.gp-use::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -30%; width: 25%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.7), transparent); transform: skewX(-20deg);
+  animation: gp-use-shine 3s ease-in-out 1s infinite;
+}
+@keyframes gp-use-shine { 0% { left: -30%; } 55%, 100% { left: 120%; } }
+.gp-use:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgb(246 196 83 / 1); }
+.gp-use:active { transform: scale(0.97); }
+.gp-use:focus-visible { outline: 2px solid #fff3d1; outline-offset: 3px; }
+.gp-pop-box { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+
+.gpr-modal { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 0.72); backdrop-filter: blur(4px); animation: gp-pop-fade 0.2s ease both; }
+.gpr-box {
+  position: relative; width: min(100%, 26rem); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 2rem 1.4rem 1.5rem; border-radius: 1.5rem; color: #f3ede4;
+  border: 1.5px solid rgb(246 196 83 / 0.75); background: radial-gradient(ellipse 80% 40% at 50% 0%, rgb(246 196 83 / 0.16), transparent 70%), linear-gradient(180deg, #17120d, #0b0907);
+  box-shadow: 0 0 34px -8px rgb(246 196 83 / 0.6), 0 30px 60px -20px #000; animation: gp-pop-in 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.gpr-close { position: absolute; top: 0.75rem; right: 0.75rem; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px; color: #1d1404; background: linear-gradient(145deg, #ffe7a8, #f6c453); font-weight: 900; cursor: pointer; }
+.gpr-kicker { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #f6c453; }
+.gpr-title { margin-top: 0.3rem; font-size: 1.5rem; font-weight: 900; line-height: 1.15; color: #fff; }
+.gpr-sub { margin: 0.5rem 0 1.1rem; font-size: min(0.88rem, 3.1vw); white-space: nowrap; color: #cfc6b8; } /* one line, shrinks a little on small phones */
+.gpr-sub:has(b) { white-space: normal; }
+@media (max-width: 360px) { .gpr-box { padding-inline: 1rem; } .gpr-sub { font-size: 3vw; } }
+.gpr-label { display: block; margin: 0.8rem 0 0.35rem; font-size: 0.85rem; font-weight: 700; }
+.gpr-input { display: block; width: 100%; padding: 0.8rem 0.95rem; border-radius: 0.8rem; font-size: 1rem; color: #fff; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(246 196 83 / 0.35); outline: none; }
+.gpr-input:focus { border-color: #f6c453; box-shadow: 0 0 0 3px rgb(246 196 83 / 0.25); }
+.gpr-input.is-bad { border-color: #ff5a5a; }
+.gpr-err { margin-top: 0.3rem; font-size: 0.8rem; color: #ff8a8a; }
+.gpr-alert { margin-top: 0.9rem; padding: 0.6rem 0.8rem; border-radius: 0.7rem; font-size: 0.85rem; color: #ffd0d0; background: rgb(220 38 38 / 0.18); border: 1px solid rgb(220 38 38 / 0.5); }
+.gpr-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.gpr-send {
+  display: block; width: 100%; margin-top: 1.2rem; padding: 0.9rem 1rem; border-radius: 999px; cursor: pointer; font-weight: 800; letter-spacing: 0.06em;
+  text-transform: uppercase; color: #1d1404; background: linear-gradient(180deg, #ffe7a8, #f6c453 45%, #d99a1e); box-shadow: 0 10px 24px -10px rgb(246 196 83 / 0.9);
+}
+.gpr-send:disabled { opacity: 0.7; cursor: wait; }
+.gpr-send:focus-visible, .gpr-close:focus-visible { outline: 2px solid #fff3d1; outline-offset: 3px; }
+.gpr-done { text-align: center; }
+.gpr-done-ic { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; margin: 0 auto 0.6rem; border-radius: 50%; font-size: 1.7rem; font-weight: 900; color: #1d1404; background: linear-gradient(145deg, #ffe7a8, #f6c453); box-shadow: 0 0 24px -4px rgb(246 196 83 / 0.9); }
+@media (prefers-reduced-motion: reduce) { .gp-use::after, .gpr-modal, .gpr-box { animation: none; } }
+
+/* ── "New offer" nav item: a small gold NEW tag (desktop bar + phone menu) and the page's lead line ── */
+.nav-new {
+  display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.38rem; border-radius: 999px; vertical-align: 0.12em;
+  font-size: 0.58rem; font-weight: 900; letter-spacing: 0.06em; line-height: 1.4; color: #1d1404;
+  background: linear-gradient(180deg, #ffe7a8, #f6c453); box-shadow: 0 0 10px -2px rgb(246 196 83 / 0.8);
+  animation: nav-new-pulse 2.2s ease-in-out infinite;
+}
+@keyframes nav-new-pulse { 50% { box-shadow: 0 0 16px 1px rgb(246 196 83 / 0.95); } }
+.mnav2-hot.mnav2-new { background: linear-gradient(180deg, #ffe7a8, #f6c453); color: #1d1404; }
+@media (prefers-reduced-motion: reduce) { .nav-new { animation: none; } }
+
+/* Phone menu: notification dot on the Offers icon (a red dot with a ping ring, like an app badge). */
+.mnav2-ic { position: relative; }
+.mnav2-dot {
+  position: absolute; top: -0.2rem; right: -0.25rem; width: 0.75rem; height: 0.75rem; border-radius: 50%;
+  background: #ff3b3b; border: 2px solid #15110d; box-shadow: 0 0 8px rgb(255 59 59 / 0.85);
+}
+.mnav2-dot::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid #ff3b3b;
+  animation: mnav2-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes mnav2-ping { 0% { transform: scale(1); opacity: 0.9; } 80%, 100% { transform: scale(2.4); opacity: 0; } }
+.mnav2-item[aria-current="page"] .mnav2-dot { border-color: #f2c35a; }
+@media (prefers-reduced-motion: reduce) { .mnav2-dot::after { animation: none; } }
+
+/* Phone menu never scrolls: on short screens it tightens up, and in landscape the links go into two columns. */
+@media (max-height: 640px) {
+  .mnav2 { padding: 0.55rem 0.6rem 0.65rem; }
+  .mnav2-top { margin-bottom: 0.45rem; }
+  .mnav2-list { gap: 0.28rem; }
+  .mnav2-item { padding-block: 0.36rem; font-size: 0.86rem; }
+  .mnav2-foot { margin-top: 0.55rem; gap: 0.4rem; }
+  .mnav2-foot .view-toggle { padding-block: 0.4rem; }
+  .mnav2-book { padding-block: 0.5rem; }
+}
+@media (max-height: 520px) {
+  .mnav2 { max-width: 34rem; }
+  .mnav2-list { grid-template-columns: 1fr 1fr; }
+  .mnav2-foot { grid-template-columns: auto 1fr; align-items: center; }
+}
+
+/* Desktop navbar: notification dot after "Offers" (same look as the phone menu's dot). */
+.nav-dot {
+  position: relative; top: -0.55em; display: inline-block; width: 0.42rem; height: 0.42rem; margin-left: 0.15rem; vertical-align: middle; border-radius: 50%;
+  background: #ff3b3b; box-shadow: 0 0 8px rgb(255 59 59 / 0.85);
+}
+.nav-dot::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid #ff3b3b;
+  animation: mnav2-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) { .nav-dot::after { animation: none; } }

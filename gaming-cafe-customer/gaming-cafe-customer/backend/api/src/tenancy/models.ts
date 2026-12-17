@@ -60,6 +60,7 @@ export const TENANT_MODELS = [
   'TournamentRegistration',
   'EventPackage',
   'EventEnquiry',
+  'GamePassRequest',
   'Review',
   'Waitlist',
   'Staff',

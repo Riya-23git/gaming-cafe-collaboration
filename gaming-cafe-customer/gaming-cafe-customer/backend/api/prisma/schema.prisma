@@ -542,6 +542,7 @@ model Tenant {
   tournamentRegistrations TournamentRegistration[]
   eventPackages           EventPackage[]
   eventEnquiries          EventEnquiry[]
+  gamePassRequests        GamePassRequest[]
   reviews                 Review[]
   waitlists               Waitlist[]
   staffs                  Staff[]
@@ -1706,6 +1707,8 @@ model MembershipPlan {
   passKeyPrice    Decimal? @map("pass_key_price") @db.Decimal(12, 2)
   /// false = kept off the customer website (it can still be sold at the counter)
   showOnSite      Boolean  @default(true) @map("show_on_site")
+  /// Picture shown with the pass on the customer website (offer card and the home page pop-up)
+  imageUrl        String?  @map("image_url") @db.VarChar(500)
   isActive        Boolean  @default(true) @map("is_active")
   sortOrder       Int      @default(0) @map("sort_order")
   createdAt       DateTime @default(now()) @map("created_at")
@@ -1713,6 +1716,7 @@ model MembershipPlan {
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   userMemberships UserMembership[]
+  gamePassRequests GamePassRequest[]
 
   @@unique([tenantId, id])
   @@map("membership_plans")
@@ -1928,6 +1932,25 @@ model EventEnquiry {
   @@unique([tenantId, id])
   @@index([tenantId, status, createdAt])
   @@map("event_enquiries")
+}
+
+/// "Use game pass" on the customer website: name + mobile number sent to the cafe, which calls back and sells the pass.
+model GamePassRequest {
+  id               String        @id @default(cuid()) @db.VarChar(30)
+  tenantId         String        @map("tenant_id") @db.VarChar(30)
+  membershipPlanId String        @map("membership_plan_id") @db.VarChar(30)
+  name             String        @db.VarChar(120)
+  phone            String        @db.VarChar(20)
+  status           EnquiryStatus @default(NEW)
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membershipPlan MembershipPlan @relation(fields: [tenantId, membershipPlanId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt])
+  @@map("game_pass_requests")
 }
 
 model Review {

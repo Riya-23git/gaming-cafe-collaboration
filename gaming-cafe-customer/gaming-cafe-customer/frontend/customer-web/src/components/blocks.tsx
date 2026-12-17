@@ -3,6 +3,7 @@ import { durationLabel, inr, telLink, whatsappLink } from '../lib/format.js';
 import { useT } from '../lib/i18n.js';
 import type { Branch, FaqContent, MembershipPlan, MenuCategory, OffersContent, ReviewsData, StatsContent } from '../lib/types.js';
 import { Img } from './Img.js';
+import { UseGamePassButton } from './GamePassRequest.js';
 
 export function Stars({ value, size = 'text-base' }: { value: number; size?: string }) {
   return (
@@ -271,7 +272,9 @@ export function GamePassBlock({ passes }: { passes: MembershipPlan[] }) {
   return (
     <ul className="gp-grid">
       {passes.map((p) => (
-        <li key={p.id} className="gp-ticket">
+        <li key={p.id} className="gp-item">
+          {p.imageUrl && <img className="gp-img" src={p.imageUrl} alt={p.name} loading="lazy" decoding="async" />}
+          <div className="gp-ticket">
           <div className="gp-ticket-main">
             <p className="gp-tag">🎮 Game pass</p>
             <h3 className="gp-name">{p.name}</h3>
@@ -287,6 +290,8 @@ export function GamePassBlock({ passes }: { passes: MembershipPlan[] }) {
               <span className="gp-new">{inr(p.price)}</span>
             )}
           </div>
+          </div>
+          <UseGamePassButton pass={p} />
         </li>
       ))}
     </ul>

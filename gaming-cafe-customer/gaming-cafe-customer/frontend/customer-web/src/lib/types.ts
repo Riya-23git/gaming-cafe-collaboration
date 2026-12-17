@@ -86,6 +86,8 @@ export interface MembershipPlan {
   /** Game pass: prepaid play hours sold as an offer; passKeyPrice is the lower price with the cafe's pass key. */
   isGamePass?: boolean;
   passKeyPrice?: string | null;
+  /** Picture uploaded by the cafe for the pass (shown on the offer and in the home page pop-up). */
+  imageUrl?: string | null;
 }
 /** Memberships and game passes come from the same list; they are shown in different places. */
 export const onlyPasses = (plans: MembershipPlan[]) => plans.filter((p) => p.isGamePass);

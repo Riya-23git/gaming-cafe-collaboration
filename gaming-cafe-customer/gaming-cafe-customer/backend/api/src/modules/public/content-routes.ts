@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { availabilityQuerySchema, cuidId, enquirySchema } from '@gcs/validation';
+import { availabilityQuerySchema, cuidId, enquirySchema, gamePassRequestSchema } from '@gcs/validation';
 import { AppError } from '../../lib/errors.js';
 import { rateLimit } from '../../http/middleware/rate-limit.js';
 import { sendOk } from '../../http/response.js';
@@ -142,6 +142,23 @@ publicContentRouter.post('/enquiries', rateLimit({ name: 'enquiry', limit: 5, wi
     });
   }
   await audit({ action: 'enquiry.received', entityType: 'event_enquiry', entityId: row.id });
+  sendOk(res, { received: true }, undefined, 201);
+});
+
+/** "Use game pass": name + mobile for a pass shown on the website; the owner and managers get a notification. */
+publicContentRouter.post('/game-pass-requests', rateLimit({ name: 'game-pass-request', limit: 5, windowSeconds: 3600, onRedisError: 'closed' }), async (req, res) => {
+  const body = gamePassRequestSchema.parse(req.body);
+  const db = tenantDb();
+  const plan = await db.membershipPlan.findFirst({ where: { id: body.planId, isGamePass: true, isActive: true, showOnSite: true }, select: { id: true, name: true } });
+  if (!plan) throw new AppError('NOT_FOUND', 'This game pass is not available');
+  const row = await db.gamePassRequest.create({ data: { tenantId: requireTenantId(), membershipPlanId: plan.id, name: body.name, phone: body.phone } });
+  const managers = await db.staff.findMany({ where: { isActive: true, role: { in: ['OWNER', 'MANAGER'] } }, select: { id: true } });
+  if (managers.length) {
+    await db.notification.createMany({
+      data: managers.map((m) => ({ tenantId: requireTenantId(), staffId: m.id, channel: 'IN_APP' as const, templateKey: 'game_pass_request', title: `Game pass request from ${body.name}`, body: `${plan.name} · ${body.phone}`, data: { gamePassRequestId: row.id }, status: 'SENT' as const })),
+    });
+  }
+  await audit({ action: 'game_pass.requested', entityType: 'game_pass_request', entityId: row.id });
   sendOk(res, { received: true }, undefined, 201);
 });
 

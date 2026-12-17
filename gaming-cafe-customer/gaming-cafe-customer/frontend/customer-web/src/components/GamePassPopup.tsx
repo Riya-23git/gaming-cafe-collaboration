@@ -28,7 +28,8 @@ export function GamePassPopup({ passes }: { passes: MembershipPlan[] }) {
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    // Esc closes the offer, but not while the "Use game pass" form is open on top of it (that form closes first).
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.gpr-modal') && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);

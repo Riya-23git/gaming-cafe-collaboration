@@ -117,6 +117,28 @@ siteContentRouter.use(
   }),
 );
 
+// ---------- Game pass requests ("Use game pass" on the website) ----------
+siteContentRouter.get('/game-pass-requests', requirePermission('customer:view'), async (req, res) => {
+  const q = listQuery.extend({ status: z.enum(['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED']).optional() }).parse(req.query);
+  const where = { ...(q.status ? { status: q.status } : {}), ...(q.q ? { OR: [{ name: { contains: q.q } }, { phone: { contains: q.q } }] } : {}) };
+  const db = tenantDb();
+  const [rows, total] = await Promise.all([
+    db.gamePassRequest.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { membershipPlan: { select: { name: true } } } }),
+    db.gamePassRequest.count({ where }),
+  ]);
+  sendOk(res, plain(rows), { page: q.page, pageSize: q.pageSize, total });
+});
+
+siteContentRouter.put('/game-pass-requests/:id/status', requirePermission('customer:manage'), async (req, res) => {
+  const id = idParam(req);
+  const { status } = enquiryStatusSchema.parse(req.body);
+  const db = tenantDb();
+  if (!(await db.gamePassRequest.findFirst({ where: { id } }))) throw new AppError('NOT_FOUND', 'Request not found');
+  await db.gamePassRequest.update({ where: { id }, data: { status } });
+  await audit({ action: 'game_pass_request.status_changed', entityType: 'game_pass_request', entityId: id, after: { status } });
+  sendOk(res, { id, status });
+});
+
 // ---------- Enquiries ----------
 siteContentRouter.get('/enquiries', requirePermission('customer:view'), async (req, res) => {
   const q = listQuery.extend({ status: z.enum(['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED']).optional() }).parse(req.query);

@@ -117,6 +117,8 @@ export const membershipPlanSchema = z.object({
   isGamePass: z.boolean().default(false),
   /** false = not shown on the customer website (still sold at the counter). */
   showOnSite: z.boolean().default(true),
+  /** Picture shown with the pass on the customer website. */
+  imageUrl: imageUrl.nullish().or(z.literal('').transform(() => null)).transform((v) => v ?? null),
   passKey: z
     .string()
     .trim()
@@ -128,6 +130,15 @@ export const membershipPlanSchema = z.object({
   passKeyPrice: money.nullish().transform((v) => v ?? null),
 }).refine((v) => !v.passKey || v.passKeyPrice !== null, { path: ["passKeyPrice"], message: "Enter the price with the pass key" })
   .refine((v) => v.passKeyPrice === null || Number(v.passKeyPrice) < Number(v.price), { path: ["passKeyPrice"], message: "Price with the pass key must be less than the normal price" });
+
+/** "Use game pass" on the customer website: the visitor leaves a name and mobile number for the cafe to call back. */
+export const gamePassRequestSchema = z.object({
+  planId: cuidId,
+  name: z.string().trim().min(2, 'Enter your name').max(120),
+  phone: indianMobile,
+  /** Honeypot: real people never fill this hidden field. */
+  website: z.string().max(0, 'Spam detected').optional(),
+});
 
 export const reviewCreateSchema = z.object({
   bookingId: cuidId,

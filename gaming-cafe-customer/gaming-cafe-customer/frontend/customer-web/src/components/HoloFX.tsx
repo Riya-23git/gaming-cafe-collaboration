@@ -55,9 +55,11 @@ export function HoloFX() {
     };
     // HUD label above the page title: "// SECTOR 02 · STATIONS"
     const SECTORS = ['/stations', '/games', '/pricing', '/menu', '/tournaments', '/events', '/offers', '/gallery', '/blog', '/contact', '/book', '/checkout', '/login', '/account'];
-    const top = `/${urlPathname.split('/')[1] ?? ''}`;
+    const seg = urlPathname.split('/')[1] ?? '';
+    // /new-offer is shown as "Offers" in the navbar, so it shares the Offers sector and label.
+    const top = seg === 'new-offer' ? '/offers' : `/${seg}`;
     const no = String(Math.max(0, SECTORS.indexOf(top)) + 2).padStart(2, '0');
-    const label = (urlPathname.split('/')[1] || 'home').replace(/-/g, ' ').toUpperCase();
+    const label = (top.slice(1) || 'home').replace(/-/g, ' ').toUpperCase();
     document.querySelectorAll<HTMLElement>('#main h1').forEach((h) => (h.dataset.hud = `SECTOR ${no} · ${label}`));
     scan();
     const mo = new MutationObserver(() => scan());

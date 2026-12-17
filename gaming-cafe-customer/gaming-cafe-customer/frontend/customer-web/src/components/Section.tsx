@@ -34,13 +34,14 @@ function SectionTitle({ id, title }: { id: string; title: string }) {
   );
 }
 
-export function PageHeader({ title, intro, children }: { title: string; intro?: ReactNode; children?: ReactNode }) {
+/** `compact`: a centred heading with less space around it, for pages whose content should start close to the heading. */
+export function PageHeader({ title, intro, children, compact = false }: { title: string; intro?: ReactNode; children?: ReactNode; compact?: boolean }) {
   return (
     <header className="relative overflow-hidden border-b border-line/60 bg-bg-2/40">
       <div aria-hidden className="pointer-events-none absolute -right-32 -top-40 h-96 w-96 rounded-full bg-brand/20 blur-3xl" />
-      <div className="relative mx-auto max-w-7xl px-5 pb-12 pt-32 md:px-8 md:pb-16 md:pt-40">
-        <h1 className="max-w-4xl text-[clamp(2.5rem,6vw,4.75rem)] font-bold leading-[1.02]">{title}</h1>
-        {intro && <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">{intro}</p>}
+      <div className={`relative mx-auto max-w-7xl px-5 md:px-8 ${compact ? 'pb-5 pt-28 text-center md:pb-6 md:pt-32' : 'pb-12 pt-32 md:pb-16 md:pt-40'}`}>
+        <h1 className={`max-w-4xl text-[clamp(2.5rem,6vw,4.75rem)] font-bold leading-[1.02] ${compact ? 'mx-auto' : ''}`}>{title}</h1>
+        {intro && <p className={`max-w-2xl text-lg leading-relaxed text-muted ${compact ? 'mx-auto mt-3' : 'mt-5'}`}>{intro}</p>}
         {children}
       </div>
     </header>

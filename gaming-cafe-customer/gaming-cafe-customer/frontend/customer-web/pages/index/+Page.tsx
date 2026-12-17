@@ -52,6 +52,7 @@ export default function Page() {
     { label: 'Stations', href: '/stations' },
     ...(d.games.length ? [{ label: 'Games', href: '/games' }] : []),
     { label: 'Pricing', href: '/pricing' },
+    ...(onlyPasses(d.pricing.memberships).length ? [{ label: 'New offer', href: '/new-offer' }] : []),
     { label: 'Contact', href: '/contact' },
   ];
   const heroImg = hero.media?.type === 'image' ? hero.media.url : (hero.media?.posterUrl ?? null);

@@ -1,11 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Controller, useForm } from 'react-hook-form';
 import { formatINR } from '@gcs/shared';
-import { Field, Input, Textarea } from '@gcs/ui';
+import { Alert, Badge, Field, Input, Select, Textarea } from '@gcs/ui';
+import { ImageUpload } from '../components/image-upload.js';
+
 import { useAuth } from '../context/auth.js';
 import { api } from '../services/api.js';
 import { useToast } from '../components/admin-ui.js';
-import { apiFieldErrors, errText, ResourcePage, SaveBar } from '../components/kit.js';
+import { apiFieldErrors, DataTable, errText, ResourcePage, SaveBar } from '../components/kit.js';
 import { MembersList } from './growth-admin.js';
 
 /**
@@ -27,6 +30,8 @@ interface PassRow {
   isActive: boolean;
   /** false = hidden from the customer website (can still be sold at the counter) */
   showOnSite: boolean;
+  /** Picture shown with the pass on the customer website */
+  imageUrl: string | null;
   sortOrder: number;
 }
 
@@ -35,7 +40,7 @@ const rowBody = (p: PassRow, patch: Partial<PassRow> = {}) => {
   const v = { ...p, ...patch };
   return {
     name: v.name, description: v.description, price: v.price, passKey: v.passKey, passKeyPrice: v.passKey ? v.passKeyPrice : null,
-    includedHours: Number(v.includedHours), durationDays: v.durationDays, terms: v.terms, isActive: v.isActive, showOnSite: v.showOnSite,
+    includedHours: Number(v.includedHours), durationDays: v.durationDays, terms: v.terms, isActive: v.isActive, showOnSite: v.showOnSite, imageUrl: v.imageUrl ?? null,
     isGamePass: true, discountPercent: 0, benefits: v.benefits ?? [], sortOrder: v.sortOrder,
   };
 };
@@ -81,10 +86,10 @@ const DEFAULT_RULES = [
 ].join('\n');
 
 function GamePassForm({ initial, save, saving, error }: { initial: PassRow | null; save: (b: unknown) => Promise<void>; saving: boolean; error: unknown }) {
-  const { register, handleSubmit } = useForm({
+  const { register, handleSubmit, control } = useForm({
     defaultValues: initial
-      ? { name: initial.name, description: initial.description ?? '', price: initial.price, passKey: initial.passKey ?? '', passKeyPrice: initial.passKeyPrice ?? '', includedHours: initial.includedHours, durationDays: initial.durationDays, terms: initial.terms ?? '', isActive: initial.isActive, showOnSite: initial.showOnSite !== false ? 'yes' : 'no' }
-      : { name: 'GTA 6 Game pass', description: '10 hours of play for GTA 6 lovers.', price: '1000', passKey: 'GTA799', passKeyPrice: '799', includedHours: '10', durationDays: 30, terms: DEFAULT_RULES, isActive: true, showOnSite: 'yes' },
+      ? { name: initial.name, description: initial.description ?? '', price: initial.price, passKey: initial.passKey ?? '', passKeyPrice: initial.passKeyPrice ?? '', includedHours: initial.includedHours, durationDays: initial.durationDays, terms: initial.terms ?? '', isActive: initial.isActive, showOnSite: initial.showOnSite !== false ? 'yes' : 'no', imageUrl: initial.imageUrl ?? null }
+      : { name: 'GTA 6 Game pass', description: '10 hours of play for GTA 6 lovers.', price: '1000', passKey: 'GTA799', passKeyPrice: '799', includedHours: '10', durationDays: 30, terms: DEFAULT_RULES, isActive: true, showOnSite: 'yes', imageUrl: null as string | null },
   });
   const fe = apiFieldErrors(error);
   return (
@@ -103,6 +108,7 @@ function GamePassForm({ initial, save, saving, error }: { initial: PassRow | nul
           terms: v.terms,
           isActive: v.isActive,
           showOnSite: v.showOnSite === 'yes',
+          imageUrl: v.imageUrl,
           isGamePass: true,
           discountPercent: 0,
           benefits: initial?.benefits ?? [],
@@ -110,6 +116,10 @@ function GamePassForm({ initial, save, saving, error }: { initial: PassRow | nul
         }),
       )}
     >
+      <div>
+        <Controller control={control} name="imageUrl" render={({ field }) => <ImageUpload purpose="offer" label="Pass picture (shown on the website offer and pop-up)" value={field.value} onChange={field.onChange} />} />
+        {fe.imageUrl && <p className="mt-1 text-sm text-danger">{fe.imageUrl}</p>}
+      </div>
       <Field label="Pass name" hint="Put the game in the name, e.g. GTA 6 Game pass" error={fe.name}>{(ids) => <Input {...ids} {...register('name')} />}</Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Play hours" error={fe.includedHours}>{(ids) => <Input {...ids} type="number" min={0.5} step="0.5" {...register('includedHours')} />}</Field>
@@ -143,7 +153,7 @@ export function GamePassPage() {
         canManage={manage}
         newLabel="Add game pass"
         columns={[
-          { header: 'Pass', cell: (p) => <p className="font-medium">{p.name}</p> },
+          { header: 'Pass', cell: (p) => <div className="flex items-center gap-3">{p.imageUrl ? <img src={p.imageUrl} alt="" className="h-11 w-16 flex-none rounded-lg object-cover" /> : <span className="grid h-11 w-16 flex-none place-items-center rounded-lg bg-black/10 text-lg" aria-hidden>🎮</span>}<p className="font-medium">{p.name}</p></div> },
           { header: 'Hours', cell: (p) => `${Number(p.includedHours)} h · ${p.durationDays} days` },
           { header: 'Price', cell: (p) => (p.passKeyPrice ? <><span className="line-through opacity-60">{formatINR(p.price)}</span> <strong>{formatINR(p.passKeyPrice)}</strong> with key</> : formatINR(p.price)) },
           { header: 'Pass key', cell: (p) => (p.passKey ? <code className="font-bold">{p.passKey}</code> : '-') },
@@ -151,7 +161,61 @@ export function GamePassPage() {
         ]}
         renderForm={(props) => <GamePassForm {...props} />}
       />
+      {can('customer:view') && <PassRequests />}
       {can('customer:view') && <MembersList kind="pass" />}
     </>
+  );
+}
+
+interface PassRequestRow { id: string; name: string; phone: string; status: 'NEW' | 'CONTACTED' | 'CONVERTED' | 'CLOSED'; createdAt: string; membershipPlan: { name: string } }
+const REQ_STATUS = { NEW: ['brand', 'new'], CONTACTED: ['warning', 'called'], CONVERTED: ['success', 'pass sold'], CLOSED: ['muted', 'closed'] } as const;
+
+/**
+ * "Use game pass" requests from the customer website: name and mobile number. Call the customer, sell the pass at the
+ * counter (Customers → their card → Sell a membership or game pass), then mark the request.
+ */
+function PassRequests() {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const [status, setStatus] = useState('');
+  const list = useQuery({ queryKey: ['game-pass-requests', status], queryFn: () => api.get<PassRequestRow[]>(`/api/v1/admin/game-pass-requests?pageSize=100${status ? `&status=${status}` : ''}`), refetchInterval: 30_000 });
+  const update = useMutation({ mutationFn: ({ id, s }: { id: string; s: string }) => api.put(`/api/v1/admin/game-pass-requests/${id}/status`, { status: s }), onSuccess: () => void qc.invalidateQueries({ queryKey: ['game-pass-requests'] }) });
+  const fresh = (list.data ?? []).filter((r) => r.status === 'NEW').length;
+  return (
+    <section aria-labelledby="gpr-h" className="mt-10">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="gpr-h" className="text-lg font-semibold">Pass requests from the website {fresh > 0 && <Badge tone="brand">{fresh} new</Badge>}</h2>
+          <p className="text-sm text-muted">Customers who pressed “Use game pass”. Call them, sell the pass at the counter, then mark it “pass sold”.</p>
+        </div>
+        <Select aria-label="Filter requests by status" className="w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All</option>
+          {Object.entries(REQ_STATUS).map(([k, v]) => <option key={k} value={k}>{v[1]}</option>)}
+        </Select>
+      </div>
+      {list.error && <Alert className="mb-3">{errText(list.error)}</Alert>}
+      {errText(update.error) && <Alert className="mb-3">{errText(update.error)}</Alert>}
+      <DataTable<PassRequestRow>
+        rows={list.data}
+        loading={list.isPending}
+        empty="No requests yet. They arrive here when a customer presses “Use game pass” on the website."
+        columns={[
+          { header: 'Customer', cell: (r) => <div><p className="font-medium">{r.name}</p><a className="text-xs text-brand-2" href={`tel:${r.phone}`}>{r.phone}</a></div> },
+          { header: 'Pass', cell: (r) => r.membershipPlan.name },
+          { header: 'Received', cell: (r) => new Date(r.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) },
+          {
+            header: 'Status',
+            cell: (r) =>
+              can('customer:manage') ? (
+                <Select aria-label={`Status for ${r.name}`} value={r.status} disabled={update.isPending} onChange={(ev) => update.mutate({ id: r.id, s: ev.target.value })} className="w-36">
+                  {Object.entries(REQ_STATUS).map(([k, v]) => <option key={k} value={k}>{v[1]}</option>)}
+                </Select>
+              ) : (
+                <Badge tone={REQ_STATUS[r.status][0]}>{REQ_STATUS[r.status][1]}</Badge>
+              ),
+          },
+        ]}
+      />
+    </section>
   );
 }

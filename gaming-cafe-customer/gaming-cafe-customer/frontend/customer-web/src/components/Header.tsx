@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
+import { createPortal } from 'react-dom';
 import { usePageContext } from 'vike-react/usePageContext';
 import type { PublicSiteBootstrap } from '@gcs/types';
 import { useT, type MsgKey } from '../lib/i18n.js';
@@ -26,13 +27,37 @@ export function navItems(site: PublicSiteBootstrap): NavItem[] {
     { href: '/menu', key: 'nav_menu', show: s.menu, primary: true },
     { href: '/tournaments', key: 'nav_tournaments', show: s.tournaments, primary: true },
     { href: '/events', key: 'nav_events', show: s.events, primary: true },
-    { href: '/offers', key: 'nav_offers', show: offers },
+    // The game pass offer (picture, ticket, Use game pass), shown in every view while a pass is on the website.
+    // "Offers" opens the game pass offer page (with a notification dot); the older offers page is linked only when no pass is on show.
+    { href: '/new-offer', key: 'nav_offers', show: s.memberships, primary: true },
+    { href: '/offers', key: 'nav_offers', show: offers && !s.memberships },
     { href: '/gallery', key: 'nav_gallery', show: s.gallery },
     { href: '/blog', key: 'nav_blog', show: s.blog },
     { href: '/contact', key: 'nav_contact', show: true, primary: true },
   ];
   return all.filter((i) => i.show);
 }
+
+/** Line icons for the phone menu (24×24, drawn with the current colour). */
+const ic = (...d: string[]) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    {d.map((x) => (x.startsWith('c:') ? <circle key={x} cx={x.split(':')[1]} cy={x.split(':')[2]} r={x.split(':')[3]} /> : <path key={x} d={x} />))}
+  </svg>
+);
+const MENU_ICON: Record<string, React.ReactNode> = {
+  '/': ic('M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'),
+  '/stations': ic('M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z', 'c:12:12:3'),
+  '/games': ic('M6 11h4M8 9v4M15 12h.01M18 10h.01', 'M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.7-7.26A4 4 0 0 0 17.32 5z'),
+  '/pricing': ic('M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z', 'c:7.5:7.5:1'),
+  '/menu': ic('M2.5 11a6 5 0 0 1 12 0z', 'M2.5 14h12', 'M3 17h11v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M16.5 9h5l-1.2 11.5h-2.6z', 'M19 9l1-5 1.5-.5'),
+  '/offers': ic('M3 8h18v4H3zM12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7', 'M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5'),
+  '/tournaments': ic('M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0z'),
+  '/events': ic('M5.8 11.3 2 22l10.7-3.79', 'M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2s-2.83-4.17-2-5 3.07.07 5 2z', 'M15 2h.01M22 8h.01M22 20h.01M4 3h.01', 'M22 2l-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10'),
+  '/gallery': ic('M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'c:9:9:2', 'm21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21'),
+  '/blog': ic('M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'),
+  '/contact': ic('M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z'),
+  '/account': ic('M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'c:12:7:4'),
+};
 
 /** Home page section ids that light up a nav item while on screen (nav href -> section id). */
 const SECTION_OF: Record<string, string> = { '/games': 'games', '/pricing': 'pricing', '/menu': 'menu', '/contact': 'visit' };
@@ -216,6 +241,7 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
                   onFocus={(e) => placePill(e.currentTarget)}
                 >
                   {t(i.key)}
+                  {i.href === '/new-offer' && <><span className="nav-dot" aria-hidden /><span className="sr-only"> (new offer)</span></>}
                 </a>
               </li>
             ))}
@@ -249,7 +275,7 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
             type="button"
             className="gog-header-toggle grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden"
             aria-expanded={open}
-            aria-controls="site-drawer"
+            aria-controls="site-menu"
             aria-label={open ? t('menu_close') : t('menu_open')}
             onClick={() => setOpen((o) => !o)}
           >
@@ -259,55 +285,73 @@ export function Header({ site }: { site: PublicSiteBootstrap }) {
         </div>
       </div>
 
-      {open && (
-        <div
-          ref={drawerRef}
-          id="site-drawer"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('menu_open')}
-          className="drawer-in h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-bg px-5 pb-10 pt-4 lg:hidden"
-        >
-          <ul className="divide-y divide-line/60">
-            {items.map((i, n) => (
-              <li key={i.href} style={{ ['--n' as string]: n } as React.CSSProperties}>
-                <a
-                  href={i.href}
-                  aria-current={isActive(i.href) ? 'page' : undefined}
-                  className="flex items-center justify-between py-4 font-heading text-2xl font-semibold"
-                >
-                  <span className="mnav-txt">{t(i.key)}</span>
-                </a>
-              </li>
-            ))}
-            <li>
-              <a href="/account" aria-current={isActive('/account') ? 'page' : undefined} className="flex py-4 font-heading text-2xl font-semibold">
-                <span className="mnav-txt">{t('nav_account')}</span>
-              </a>
-            </li>
-          </ul>
-          {viewBtn && <div className="drawer-view">{viewBtn}</div>}
-          <a href="/book" className="drawer-book mt-8 flex w-full items-center justify-center rounded-full bg-brand-action px-6 py-4 font-semibold text-on-brand">
-            {t('nav_book')}
-          </a>
-          {SHOW_TAMIL && (
-            <div className="mt-6 flex gap-2" role="group" aria-label={t('language')}>
-              {(['en', 'ta'] as const).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  lang={l}
-                  aria-pressed={t.locale === l}
-                  onClick={() => switchLang(l)}
-                  className={`rounded-full border px-4 py-2 text-sm ${t.locale === l ? 'border-brand-2 text-ink' : 'border-line text-muted'}`}
-                >
-                  {l === 'ta' ? 'தமிழ்' : 'English'}
+      {/* Phone / tablet menu: a gold-edged panel over the page with a card for each link (icon, name, round arrow);
+          the current page is the gold card. Rendered on <body> so the header's blur cannot clip it. */}
+      {open &&
+        createPortal(
+          <div className="mnav2-backdrop lg:hidden" onClick={() => setOpen(false)}>
+            <div
+              ref={drawerRef}
+              id="site-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('menu_open')}
+              className="mnav2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mnav2-top">
+                <button type="button" className="mnav2-close" aria-label={t('menu_close')} onClick={() => setOpen(false)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>
                 </button>
-              ))}
+                <b className="nav-brand mnav2-brand" aria-hidden>
+                  <svg className="mnav2-crown" viewBox="0 0 40 16"><path d="M3 14 1 3l9 6 10-8 10 8 9-6-2 11z" /></svg>
+                  <span className="nav-brand-name">{brand}</span>
+                  <span className="nav-brand-sub"><i />Playing Arena<i /></span>
+                </b>
+              </div>
+              <ul className="mnav2-list">
+                {/* Phone menu: the game pass offer shows as "Offers" with a notification dot. */}
+                {[...items, { href: '/account', key: 'nav_account' as MsgKey, show: true }].map((i, n) => (
+                  <li key={i.href} style={{ ['--n' as string]: n } as React.CSSProperties}>
+                    <a href={i.href} aria-current={isActive(i.href) ? 'page' : undefined} className="mnav2-item">
+                      <span className="mnav2-ic">
+                        {MENU_ICON[i.href === '/new-offer' ? '/offers' : i.href]}
+                        {i.href === '/new-offer' && <span className="mnav2-dot" aria-hidden />}
+                      </span>
+                      <span className="mnav2-txt">{t(i.key)}</span>
+                      {i.href === '/new-offer' && <span className="sr-only"> (new offer)</span>}
+                      {i.href === '/offers' && <span className="mnav2-hot">HOT</span>}
+                      <span className="mnav2-go" aria-hidden>
+                        <svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="mnav2-foot">
+                {viewBtn}
+                <a href="/book" className="mnav2-book">{t('nav_book')}</a>
+              </div>
+              {SHOW_TAMIL && (
+                <div className="mt-6 flex gap-2" role="group" aria-label={t('language')}>
+                  {(['en', 'ta'] as const).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      lang={l}
+                      aria-pressed={t.locale === l}
+                      onClick={() => switchLang(l)}
+                      className={`rounded-full border px-4 py-2 text-sm ${t.locale === l ? 'border-brand-2 text-ink' : 'border-line text-muted'}`}
+                    >
+                      {l === 'ta' ? 'தமிழ்' : 'English'}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </header>
   );
 }
